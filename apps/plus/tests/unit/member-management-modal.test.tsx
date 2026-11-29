@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import MemberManagementModal from "@/components/MemberManagementModal";
+import MemberManagementModal from "@/features/members/MemberManagementModal";
 
 const admin = { id: 1, email: "admin@example.com", isApproved: true, role: "admin", createdAt: "2026-11-01T00:00:00Z" };
 const member = { id: 2, email: "owner@example.com", isApproved: true, role: "user", createdAt: "2026-11-22T00:00:00Z" };

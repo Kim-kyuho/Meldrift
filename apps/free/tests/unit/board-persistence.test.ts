@@ -1,10 +1,10 @@
 import { renderHook, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { useBoardLoad } from "@/hooks/useBoardLoad";
-import { createEmptyBoardSnapshot } from "@/lib/board-state";
-import { loadBoardState, replaceBoardState } from "@/lib/browser-db/client";
+import { useBoardLoad } from "@/features/board/useBoardLoad";
+import { createEmptyBoardSnapshot } from "@/features/board/board-state";
+import { loadBoardState, replaceBoardState } from "@/features/board/browser-db/client";
 
-vi.mock("@/lib/browser-db/client", () => ({
+vi.mock("@/features/board/browser-db/client", () => ({
     loadBoardState: vi.fn(),
     replaceBoardState: vi.fn(),
 }));

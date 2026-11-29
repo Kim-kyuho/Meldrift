@@ -1,8 +1,8 @@
 import { diffBoardSnapshots, memoOrderKey } from "@meldrift/board-data/board-delta";
 import { createEmptyBoardSnapshot, type BoardSnapshot } from "@meldrift/board-data/board-state";
 import { expect, it, vi } from "vitest";
-import { BoardAuthority } from "@/lib/peer-live/board/authority";
-import { decodeBoardPacket, type BoardProposal } from "@/lib/peer-live/board/wire";
+import { BoardAuthority } from "@/features/peer-live/board/authority";
+import { decodeBoardPacket, type BoardProposal } from "@/features/peer-live/board/wire";
 
 it("only announces a durable change and retries a failed proposal without committing it twice", async () => {
     const board = createEmptyBoardSnapshot();

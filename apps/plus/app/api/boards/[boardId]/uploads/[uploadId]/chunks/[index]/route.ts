@@ -4,8 +4,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { assetChunkBytes } from "@meldrift/board-data/board-delta";
 import { getDb } from "@/lib/db";
 import { db_uploadSessions } from "@/lib/db/schema";
-import { editorFromRequest, editorSessionGuard } from "@/lib/editor-guard";
-import { chunkLengthFor } from "@/lib/assets";
+import { editorFromRequest, editorSessionGuard } from "@/features/board-access/server/editor-guard";
+import { chunkLengthFor } from "@/features/board-sync/server/assets";
 
 type Context = { params: Promise<{ boardId: string; uploadId: string; index: string }> };
 export const maxDuration = 60;

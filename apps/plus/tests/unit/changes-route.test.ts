@@ -3,22 +3,22 @@ import { NextRequest } from "next/server";
 import { PgDialect } from "drizzle-orm/pg-core";
 import { getTableName, type SQL, type Table } from "drizzle-orm";
 import { GET, POST } from "@/app/api/boards/[boardId]/changes/route";
-import { changeRequestDigest, parseChangeRequest } from "@/lib/sync-operations";
+import { changeRequestDigest, parseChangeRequest } from "@/features/board-sync/server/sync-operations";
 
 const mocks = vi.hoisted(() => ({
     user: vi.fn(), permission: vi.fn(), batch: vi.fn(), limit: vi.fn(), assetRows: vi.fn(), select: vi.fn(),
     readAssetBytes: vi.fn(), discardAsset: vi.fn(), liveStore: vi.fn(),
 }));
-vi.mock("@/lib/live/store", () => ({ getLiveStore: mocks.liveStore }));
-vi.mock("@/lib/assets", async (importOriginal) => ({
-    ...await importOriginal<typeof import("@/lib/assets")>(),
+vi.mock("@/features/live/server/store", () => ({ getLiveStore: mocks.liveStore }));
+vi.mock("@/features/board-sync/server/assets", async (importOriginal) => ({
+    ...await importOriginal<typeof import("@/features/board-sync/server/assets")>(),
     readAssetBytes: mocks.readAssetBytes,
     discardAsset: mocks.discardAsset,
 }));
-vi.mock("@/lib/auth/current-user", () => ({
+vi.mock("@/features/auth/server/current-user", () => ({
     getCurrentUserFromRequest: mocks.user, getCardPermissionMessage: mocks.permission,
 }));
-vi.mock("@/lib/auth/session", () => ({
+vi.mock("@/features/auth/server/session", () => ({
     getSessionTokenHash: () => "current-session", sessionCookieName: "session",
 }));
 const where = () => Object.assign(Promise.resolve(mocks.assetRows()), { limit: mocks.limit });

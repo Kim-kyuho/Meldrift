@@ -1,6 +1,6 @@
 # 보드 Undo/Redo 상세설계
 
-소스: `packages/ui/src/features/board/useBoardHistory.ts`, `packages/ui/src/features/board/BoardHistoryToolbar.tsx`, `packages/ui/src/features/board/useBoardPointerActive.ts`, `packages/ui/src/features/board/BoardClient.tsx`
+소스: `packages/ui/src/features/history/useBoardHistory.ts`, `packages/ui/src/features/history/BoardHistoryToolbar.tsx`, `packages/ui/src/features/history/useBoardPointerActive.ts`, `packages/ui/src/features/board/BoardClient.tsx`
 
 ## 이력의 범위
 

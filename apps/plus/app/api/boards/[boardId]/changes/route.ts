@@ -3,16 +3,16 @@ import { and, eq, inArray } from "drizzle-orm";
 import { maxChangeBytes, maxStagedOperations, touchedKeysOf } from "@meldrift/board-data/board-delta";
 import { getDb } from "@/lib/db";
 import { db_assets, db_syncMutations } from "@/lib/db/schema";
-import { discardAsset, readAssetBytes, stagedChangeMimeType } from "@/lib/assets";
-import { boardAccess } from "@/lib/board-access";
-import { editorFromRequest } from "@/lib/editor-guard";
+import { discardAsset, readAssetBytes, stagedChangeMimeType } from "@/features/board-sync/server/assets";
+import { boardAccess } from "@/features/board-access/server/board-access";
+import { editorFromRequest } from "@/features/board-access/server/editor-guard";
 import {
     ChangeRequestError, changeRequestDigest, legacyChangeRequestDigest, maxOperationsPerRequest, parseChangeRequest,
-} from "@/lib/sync-operations";
-import { buildCommitStatements, referencedAssetIds } from "@/lib/sync-commit";
-import { foreignLockFor, liveClientIdFrom, readChangeLog, recordLiveRevision } from "@/lib/live/commit-events";
-import { holderOf } from "@/lib/live/protocol";
-import { getLiveStore } from "@/lib/live/store";
+} from "@/features/board-sync/server/sync-operations";
+import { buildCommitStatements, referencedAssetIds } from "@/features/board-sync/server/sync-commit";
+import { foreignLockFor, liveClientIdFrom, readChangeLog, recordLiveRevision } from "@/features/live/server/commit-events";
+import { holderOf } from "@/features/live/protocol";
+import { getLiveStore } from "@/features/live/server/store";
 
 type Context = { params: Promise<{ boardId: string }> };
 export const maxDuration = 60;

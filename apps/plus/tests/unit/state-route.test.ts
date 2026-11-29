@@ -11,8 +11,8 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/db", () => ({ getDb: mocks.getDb }));
-vi.mock("@/lib/saved-board-snapshot", () => ({ loadSavedBoardSnapshot: mocks.loadSavedBoardSnapshot }));
-vi.mock("@/lib/board-state-store", () => ({ loadBoardState: mocks.loadBoardState }));
+vi.mock("@/features/board-sync/server/saved-board-snapshot", () => ({ loadSavedBoardSnapshot: mocks.loadSavedBoardSnapshot }));
+vi.mock("@/features/board-sync/server/board-state-store", () => ({ loadBoardState: mocks.loadBoardState }));
 
 const params = (boardId: string) => Promise.resolve({ boardId });
 const board = { boardId: 7, title: "Board", width: 100, height: 80, privateFlg: 0, ownerId: "owner@example.com" };

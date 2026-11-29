@@ -1,6 +1,6 @@
 # BoardNavigator 상세설계
 
-소스: `packages/ui/src/features/board/BoardNavigator.tsx`, `packages/ui/src/features/board/useBoardMemoFocus.ts`
+소스: `packages/ui/src/features/navigation/BoardNavigator.tsx`, `packages/ui/src/features/navigation/useBoardMemoFocus.ts`
 
 ## 역할
 

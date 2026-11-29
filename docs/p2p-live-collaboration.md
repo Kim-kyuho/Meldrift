@@ -6,7 +6,7 @@
 
 Free 보드 메뉴의 **Start collaboration**에서 방을 열고, **Invitation link**로 참가자를 초대한다. 호스트는 각 요청을 편집 또는 보기 전용으로 승인한다. 호스트의 확정본은 Free의 기존 저장소에 기록된다. 참가자는 방의 확정본을 탭에서 보고, 필요하면 SQLite 파일로 내려받는다. 게스트의 개인 보드는 별도의 경로와 저장소를 사용한다.
 
-시그널링은 [방 서비스](../apps/free/lib/peer-live/signaling/rooms.ts)가 맡고, WebRTC와 청크 전송은 [전송 계층](../apps/free/lib/peer-live/transport/)에 둔다. [보드 확정 규칙](../apps/free/lib/peer-live/board/authority.ts)은 호스트의 저장 성공 후 변경을 알린다. 브라우저를 다시 연결할 때는 호스트에서 최신 확정판을 받으며 새 연결의 제안 번호는 다시 시작한다. 초기 구현에서는 양쪽이 ICE 후보를 모아 SDP 한 건에 담는다.
+시그널링은 [방 서비스](../apps/free/features/peer-live/signaling/server/rooms.ts)가 맡고, WebRTC와 청크 전송은 [전송 계층](../apps/free/features/peer-live/transport/)에 둔다. [보드 확정 규칙](../apps/free/features/peer-live/board/authority.ts)은 호스트의 저장 성공 후 변경을 알린다. 브라우저를 다시 연결할 때는 호스트에서 최신 확정판을 받으며 새 연결의 제안 번호는 다시 시작한다. 초기 구현에서는 양쪽이 ICE 후보를 모아 SDP 한 건에 담는다.
 
 개발 서버는 기본으로 메모리 시그널링을 사용한다. 운영에서는 `PEER_LIVE_REDIS_REST_URL`과 `PEER_LIVE_REDIS_REST_TOKEN`을 Free 프로젝트에 서버 전용으로 설정하면 메뉴가 표시된다. 운영 Redis는 협업 시그널링 전용 권한으로 연결한다. `PEER_LIVE_ENABLED=false`로 메뉴와 API를 끌 수 있다. `NEXT_PUBLIC_PEER_LIVE_STUN_URLS`로 STUN 주소 목록을 설정할 수 있다. [Upstash Redis REST API](https://upstash.com/docs/redis/features/restapi)
 
@@ -70,9 +70,9 @@ flowchart LR
 
 ### 적용 위치
 
-Free 보드에서 방을 시작하고, `/live/join/[roomId]`는 별도 참가 화면으로 연다. Free의 브라우저 런타임이 연결·호스트 상태를 관리하고 공유 편집기에 `BoardCollaboration`과 방용 `BoardStorage`를 넘긴다. 참가 화면의 편집 가능 여부는 승인·연결·초기 동기화가 모두 끝났을 때만 참으로 둔다. 일반 Free 화면은 개인 보드 저장 흐름을 사용한다. [Free 보드 진입점](../apps/free/components/BoardClient.tsx)
+Free 보드에서 방을 시작하고, `/live/join/[roomId]`는 별도 참가 화면으로 연다. Free의 브라우저 런타임이 연결·호스트 상태를 관리하고 공유 편집기에 `BoardCollaboration`과 방용 `BoardStorage`를 넘긴다. 참가 화면의 편집 가능 여부는 승인·연결·초기 동기화가 모두 끝났을 때만 참으로 둔다. 일반 Free 화면은 개인 보드 저장 흐름을 사용한다. [Free 보드 진입점](../apps/free/features/board/BoardClient.tsx)
 
-Free 브라우저와 Plus 서버에서 같이 쓰는 변경분 검증은 `packages/board-data`에 둔다. WebRTC의 ICE 설정과 SDP 협상은 `packages/core/src/direct-webrtc.ts`에서 공유하고, 채널별 메시지는 각 앱에서 정한다. 공유 보드 UI는 전송 방식과 서버 종류를 모른 채 접속자·잠금·원격 패치를 받는다. [공통 편집기](../packages/ui/src/features/board/BoardWorkspace.tsx) · [Plus 변경 검증](../apps/plus/lib/sync-operations.ts)
+Free 브라우저와 Plus 서버에서 같이 쓰는 변경분 검증은 `packages/board-data`에 둔다. WebRTC의 ICE 설정과 SDP 협상은 `packages/core/src/direct-webrtc.ts`에서 공유하고, 채널별 메시지는 각 앱에서 정한다. 공유 보드 UI는 전송 방식과 서버 종류를 모른 채 접속자·잠금·원격 패치를 받는다. [공통 편집기](../packages/ui/src/features/board/BoardWorkspace.tsx) · [Plus 변경 검증](../apps/plus/features/board-sync/server/sync-operations.ts)
 
 ## 4. 초대, 정원과 시그널링
 
@@ -175,7 +175,7 @@ Redis에는 별도 키 영역을 두고 방마다 토큰 해시, 자리 상태�
 
 ## 9. Plus Live 자동 입장
 
-**기존 Plus Live 보드 주소를 그대로 사용한다.** 로그인한 사용자가 협업이 켜진 `delta` 보드를 열면 같은 `boardId`의 방에 자동으로 입장한다. 입장 권한은 기존 멤버십과 계정에 연결되며 최대 8개 자리를 허용한다. 보드 관리 권한은 보드 설정과 멤버 변경에 계속 쓰인다. [Plus 입장 API](../apps/plus/app/api/boards/%5BboardId%5D/live/token/route.ts) · [보드 권한](../apps/plus/lib/board-permissions.ts)
+**기존 Plus Live 보드 주소를 그대로 사용한다.** 로그인한 사용자가 협업이 켜진 `delta` 보드를 열면 같은 `boardId`의 방에 자동으로 입장한다. 입장 권한은 기존 멤버십과 계정에 연결되며 최대 8개 자리를 허용한다. 보드 관리 권한은 보드 설정과 멤버 변경에 계속 쓰인다. [Plus 입장 API](../apps/plus/app/api/boards/%5BboardId%5D/live/token/route.ts) · [보드 권한](../apps/plus/features/board-access/board-permissions.ts)
 
 1. 첫 편집 권한자의 브라우저를 호스트로 선출한다. 공동 편집자도 호스트가 될 수 있다. 남은 편집자가 있으면 호스트가 나간 뒤 자동으로 이어받고, 새 `epoch`에서 연결을 맺는다.
 2. HTTP와 Redis가 입장, SDP 협상, 카드 잠금, 확정판 번호를 조정한다. 브라우저는 기존 Live 화면에서 연결을 기다리며, 새 링크 발급이나 호스트의 수동 승인 단계가 없다.

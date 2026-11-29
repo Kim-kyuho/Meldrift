@@ -4,7 +4,7 @@ import type { ComponentProps } from "react";
 import SharedBoardClient from "@meldrift/ui/BoardClient";
 import type { BoardStorage } from "@meldrift/ui/board-storage";
 import { createEmptyBoardSnapshot } from "@meldrift/board-data/board-state";
-import BoardClient from "@/components/BoardClient";
+import BoardClient from "@/features/board/BoardClient";
 
 const mocks = vi.hoisted(() => ({
     approved: true,
@@ -24,7 +24,7 @@ vi.mock("@meldrift/ui/BoardClient", () => ({
         );
     }),
 }));
-vi.mock("@/hooks/useBoardAuth", () => ({
+vi.mock("@/features/auth/useBoardAuth", () => ({
     useBoardAuth: () => ({
         currentUser: mocks.signedIn
             ? { email: "editor@example.com", isApproved: mocks.approved, role: "user" }
@@ -34,17 +34,17 @@ vi.mock("@/hooks/useBoardAuth", () => ({
         setCurrentUser: vi.fn(), handleSignOut: vi.fn(),
     }),
 }));
-vi.mock("@/hooks/useBoardPreview", () => ({
+vi.mock("@/features/board-preview/useBoardPreview", () => ({
     useBoardPreview: () => ({ schedulePreviewUpdate: mocks.schedulePreviewUpdate }),
 }));
-vi.mock("@/components/BoardMenu", () => ({
+vi.mock("@/features/board/BoardMenu", () => ({
     default: (props: Record<string, unknown>) => {
         mocks.menuProps = props;
         return null;
     },
 }));
-vi.mock("@/components/SignInModal", () => ({ default: () => null }));
-vi.mock("@/components/SignUpModal", () => ({ default: () => null }));
+vi.mock("@/features/auth/SignInModal", () => ({ default: () => null }));
+vi.mock("@/features/auth/SignUpModal", () => ({ default: () => null }));
 
 describe("플러스 공통 보드 통합", () => {
     const storage: BoardStorage = { save: vi.fn() };

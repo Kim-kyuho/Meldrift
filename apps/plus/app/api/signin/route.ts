@@ -1,11 +1,11 @@
-import { verifyPassword } from "@/lib/auth/password";
+import { verifyPassword } from "@/features/auth/server/password";
 import {
     createSessionExpiresAt,
     createSessionToken,
     hashSessionToken,
     sessionCookieName,
     sessionMaxAgeSeconds,
-} from "@/lib/auth/session";
+} from "@/features/auth/server/session";
 import { getDb } from "@/lib/db";
 import { db_users } from "@/lib/db/schema";
 import { eq } from "drizzle-orm";

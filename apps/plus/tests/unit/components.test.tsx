@@ -1,11 +1,11 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import ConfirmDialog from "@meldrift/ui/ConfirmDialog";
-import CreateBoardModal from "@/components/CreateBoardModal";
+import CreateBoardModal from "@/features/board-list/CreateBoardModal";
 import PressableButton from "@meldrift/ui/PressableButton";
-import EditBoardModal from "@/components/EditBoardModal";
-import AboutModal from "@/components/AboutModal";
-import BoardMenu from "@/components/BoardMenu";
+import EditBoardModal from "@/features/board-list/EditBoardModal";
+import AboutModal from "@/features/board-list/AboutModal";
+import BoardMenu from "@/features/board/BoardMenu";
 import BoardNavigator from "@meldrift/ui/BoardNavigator";
 import BoardToolBar from "@meldrift/ui/BoardToolBar";
 

@@ -6,7 +6,7 @@ import {
     hashSessionToken,
     sessionCookieName,
     sessionMaxAgeSeconds,
-} from "@/lib/auth/session";
+} from "@/features/auth/server/session";
 
 describe("세션 토큰", () => {
     it("예정된 쿠키 이름을 사용하고 난수 토큰을 생성한다", () => {

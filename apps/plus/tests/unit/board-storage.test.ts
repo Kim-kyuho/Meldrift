@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { createEmptyBoardSnapshot, type BoardSnapshot } from "@meldrift/board-data/board-state";
-import { createPlusBoardStorage } from "@/lib/board-storage";
-import { maxSnapshotBytes } from "@/lib/snapshot";
+import { createPlusBoardStorage } from "@/features/board-sync/client/board-storage";
+import { maxSnapshotBytes } from "@/features/board-sync/snapshot";
 
 function importedSnapshot(): BoardSnapshot {
     const imported = createEmptyBoardSnapshot();

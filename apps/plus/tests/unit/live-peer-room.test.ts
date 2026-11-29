@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { MemoryLiveStore } from "@/lib/live/store/memory-store";
-import { PeerRooms, type RoomSeat } from "@/lib/live/p2p/rooms";
-import { peerRoomLimits } from "@/lib/live/p2p/protocol";
+import { MemoryLiveStore } from "@/features/live/server/store/memory-store";
+import { PeerRooms, type RoomSeat } from "@/features/live/server/rooms";
+import { peerRoomLimits } from "@/features/live/peer-protocol";
 
 function member(userId: number, role: RoomSeat["role"] = "editor", seesEmails = true): RoomSeat {
     return {

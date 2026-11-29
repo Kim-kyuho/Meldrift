@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ChangeSync } from "@/lib/change-sync";
+import { ChangeSync } from "@/features/board-sync/client/change-sync";
 import { createEmptyBoardSnapshot } from "@meldrift/board-data/board-state";
 import type { BoardDatabaseClient } from "@meldrift/board-data/browser-db/client";
 import type { BoardOperation } from "@meldrift/board-data/board-delta";

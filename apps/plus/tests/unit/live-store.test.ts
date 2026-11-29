@@ -1,8 +1,8 @@
 import { afterAll, describe, expect, it } from "vitest";
-import { MemoryLiveStore } from "@/lib/live/store/memory-store";
-import { RedisLiveStore } from "@/lib/live/store/redis-store";
-import type { LiveStore } from "@/lib/live/store/types";
-import type { LiveLock } from "@/lib/live/protocol";
+import { MemoryLiveStore } from "@/features/live/server/store/memory-store";
+import { RedisLiveStore } from "@/features/live/server/store/redis-store";
+import type { LiveStore } from "@/features/live/server/store/types";
+import type { LiveLock } from "@/features/live/protocol";
 
 const lock = (userId: number, clientId: string, intent: LiveLock["intent"] = "move"): LiveLock => ({
     key: "", holder: `${userId}:${clientId}`, clientId, userId, email: `user${userId}@example.com`, intent, color: "#000",

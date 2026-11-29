@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import FreeAnalytics from "@/components/FreeAnalytics";
+import FreeAnalytics from "@/features/analytics/FreeAnalytics";
 
 import "./globals.css";
 

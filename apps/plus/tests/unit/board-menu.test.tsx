@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import BoardMenu from "@/components/BoardMenu";
+import BoardMenu from "@/features/board/BoardMenu";
 
 function boardActions() {
     return {

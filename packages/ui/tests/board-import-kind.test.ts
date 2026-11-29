@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { detectBoardImportKind } from "../src/features/board/board-import-kind";
+import { detectBoardImportKind } from "../src/features/persistence/board-import-kind";
 
 function makeFile(name: string, content: string | Uint8Array, type = "") {
     const bytes = typeof content === "string" ? new TextEncoder().encode(content) : content;

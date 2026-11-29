@@ -1,6 +1,6 @@
 # BoardControls 상세설계
 
-소스: `packages/ui/src/features/board/BoardControls.tsx`, `packages/ui/src/features/board/board-storage.ts`, `packages/ui/src/features/board/useBoardFileTransfer.ts`, `packages/ui/src/features/board/useBoardPersistence.ts`, `packages/ui/src/features/board/BoardMenu.tsx`
+소스: `packages/ui/src/features/board/BoardControls.tsx`, `packages/ui/src/features/persistence/board-storage.ts`, `packages/ui/src/features/persistence/useBoardFileTransfer.ts`, `packages/ui/src/features/persistence/useBoardPersistence.ts`, `packages/ui/src/features/board/BoardMenu.tsx`
 
 공유 BoardClient 안에서 저장 예약, 파일 반출입(Export·Import·Reset), 보드 메뉴를 맡는다. 두 Edition이 같은 흐름을 쓰고, Edition은 **어디에 저장하고 파일을 어떻게 만들고 읽는지**만 `BoardStorage`로 넘긴다.
 
@@ -33,8 +33,8 @@ type BoardStorage = {
 
 | Edition | 구현 | 차이 |
 | --- | --- | --- |
-| Free | `apps/free/lib/board-storage.ts`의 `freeBoardStorage` | `replaceBoardState`, `encodeBoardDatabase`, `decodeBoardDatabase`(board_id 1만 허용), 50 MiB, `meldrift-free.sqlite`. 불러온 초기 값은 다시 저장하지 않는다 |
-| Plus | `apps/plus/lib/board-storage.ts`의 `createPlusBoardStorage` | 동기화 계층의 `save`, 워커 `encode`·`decode`, `maxSnapshotBytes`(4 MiB), `meldrift-board-{boardId}.sqlite`. 이미지 바이트가 없으면 거부하고 `reissueSyncIds`로 새 동기화 ID를 준다. 서버에서 받은 초기 값은 다시 저장하지 않는다 |
+| Free | `apps/free/features/board/board-storage.ts`의 `freeBoardStorage` | `replaceBoardState`, `encodeBoardDatabase`, `decodeBoardDatabase`(board_id 1만 허용), 50 MiB, `meldrift-free.sqlite`. 불러온 초기 값은 다시 저장하지 않는다 |
+| Plus | `apps/plus/features/board-sync/client/board-storage.ts`의 `createPlusBoardStorage` | 동기화 계층의 `save`, 워커 `encode`·`decode`, `maxSnapshotBytes`(4 MiB), `meldrift-board-{boardId}.sqlite`. 이미지 바이트가 없으면 거부하고 `reissueSyncIds`로 새 동기화 ID를 준다. 서버에서 받은 초기 값은 다시 저장하지 않는다 |
 | 튜토리얼 | 넘기지 않음 | 저장하지 않고 파일 항목을 모두 잠근다 |
 
 ## 공유 BoardClient가 넘기는 값

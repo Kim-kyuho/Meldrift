@@ -1,7 +1,7 @@
-import { getCurrentUserFromRequest } from "@/lib/auth/current-user";
-import { canCreateBoard } from "@/lib/board-permissions";
+import { getCurrentUserFromRequest } from "@/features/auth/server/current-user";
+import { canCreateBoard } from "@/features/board-access/board-permissions";
 import { getDb } from "@/lib/db";
-import { activeMember, membershipLock, requestSessionHash } from "@/lib/membership-guard";
+import { activeMember, membershipLock, requestSessionHash } from "@/features/members/server/membership-guard";
 import { sql } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";

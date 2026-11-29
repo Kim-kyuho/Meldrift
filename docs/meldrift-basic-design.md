@@ -94,18 +94,18 @@ flowchart TD
 | Z-레이어 정렬 · 맨 앞/맨 뒤 | `useCardLayer` | `packages/ui/src/features/board/` |
 | 드로잉 획 · 지우개 · 포인터 캡처 | `useBoardDrawing`, `useDrawingPointer` | `packages/ui/src/features/drawing/` |
 | 사각 다중 선택 · 그룹 이동/삭제 | `useBoardSelection`, `useSelectionPointer` | `packages/ui/src/features/selection/` |
-| 메모 검색 · 연번 탐색 · 순서 변경 | `useBoardSearch`, `useBoardMemoFocus`, `useMemoReorder` | `packages/ui/src/features/board/`, `memo/` |
+| 메모 검색 · 연번 탐색 · 순서 변경 | `useBoardSearch`, `useBoardMemoFocus`, `useMemoReorder` | `packages/ui/src/features/navigation/`, `memo/` |
 | 보드 줌 · 패닝 · 터치 핀치 | `useBoardZoom`, `useBoardScroll`, `useBoardPinchZoom` | `packages/ui/src/features/viewport/` |
-| 최근 50단계 객체 이력 | `useBoardHistory` | `packages/ui/src/features/board/` |
-| 물리 포인터 활성 추적 · 단축키 | `useBoardPointerActive`, `useBoardShortcuts` | `packages/ui/src/features/board/` |
-| 로컬 저장 예약 · 즉시 플러시 | `useBoardPersistence` | `packages/ui/src/features/board/` |
-| SQLite Export · Import · Reset | `useBoardFileTransfer` | `packages/ui/src/features/board/` |
-| 파일 포맷 분기 · Markdown 임포트 | `detectBoardImportKind`, `BoardMarkdownImporter` | `packages/ui/src/features/board/`, `markdown/` |
+| 최근 50단계 객체 이력 | `useBoardHistory`, `useBoardPointerActive` | `packages/ui/src/features/history/` |
+| 보드 단축키 | `useBoardShortcuts` | `packages/ui/src/features/board/` |
+| 로컬 저장 예약 · 즉시 플러시 | `useBoardPersistence` | `packages/ui/src/features/persistence/` |
+| SQLite Export · Import · Reset | `useBoardFileTransfer` | `packages/ui/src/features/persistence/` |
+| 파일 포맷 분기 · Markdown 임포트 | `detectBoardImportKind`, `BoardMarkdownImporter` | `packages/ui/src/features/persistence/`, `markdown/` |
 | 실시간 협업 커서 · 잠금 · 원격 패치 | `useBoardCollaboration`, `CollaborationLayer`, `PresenceBar` | `packages/ui/src/features/collaboration/` |
 | Help 모달 · 캔버스 런처 · 튜토리얼 | `HelpOverlay`, `HelpModal`, `HelpCanvasMenu`, `TutorialGuide` | `packages/ui/src/features/guide/` |
 | AI 어시스턴트 채팅 · 제안 미리보기 | `useAiAssistant`, `AiChatPanel`, `AiUnlockPanel` | `packages/ui/src/features/ai/` |
-| Plus 서버 델타/스냅샷 동기화 | `useBoardSync`, `ChangeSync`, `SnapshotSync` | `apps/plus/hooks/`, `lib/` |
-| Free 탭 쓰기 소유권 · P2P 호스트/게스트 | `useBoardLoad` (Web Locks), `useHostRoom`, `usePeerEditor`, `useRoomStorage` | `apps/free/hooks/` |
+| Plus 서버 델타/스냅샷 동기화 | `useBoardSync`, `ChangeSync`, `SnapshotSync` | `apps/plus/features/board-sync/` |
+| Free 탭 쓰기 소유권 · P2P 호스트/게스트 | `useBoardLoad` (Web Locks), `useHostRoom`, `usePeerEditor`, `useRoomStorage` | `apps/free/features/board/`, `apps/free/features/peer-live/` |
 
 ### `savePaused` 가드와 권한 통제
 

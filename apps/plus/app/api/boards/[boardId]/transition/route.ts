@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { boardAccess } from "@/lib/board-access";
-import { TransitionError, transitionBoard } from "@/lib/board-transition";
+import { boardAccess } from "@/features/board-access/server/board-access";
+import { TransitionError, transitionBoard } from "@/features/board-sync/server/board-transition";
 
 type Context = { params: Promise<{ boardId: string }> };
 export const maxDuration = 60;

@@ -1,6 +1,6 @@
 # BoardMenu 상세설계 (Plus)
 
-소스: `apps/plus/components/BoardMenu.tsx`, `packages/ui/src/features/board/BoardMenu.tsx`
+소스: `apps/plus/features/board/BoardMenu.tsx`, `packages/ui/src/features/board/BoardMenu.tsx`
 
 Free와 같은 공통 메뉴를 사용하고 Plus 브랜드와 인증 영역만 주입한다. 메뉴 열림 상태는 부모가 소유한다. 보드 화면에서는 공유 BoardClient의 `renderMenu`가 넘기는 `BoardMenuControls`를 그대로 펼쳐 넣는다.
 

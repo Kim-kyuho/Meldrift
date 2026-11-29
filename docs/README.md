@@ -12,8 +12,10 @@ Meldrift는 같은 보드 기능을 두 Edition으로 배포한다. 두 Edition�
 
 Meldrift는 npm workspace 모노레포라 문서에서 경로를 두 가지 형태로 쓴다.
 
-- **앱이 소유한 코드**는 그 앱 기준 상대경로로 쓴다. `plus/` 문서의 `components/BoardClient.tsx`는 `apps/plus/components/BoardClient.tsx`를, `free/` 문서의 같은 표기는 `apps/free/components/BoardClient.tsx`를 가리킨다.
+- **앱이 소유한 코드**는 그 앱 기준 상대경로로 쓴다. `plus/` 문서의 `features/board/BoardClient.tsx`는 `apps/plus/features/board/BoardClient.tsx`를, `free/` 문서의 같은 표기는 `apps/free/features/board/BoardClient.tsx`를 가리킨다.
 - **공유 코드**는 저장소 루트 기준 전체 경로로 쓴다. 예: `packages/ui/src/features/memo/MemoCard.tsx`
+
+`app/`에는 Next.js 페이지와 API 진입점을 두고, 앱 전용 화면·훅·로직은 `features/`에서 기능별로 모은다. Plus의 공통 DB 연결과 스키마는 `apps/plus/lib/db/`에 둔다.
 
 공유 패키지는 넷이다.
 

@@ -1,7 +1,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { useBoardSelection } from "@meldrift/ui/useBoardSelection";
-import type { BoardImage, BoardMemo, BoardMermaid, BoardTable } from "@/lib/board-state";
+import type { BoardImage, BoardMemo, BoardMermaid, BoardTable } from "@/features/board/board-state";
 
 const memo = (id: number, x: number, y: number): BoardMemo => ({ id, syncId: `memo-${id}`, boardId: 1, content: "memo", x, y, z: id, width: 100, height: 100, color: "#fff", sortOrder: id });
 const image: BoardImage = { imageId: 2, syncId: "image-2", assetId: "", boardId: 1, url: "https://example.com/image.png", data: null, mimeType: null, label: null, x: 500, y: 500, z: 2, width: 100, height: 100 };

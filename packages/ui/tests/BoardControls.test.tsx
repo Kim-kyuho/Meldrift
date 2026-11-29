@@ -4,7 +4,7 @@ import type { ComponentProps } from "react";
 import { createEmptyBoardSnapshot, type BoardSnapshot } from "@meldrift/board-data/board-state";
 import BoardMenu from "../src/features/board/BoardMenu";
 import BoardControls from "../src/features/board/BoardControls";
-import type { BoardStorage } from "../src/features/board/board-storage";
+import type { BoardStorage } from "../src/features/persistence/board-storage";
 
 type ControlsProps = ComponentProps<typeof BoardControls>;
 

@@ -1,6 +1,6 @@
 # BoardActionMenu 상세설계
 
-소스: `components/BoardActionMenu.tsx`
+소스: `features/board-list/BoardActionMenu.tsx`
 
 ## Props
 

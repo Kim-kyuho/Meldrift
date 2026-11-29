@@ -1,15 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { PgDialect } from "drizzle-orm/pg-core";
 import type { SQL } from "drizzle-orm";
-import { TransitionError, transitionBoard } from "@/lib/board-transition";
+import { TransitionError, transitionBoard } from "@/features/board-sync/server/board-transition";
 import { createEmptyBoardSnapshot, type BoardSnapshot } from "@meldrift/board-data/board-state";
 
 const mocks = vi.hoisted(() => ({
     execute: vi.fn(), limit: vi.fn(), batch: vi.fn(), values: vi.fn(),
     saved: vi.fn(), state: vi.fn(),
 }));
-vi.mock("@/lib/saved-board-snapshot", () => ({ loadSavedBoardSnapshot: mocks.saved }));
-vi.mock("@/lib/board-state-store", () => ({ loadBoardState: mocks.state }));
+vi.mock("@/features/board-sync/server/saved-board-snapshot", () => ({ loadSavedBoardSnapshot: mocks.saved }));
+vi.mock("@/features/board-sync/server/board-state-store", () => ({ loadBoardState: mocks.state }));
 vi.mock("@/lib/db", () => ({ getDb: () => ({
     select: () => ({ from: () => ({ where: () => ({ limit: mocks.limit }) }) }),
     execute: mocks.execute,

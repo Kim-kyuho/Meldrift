@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { POST } from "@/app/api/signin/route";
-import { hashSessionToken, sessionCookieName, sessionMaxAgeSeconds } from "@/lib/auth/session";
+import { hashSessionToken, sessionCookieName, sessionMaxAgeSeconds } from "@/features/auth/server/session";
 
 const mocks = vi.hoisted(() => ({
     getDb: vi.fn(),
@@ -12,7 +12,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/db", () => ({ getDb: mocks.getDb }));
-vi.mock("@/lib/auth/password", () => ({ verifyPassword: mocks.verifyPassword }));
+vi.mock("@/features/auth/server/password", () => ({ verifyPassword: mocks.verifyPassword }));
 
 const user = {
     id: 7,

@@ -1,6 +1,6 @@
 # 인증 상세설계
 
-소스: `hooks/useBoardAuth.ts`, `lib/auth/session.ts`, `lib/auth/current-user.ts`, `lib/auth/password.ts`, `app/api/me/route.ts`, `app/api/signin/route.ts`, `app/api/signout/route.ts`, `app/api/signup/route.ts`
+소스: `features/auth/useBoardAuth.ts`, `features/auth/server/session.ts`, `features/auth/server/current-user.ts`, `features/auth/server/password.ts`, `app/api/me/route.ts`, `app/api/signin/route.ts`, `app/api/signout/route.ts`, `app/api/signup/route.ts`
 
 ## 목적
 

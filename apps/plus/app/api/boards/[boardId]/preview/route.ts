@@ -1,8 +1,8 @@
-import { boardAccess } from "@/lib/board-access";
-import { boardPreviewUrl } from "@/lib/board-preview";
+import { boardAccess } from "@/features/board-access/server/board-access";
+import { boardPreviewUrl } from "@/features/board-preview/board-preview";
 import { getDb } from "@/lib/db";
 import { db_boardPreviews } from "@/lib/db/schema";
-import { editorFromRequest, editorSessionGuard } from "@/lib/editor-guard";
+import { editorFromRequest, editorSessionGuard } from "@/features/board-access/server/editor-guard";
 import { eq, sql } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
 

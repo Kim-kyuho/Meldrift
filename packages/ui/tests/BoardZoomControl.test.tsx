@@ -1,6 +1,6 @@
 import { render } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import BoardZoomControl from "../src/features/board/BoardZoomControl";
+import BoardZoomControl from "../src/features/viewport/BoardZoomControl";
 
 describe("BoardZoomControl 동작", () => {
     it("줌 비율 텍스트의 선택을 막는다", () => {

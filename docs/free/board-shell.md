@@ -1,6 +1,6 @@
 # 보드 껍데기 상세설계 (Free)
 
-소스: `app/layout.tsx`, `components/BoardMenu.tsx`, `packages/ui/src/shared/BoardMessage.tsx`, `packages/ui/src/features/board/AboutModal.tsx`
+소스: `app/layout.tsx`, `features/board/BoardMenu.tsx`, `packages/ui/src/shared/BoardMessage.tsx`, `packages/ui/src/features/guide/AboutModal.tsx`
 
 카드와 캔버스를 둘러싼 화면 요소다. Free·Plus가 같은 공통 메뉴와 About 구조를 사용하며 앱에서 브랜드·문구·인증 영역을 주입한다. Free에는 인증·서버 보드 목록·미리보기가 없다.
 
@@ -10,7 +10,7 @@
 
 ## `BoardMenu`
 
-`packages/ui/src/features/board/BoardMenu.tsx`를 `components/BoardMenu.tsx`가 감싸 브랜드만 더한다. Plus도 같은 공통 메뉴를 쓰고 인증 영역을 더한다. 보드 생성·이름 변경·삭제는 Plus 목록 화면의 별도 책임이다.
+`packages/ui/src/features/board/BoardMenu.tsx`를 `features/board/BoardMenu.tsx`가 감싸 브랜드만 더한다. Plus도 같은 공통 메뉴를 쓰고 인증 영역을 더한다. 보드 생성·이름 변경·삭제는 Plus 목록 화면의 별도 책임이다.
 
 공유 BoardClient의 `renderMenu`가 넘기는 `BoardMenuControls`를 그대로 펼쳐 넣는다. 제목 `Free Board`는 `menuTitle`로 공유 BoardClient가 넘긴다.
 

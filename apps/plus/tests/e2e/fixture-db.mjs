@@ -1,7 +1,7 @@
 import { createServer } from "node:http";
 import { readFile, readdir } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
-import { hashPassword } from "../../lib/auth/password.ts";
+import { hashPassword } from "../../features/auth/server/password.ts";
 
 const db = new PGlite();
 const migrations = (await readdir("drizzle")).filter((file) => file.endsWith(".sql")).sort();

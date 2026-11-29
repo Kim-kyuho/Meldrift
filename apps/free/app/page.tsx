@@ -1,5 +1,5 @@
-import BoardClient from "@/components/BoardClient";
-import { peerLiveConfigured } from "@/lib/peer-live/signaling/store";
+import BoardClient from "@/features/board/BoardClient";
+import { peerLiveConfigured } from "@/features/peer-live/signaling/server/store";
 
 export default function Home() {
     return <BoardClient peerLiveEnabled={peerLiveConfigured()} />;

@@ -1,6 +1,6 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { useBoardAuth } from "@/hooks/useBoardAuth";
+import { useBoardAuth } from "@/features/auth/useBoardAuth";
 
 describe("useBoardAuth 동작", () => {
     afterEach(() => vi.unstubAllGlobals());

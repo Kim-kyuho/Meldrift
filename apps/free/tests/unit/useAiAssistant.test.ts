@@ -6,7 +6,7 @@ import { useBoardImages } from "@meldrift/ui/useBoardImages";
 import { useBoardMemos } from "@meldrift/ui/useBoardMemos";
 import { useBoardMermaids } from "@meldrift/ui/useBoardMermaids";
 import { useBoardTables } from "@meldrift/ui/useBoardTables";
-import { defaultBoard, type BoardImage, type BoardMemo } from "@/lib/board-state";
+import { defaultBoard, type BoardImage, type BoardMemo } from "@/features/board/board-state";
 
 // 어시스턴트가 제안한 카드는 임시 ID(음수)로 올라가고, BoardClient의 자동 저장은 제안이
 // 남아 있는 동안 멈춘다. 그 동안 파일에 아무것도 쓰이지 않는다는 것이 Free Edition 고유의 계약이라

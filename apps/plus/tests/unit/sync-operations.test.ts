@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { boardOperationFields } from "@meldrift/board-data/board-delta";
 import {
     ChangeRequestError, changeFieldSchemas, changeRequestDigest, legacyChangeRequestDigest, parseChangeRequest,
-} from "@/lib/sync-operations";
-import { commitTargets } from "@/lib/sync-commit";
+} from "@/features/board-sync/server/sync-operations";
+import { commitTargets } from "@/features/board-sync/server/sync-commit";
 
 const request = (operations: unknown[]) => ({ baseRevision: 3, mutationId: "m-1", operations });
 const parse = (operations: unknown[]) => parseChangeRequest(request(operations));

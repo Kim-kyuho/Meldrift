@@ -1,4 +1,4 @@
-import { getSessionTokenHash, sessionCookieName } from "@/lib/auth/session";
+import { getSessionTokenHash, sessionCookieName } from "@/features/auth/server/session";
 import { getDb } from "@/lib/db";
 import { db_users } from "@/lib/db/schema";
 import { eq } from "drizzle-orm";

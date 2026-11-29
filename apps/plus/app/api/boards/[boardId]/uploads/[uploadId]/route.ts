@@ -2,8 +2,8 @@ import { and, eq } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { db_uploadSessions } from "@/lib/db/schema";
-import { editorFromRequest } from "@/lib/editor-guard";
-import { receivedChunks } from "@/lib/assets";
+import { editorFromRequest } from "@/features/board-access/server/editor-guard";
+import { receivedChunks } from "@/features/board-sync/server/assets";
 
 type Context = { params: Promise<{ boardId: string; uploadId: string }> };
 

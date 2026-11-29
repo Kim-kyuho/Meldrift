@@ -1,6 +1,6 @@
 # EditBoardModal 상세설계
 
-소스: `components/EditBoardModal.tsx`
+소스: `features/board-list/EditBoardModal.tsx`
 
 ## Props
 

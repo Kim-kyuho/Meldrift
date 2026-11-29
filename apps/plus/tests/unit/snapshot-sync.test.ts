@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { SnapshotSync } from "@/lib/snapshot-sync";
+import { SnapshotSync } from "@/features/board-sync/client/snapshot-sync";
 import { createEmptyBoardSnapshot } from "@meldrift/board-data/board-state";
 import type { BoardDatabaseClient } from "@meldrift/board-data/browser-db/client";
 import type { StoredBoard } from "@meldrift/board-data/browser-db/protocol";

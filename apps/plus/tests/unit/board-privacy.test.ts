@@ -1,15 +1,15 @@
 import { getTableName, type Table } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { BoardPrivacyError, prepareBoardPrivacy } from "@/lib/board-privacy";
+import { BoardPrivacyError, prepareBoardPrivacy } from "@/features/board-access/server/board-privacy";
 
 const mocks = vi.hoisted(() => ({
     images: vi.fn(), sync: vi.fn(), execute: vi.fn(), clearMarkers: vi.fn(), copy: vi.fn(),
     readBytes: vi.fn(), deleteByPrefix: vi.fn(), configure: vi.fn(), snapshot: vi.fn(),
 }));
 vi.mock("cloudinary", () => ({ v2: { api: { delete_resources_by_prefix: mocks.deleteByPrefix } } }));
-vi.mock("@/lib/board-preview-store", () => ({ configureLegacyImageStorage: mocks.configure }));
-vi.mock("@/lib/saved-board-snapshot", () => ({ loadSavedBoardSnapshot: mocks.snapshot }));
-vi.mock("@/lib/assets", () => ({ readAssetBytes: mocks.readBytes, storeBoardAsset: mocks.copy }));
+vi.mock("@/features/board-preview/server/board-preview-store", () => ({ configureLegacyImageStorage: mocks.configure }));
+vi.mock("@/features/board-sync/server/saved-board-snapshot", () => ({ loadSavedBoardSnapshot: mocks.snapshot }));
+vi.mock("@/features/board-sync/server/assets", () => ({ readAssetBytes: mocks.readBytes, storeBoardAsset: mocks.copy }));
 vi.mock("@/lib/db", () => ({ getDb: () => ({
     select: () => ({ from: (table: Table) => ({
         where: () => getTableName(table) === "images" ? mocks.images() : { limit: mocks.sync },

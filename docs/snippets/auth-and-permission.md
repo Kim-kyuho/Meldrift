@@ -83,11 +83,11 @@ response.cookies.set(sessionCookieName, sessionToken, {
 
 Meldrift 적용 위치:
 
-- `lib/auth/session.ts`
-- `lib/auth/current-user.ts`
-- `lib/auth/password.ts`
+- `features/auth/server/session.ts`
+- `features/auth/server/current-user.ts`
+- `features/auth/server/password.ts`
 - `app/api/signin/route.ts`
 - `app/api/signout/route.ts`
 - `app/api/signup/route.ts`
 - `app/api/me/route.ts`
-- `hooks/useBoardAuth.ts`
+- `features/auth/useBoardAuth.ts`

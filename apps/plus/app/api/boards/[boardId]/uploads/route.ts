@@ -4,10 +4,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { assetChunkBytes } from "@meldrift/board-data/board-delta";
 import { getDb } from "@/lib/db";
 import { db_assets, db_uploadSessions } from "@/lib/db/schema";
-import { editorFromRequest, editorSessionGuard } from "@/lib/editor-guard";
+import { editorFromRequest, editorSessionGuard } from "@/features/board-access/server/editor-guard";
 import {
     chunkCountFor, receivedChunks, uploadRequestFailure, uploadRequestSchema, uploadSessionTtlMs,
-} from "@/lib/assets";
+} from "@/features/board-sync/server/assets";
 
 type Context = { params: Promise<{ boardId: string }> };
 

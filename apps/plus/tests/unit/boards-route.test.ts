@@ -4,7 +4,7 @@ import { PgDialect } from "drizzle-orm/pg-core";
 import { POST } from "@/app/api/boards/route";
 
 const mocks = vi.hoisted(() => ({ user: vi.fn(), batch: vi.fn(), execute: vi.fn() }));
-vi.mock("@/lib/auth/current-user", () => ({ getCurrentUserFromRequest: mocks.user }));
+vi.mock("@/features/auth/server/current-user", () => ({ getCurrentUserFromRequest: mocks.user }));
 vi.mock("@/lib/db", () => ({ getDb: () => ({ execute: mocks.execute, batch: mocks.batch }) }));
 
 const create = (body: unknown) => POST(new NextRequest("http://localhost/api/boards", {

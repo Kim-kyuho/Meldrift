@@ -1,4 +1,4 @@
-import { getCardPermissionMessage, getCurrentUserFromRequest } from "@/lib/auth/current-user";
+import { getCardPermissionMessage, getCurrentUserFromRequest } from "@/features/auth/server/current-user";
 import { aiSessionCookieName, isAiPasswordConfigured, verifyAiSessionToken } from "@meldrift/ai/passcode";
 import { NextRequest, NextResponse } from "next/server";
 

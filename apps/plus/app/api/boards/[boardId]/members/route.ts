@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { db_boardMembers, db_users } from "@/lib/db/schema";
-import { managerFromRequest, managerSessionGuard } from "@/lib/editor-guard";
+import { managerFromRequest, managerSessionGuard } from "@/features/board-access/server/editor-guard";
 
 type Context = { params: Promise<{ boardId: string }> };
 export const maxDuration = 60;

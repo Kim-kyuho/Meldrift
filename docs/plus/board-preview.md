@@ -1,6 +1,6 @@
 # Board Preview 상세설계
 
-소스: `hooks/useBoardPreview.ts`, `app/api/boards/[boardId]/preview/route.ts`, `app/page.tsx`, `lib/board-preview.ts`
+소스: `features/board-preview/useBoardPreview.ts`, `app/api/boards/[boardId]/preview/route.ts`, `app/page.tsx`, `features/board-preview/board-preview.ts`
 
 ## 목적
 

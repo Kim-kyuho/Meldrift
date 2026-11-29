@@ -1,9 +1,9 @@
-import { boardAccess } from "@/lib/board-access";
+import { boardAccess } from "@/features/board-access/server/board-access";
 import { and, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { db_assets } from "@/lib/db/schema";
-import { assetIdPattern } from "@/lib/assets";
+import { assetIdPattern } from "@/features/board-sync/server/assets";
 
 type Context = { params: Promise<{ boardId: string; assetId: string }> };
 

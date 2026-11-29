@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 const router = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
 
-import { useBoardList, type BoardListBoard } from "@/hooks/useBoardList";
+import { useBoardList, type BoardListBoard } from "@/features/board-list/useBoardList";
 
 const boards: BoardListBoard[] = [
     { boardId: 1, title: "One", width: 100, height: 100, previewUrl: "https://example.com/1.webp", privateFlg: 0, collabFlg: 0, ownerEmail: null, createdAt: null, canEdit: true },
