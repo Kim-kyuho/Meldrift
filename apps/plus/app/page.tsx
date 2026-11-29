@@ -1,7 +1,7 @@
-import BoardList from "@/components/BoardList";
-import { getCurrentUser } from "@/lib/auth/current-user";
-import { boardReadFilter } from "@/lib/board-access";
-import { canManageBoard } from "@/lib/board-permissions";
+import BoardList from "@/features/board-list/BoardList";
+import { getCurrentUser } from "@/features/auth/server/current-user";
+import { boardReadFilter } from "@/features/board-access/server/board-access";
+import { canManageBoard } from "@/features/board-access/board-permissions";
 import { getDb } from "@/lib/db";
 import { db_boards, db_boardPreviews } from "@/lib/db/schema";
 import { asc, eq, sql } from "drizzle-orm";

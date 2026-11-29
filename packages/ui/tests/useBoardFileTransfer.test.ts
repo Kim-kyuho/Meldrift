@@ -2,7 +2,7 @@ import { act, renderHook } from "@testing-library/react";
 import type { ChangeEvent } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { createEmptyBoardSnapshot, type BoardSnapshot } from "@meldrift/board-data/board-state";
-import { useBoardFileTransfer } from "../src/features/board/useBoardFileTransfer";
+import { useBoardFileTransfer } from "../src/features/persistence/useBoardFileTransfer";
 
 const currentBoard = { boardId: 7, title: "Current board", width: 7680, height: 4320 };
 

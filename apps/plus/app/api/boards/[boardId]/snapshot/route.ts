@@ -1,12 +1,12 @@
-import { boardAccess } from "@/lib/board-access";
+import { boardAccess } from "@/features/board-access/server/board-access";
 import { NextRequest, NextResponse } from "next/server";
 import { eq, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import { db_boardSnapshots, db_boardSync } from "@/lib/db/schema";
-import { editorFromRequest, editorSessionGuard } from "@/lib/editor-guard";
-import { loadBoardState } from "@/lib/board-state-store";
-import { decodeSnapshot } from "@/lib/snapshot-codec";
-import { maxSnapshotBytes, snapshotFormatVersion } from "@/lib/snapshot";
+import { editorFromRequest, editorSessionGuard } from "@/features/board-access/server/editor-guard";
+import { loadBoardState } from "@/features/board-sync/server/board-state-store";
+import { decodeSnapshot } from "@/features/board-sync/server/snapshot-codec";
+import { maxSnapshotBytes, snapshotFormatVersion } from "@/features/board-sync/snapshot";
 
 type Context = { params: Promise<{ boardId: string }> };
 export const maxDuration = 60;

@@ -1,6 +1,6 @@
 # 변경분 동기화 상세설계
 
-소스: `packages/board-data/src/board-delta.ts`, `packages/board-data/src/browser-db/worker.ts`, `lib/change-sync.ts`, `lib/sync-operations.ts`, `lib/sync-commit.ts`, `lib/editor-guard.ts`, `lib/assets.ts`, `lib/asset-upload.ts`, `lib/asset-download.ts`, `lib/board-transition.ts`, `lib/board-state-store.ts`, `hooks/useBoardSync.ts`, `app/api/boards/[boardId]/state/route.ts`, `app/api/boards/[boardId]/changes/route.ts`, `app/api/boards/[boardId]/uploads/**`, `app/api/boards/[boardId]/assets/**`, `app/api/boards/[boardId]/transition/route.ts`
+소스: `packages/board-data/src/board-delta.ts`, `packages/board-data/src/browser-db/worker.ts`, `features/board-sync/client/change-sync.ts`, `features/board-sync/server/sync-operations.ts`, `features/board-sync/server/sync-commit.ts`, `features/board-access/server/editor-guard.ts`, `features/board-sync/server/assets.ts`, `features/board-sync/client/asset-upload.ts`, `features/board-sync/client/asset-download.ts`, `features/board-sync/server/board-transition.ts`, `features/board-sync/server/board-state-store.ts`, `features/board-sync/client/useBoardSync.ts`, `app/api/boards/[boardId]/state/route.ts`, `app/api/boards/[boardId]/changes/route.ts`, `app/api/boards/[boardId]/uploads/**`, `app/api/boards/[boardId]/assets/**`, `app/api/boards/[boardId]/transition/route.ts`
 
 ## 무엇이 바뀌나
 
@@ -51,7 +51,7 @@ Undo/Redo로 복원한 객체 배열도 이 저장 경로를 사용한다. 복�
 
 비교는 전부 **값**으로 한다. 이미지 바이트를 다시 올릴지는 `assetId` 값이 정하고, 표의 `source`와 획의 `points`는 객체를 새로 만들어도 내용이 같으면 같은 것으로 본다. 참조로 비교하면 새로고침 한 번에 보드 전체가 변경으로 잡힌다.
 
-## 전송 (`lib/change-sync.ts`)
+## 전송 (`features/board-sync/client/change-sync.ts`)
 
 `SnapshotSync`와 같은 모양이다. 3초 디바운스, 10초 재시도, 같은 `SyncStatus` 어휘. 보내는 내용만 다르다.
 
@@ -65,7 +65,7 @@ Undo/Redo로 복원한 객체 배열도 이 저장 경로를 사용한다. 복�
 
 400·401·403·404·409·413은 재시도하지 않고 `blocked`으로 멈추며, **묶음은 붙들고 있는다.** 놓으면 다음 저장 때 새 변경과 합쳐져 본문이 달라지고, 원래 요청이 서버에 닿았던 경우 중복 적용이 된다.
 
-## 서버 검증 (`lib/sync-operations.ts`)
+## 서버 검증 (`features/board-sync/server/sync-operations.ts`)
 
 요청은 종류마다 허용 필드가 정해져 있다. 테이블명·컬럼명·SQL은 요청에서 오지 않는다.
 
@@ -78,7 +78,7 @@ Undo/Redo로 복원한 객체 배열도 이 저장 경로를 사용한다. 복�
 
 `changeFieldSchemas`의 키가 `boardOperationFields`와 어긋나면 테스트가 깨진다. 비교 로직과 서버 검증이 다른 필드를 알면 변경이 조용히 사라진다.
 
-## 커밋 (`lib/sync-commit.ts`)
+## 커밋 (`features/board-sync/server/sync-commit.ts`)
 
 `drizzle-orm/neon-http`는 대화형 트랜잭션을 못 쓴다. `db.batch()`는 쓸 수 있고, 그것은 실제로 하나의 Postgres 트랜잭션이다. 대신 중간 결과를 보고 분기할 수 없으므로, 모든 문장이 **같은 조건**을 직접 들고 간다.
 
@@ -145,7 +145,7 @@ POST   /changes                    카드가 assetId를 가리킨다
 
 `GET /snapshot`은 `X-Storage-Mode`를 항상 붙인다. 클라이언트는 그걸 보고 `SnapshotSync`와 `ChangeSync` 중 하나를 만든다.
 
-## 전환 (`lib/board-transition.ts`)
+## 전환 (`features/board-sync/server/board-transition.ts`)
 
 관리자가 `POST /api/boards/:boardId/transition`으로 보드 하나씩 옮긴다.
 

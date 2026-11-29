@@ -2,7 +2,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { db_assets, db_uploadSessions } from "@/lib/db/schema";
-import { editorFromRequest, editorSessionGuard } from "@/lib/editor-guard";
+import { editorFromRequest, editorSessionGuard } from "@/features/board-access/server/editor-guard";
 
 type Context = { params: Promise<{ boardId: string; uploadId: string }> };
 export const maxDuration = 60;

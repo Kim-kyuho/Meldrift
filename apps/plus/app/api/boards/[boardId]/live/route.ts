@@ -1,9 +1,9 @@
-import { readLiveBody, serveLiveRoom, type LiveRouteContext } from "@/lib/live/p2p/http";
-import { acquireLiveLocks, releaseLiveLocks, renewLiveLocks, roomStatus } from "@/lib/live/p2p/locks";
-import { roomRequestSchema } from "@/lib/live/p2p/protocol";
-import { RoomFailure } from "@/lib/live/p2p/rooms";
-import { withTimeout } from "@/lib/live/commit-events";
-import { verifyLiveToken } from "@/lib/live/token";
+import { readLiveBody, serveLiveRoom, type LiveRouteContext } from "@/features/live/server/http";
+import { acquireLiveLocks, releaseLiveLocks, renewLiveLocks, roomStatus } from "@/features/live/server/locks";
+import { roomRequestSchema } from "@/features/live/peer-protocol";
+import { RoomFailure } from "@/features/live/server/rooms";
+import { withTimeout } from "@/features/live/server/commit-events";
+import { verifyLiveToken } from "@/features/live/server/token";
 
 export const maxDuration = 10;
 

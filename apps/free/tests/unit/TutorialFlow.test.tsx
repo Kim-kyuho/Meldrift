@@ -44,14 +44,14 @@ vi.mock("@meldrift/diagram-engine", () => ({
     createDiagramEditor: hoisted.createDiagramEditor,
 }));
 
-vi.mock("@/hooks/useBoardLoad", () => ({
+vi.mock("@/features/board/useBoardLoad", () => ({
     useBoardLoad: () => ({
         initialSnapshot: hoisted.getLoadedSnapshot(),
         databaseError: "",
     }),
 }));
 
-vi.mock("@/lib/board-storage", () => ({
+vi.mock("@/features/board/board-storage", () => ({
     freeBoardStorage: {
         save: (snapshot: unknown) => {
             hoisted.persistenceCalls(snapshot);
@@ -59,7 +59,7 @@ vi.mock("@/lib/board-storage", () => ({
     },
 }));
 
-import BoardClient from "@/components/BoardClient";
+import BoardClient from "@/features/board/BoardClient";
 
 function createPopulatedSnapshot(): BoardSnapshot {
     const empty = createEmptyBoardSnapshot();

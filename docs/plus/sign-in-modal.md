@@ -1,6 +1,6 @@
 # SignInModal 상세설계
 
-소스: `components/SignInModal.tsx`
+소스: `features/auth/SignInModal.tsx`
 
 ## Props
 

@@ -5,7 +5,7 @@ import { useCardLayer } from "@meldrift/ui/useCardLayer";
 import { useBoardMemos } from "@meldrift/ui/useBoardMemos";
 import { useBoardMermaids } from "@meldrift/ui/useBoardMermaids";
 import { useBoardTables } from "@meldrift/ui/useBoardTables";
-import type { BoardImage, BoardMemo, BoardMermaid, BoardTable } from "@/lib/board-state";
+import type { BoardImage, BoardMemo, BoardMermaid, BoardTable } from "@/features/board/board-state";
 
 const memo: BoardMemo = { id: 1, syncId: "memo-1", boardId: 1, content: "memo", x: 0, y: 0, z: 1, width: 100, height: 100, color: "#fff", sortOrder: 1 };
 const image: BoardImage = { imageId: 2, syncId: "image-2", assetId: "", boardId: 1, url: "https://example.com/image.png", data: null, mimeType: null, label: null, x: 0, y: 0, z: 2, width: 100, height: 100 };

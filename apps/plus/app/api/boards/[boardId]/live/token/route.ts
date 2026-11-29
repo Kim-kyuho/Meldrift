@@ -1,14 +1,14 @@
 import type { NextRequest } from "next/server";
-import { getSessionTokenHash, sessionCookieName } from "@/lib/auth/session";
-import { boardAccess } from "@/lib/board-access";
-import { canEditBoard } from "@/lib/board-permissions";
-import { boardHeadRevision, withTimeout } from "@/lib/live/commit-events";
-import { colorFor } from "@/lib/live/protocol";
-import { readLiveBody, serveLiveRoom, type LiveRouteContext } from "@/lib/live/p2p/http";
-import { roomStatus } from "@/lib/live/p2p/locks";
-import { joinPeerRoomSchema, peerRoomLimits, type RoomGrant } from "@/lib/live/p2p/protocol";
-import { RoomFailure } from "@/lib/live/p2p/rooms";
-import { liveTokenTtlMs, signLiveToken } from "@/lib/live/token";
+import { getSessionTokenHash, sessionCookieName } from "@/features/auth/server/session";
+import { boardAccess } from "@/features/board-access/server/board-access";
+import { canEditBoard } from "@/features/board-access/board-permissions";
+import { boardHeadRevision, withTimeout } from "@/features/live/server/commit-events";
+import { colorFor } from "@/features/live/protocol";
+import { readLiveBody, serveLiveRoom, type LiveRouteContext } from "@/features/live/server/http";
+import { roomStatus } from "@/features/live/server/locks";
+import { joinPeerRoomSchema, peerRoomLimits, type RoomGrant } from "@/features/live/peer-protocol";
+import { RoomFailure } from "@/features/live/server/rooms";
+import { liveTokenTtlMs, signLiveToken } from "@/features/live/server/token";
 
 export function POST(request: NextRequest, context: LiveRouteContext) {
     return serveLiveRoom(request, context, async (store, rooms, boardId) => {

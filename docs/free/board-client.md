@@ -1,6 +1,6 @@
 # BoardClient 상세설계 (Free)
 
-소스: `app/page.tsx`, `components/BoardClient.tsx`, `hooks/useBoardLoad.ts`, `lib/board-storage.ts`, `lib/board-guide.ts`, `public/help/`
+소스: `app/page.tsx`, `features/board/BoardClient.tsx`, `features/board/useBoardLoad.ts`, `features/board/board-storage.ts`, `features/board/board-guide.ts`, `public/help/`
 
 보드 화면 자체는 [공유 BoardClient](../shared/board-client.md)다. Free가 가진 것은 **불러오기와 저장, 그리고 껍데기**뿐이다.
 
@@ -8,10 +8,10 @@
 
 | 파일 | 역할 |
 | --- | --- |
-| `hooks/useBoardLoad.ts` | 마운트 후 워커에서 스냅샷을 한 번 읽는다 |
-| `components/BoardClient.tsx` | 읽기 전/실패 화면을 그리고, 읽히면 공유 BoardClient에 넘긴다 |
-| `lib/board-storage.ts` | `freeBoardStorage` — 브라우저 DB 저장과 세이브 파일 구현 |
-| `lib/board-guide.ts` | `freeBoardGuide` — Free Help 문서(`public/help/`)와 마스코트 경로 |
+| `features/board/useBoardLoad.ts` | 마운트 후 워커에서 스냅샷을 한 번 읽는다 |
+| `features/board/BoardClient.tsx` | 읽기 전/실패 화면을 그리고, 읽히면 공유 BoardClient에 넘긴다 |
+| `features/board/board-storage.ts` | `freeBoardStorage` — 브라우저 DB 저장과 세이브 파일 구현 |
+| `features/board/board-guide.ts` | `freeBoardGuide` — Free Help 문서(`public/help/`)와 마스코트 경로 |
 
 `app/page.tsx`는 `BoardClient`를 그리는 것 외에 하는 일이 없다.
 

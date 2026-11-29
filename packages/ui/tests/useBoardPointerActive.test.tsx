@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { useRef } from "react";
 import { describe, expect, it } from "vitest";
-import { useBoardPointerActive } from "../src/features/board/useBoardPointerActive";
+import { useBoardPointerActive } from "../src/features/history/useBoardPointerActive";
 
 function Harness() {
     const viewport = useRef<HTMLDivElement | null>(null);

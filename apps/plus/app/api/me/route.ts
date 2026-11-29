@@ -1,8 +1,8 @@
-import { getCurrentUserFromRequest } from "@/lib/auth/current-user";
-import { sessionCookieName } from "@/lib/auth/session";
-import { BoardPrivacyError } from "@/lib/board-privacy";
-import { deleteMemberAccounts } from "@/lib/member-deletion";
-import { activeMember, requestSessionHash } from "@/lib/membership-guard";
+import { getCurrentUserFromRequest } from "@/features/auth/server/current-user";
+import { sessionCookieName } from "@/features/auth/server/session";
+import { BoardPrivacyError } from "@/features/board-access/server/board-privacy";
+import { deleteMemberAccounts } from "@/features/members/server/member-deletion";
+import { activeMember, requestSessionHash } from "@/features/members/server/membership-guard";
 import { sql } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
 

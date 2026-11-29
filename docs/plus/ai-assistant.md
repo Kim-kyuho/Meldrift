@@ -1,6 +1,6 @@
 # AI 어시스턴트 상세설계
 
-소스: `packages/ui/src/features/ai/AiAssistantButton.tsx`, `packages/ui/src/features/ai/AiChatPanel.tsx`, `packages/ui/src/features/ai/GeminiIcon.tsx`, `packages/ui/src/features/ai/useAiAssistant.ts`, `packages/core/src/board-plan.ts`, `lib/ai/assistant.ts`, `lib/ai/meldrift-guide.ts`, `app/api/ai/status/route.ts`, `app/api/ai/chat/route.ts`
+소스: `packages/ui/src/features/ai/AiAssistantButton.tsx`, `packages/ui/src/features/ai/AiChatPanel.tsx`, `packages/ui/src/features/ai/GeminiIcon.tsx`, `packages/ui/src/features/ai/useAiAssistant.ts`, `packages/core/src/board-plan.ts`, `features/ai/server/assistant.ts`, `features/ai/server/meldrift-guide.ts`, `app/api/ai/status/route.ts`, `app/api/ai/chat/route.ts`
 
 ## 역할
 
@@ -148,7 +148,7 @@ lucide-react에는 Gemini 아이콘이 없어 `GeminiIcon`에 별 모양 심볼�
 
 ## 사용법 안내
 
-`lib/ai/meldrift-guide.ts`가 조작법을 사용자 관점으로 정리해 두고, 시스템 프롬프트 끝에 그대로 붙는다. 조작법 질문에는 함수를 호출하지 않고 이 내용을 근거로 답하게 하고, 여기 없는 기능은 없다고 답하도록 못박는다.
+`features/ai/server/meldrift-guide.ts`가 조작법을 사용자 관점으로 정리해 두고, 시스템 프롬프트 끝에 그대로 붙는다. 조작법 질문에는 함수를 호출하지 않고 이 내용을 근거로 답하게 하고, 여기 없는 기능은 없다고 답하도록 못박는다.
 
 조작 방식이나 컴파일 규칙이 바뀌면 이 파일도 함께 고쳐야 한다. 코드와 자동으로 연결되지 않는다.
 
@@ -194,7 +194,7 @@ lucide-react에는 Gemini 아이콘이 없어 `GeminiIcon`에 별 모양 심볼�
 
 카드를 여러 장 만드는 응답은 20초를 넘기기도 해서 `export const maxDuration = 60`을 둔다. 기본 타임아웃으로는 배포 환경에서 잘린다.
 
-## 모델 호출 (`lib/ai/assistant.ts`)
+## 모델 호출 (`features/ai/server/assistant.ts`)
 
 - 공급자는 Google Gemini(`@google/genai`)다.
 - 모델은 `assistantModels` 순서대로 시도해 첫 성공을 쓴다. 기본 순서는 `gemini-3.6-flash` → `gemini-3.5-flash` → `gemini-3.7-flash` → `gemini-flash-latest`다. 최신 모델일수록 무료 티어 할당량이 작아 429가 먼저 나므로, 최신순이 아니라 할당량이 여유로운 순으로 둔다.

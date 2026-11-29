@@ -3,12 +3,12 @@ import { NextRequest } from "next/server";
 import { PgDialect } from "drizzle-orm/pg-core";
 import { GET, PATCH, DELETE } from "@/app/api/members/route";
 import { DELETE as withdraw } from "@/app/api/me/route";
-import { BoardPrivacyError } from "@/lib/board-privacy";
+import { BoardPrivacyError } from "@/features/board-access/server/board-privacy";
 
 const mocks = vi.hoisted(() => ({ user: vi.fn(), select: vi.fn(), batch: vi.fn(), execute: vi.fn(), privacy: vi.fn() }));
-vi.mock("@/lib/auth/current-user", () => ({ getCurrentUserFromRequest: mocks.user }));
-vi.mock("@/lib/board-privacy", async (importOriginal) => ({
-    ...await importOriginal<typeof import("@/lib/board-privacy")>(),
+vi.mock("@/features/auth/server/current-user", () => ({ getCurrentUserFromRequest: mocks.user }));
+vi.mock("@/features/board-access/server/board-privacy", async (importOriginal) => ({
+    ...await importOriginal<typeof import("@/features/board-access/server/board-privacy")>(),
     prepareBoardPrivacy: mocks.privacy,
 }));
 vi.mock("@/lib/db", () => ({ getDb: () => ({

@@ -1,7 +1,7 @@
-import BoardSync from "@/components/BoardSync";
-import { getCurrentUser } from "@/lib/auth/current-user";
-import { findBoard, memberRoleFor, validBoardId } from "@/lib/board-access";
-import { canEditBoard, canReadBoard } from "@/lib/board-permissions";
+import BoardSync from "@/features/board-sync/client/BoardSync";
+import { getCurrentUser } from "@/features/auth/server/current-user";
+import { findBoard, memberRoleFor, validBoardId } from "@/features/board-access/server/board-access";
+import { canEditBoard, canReadBoard } from "@/features/board-access/board-permissions";
 import { notFound } from "next/navigation";
 
 export default async function BoardPage({ params }: { params: Promise<{ boardId: string }> }) {

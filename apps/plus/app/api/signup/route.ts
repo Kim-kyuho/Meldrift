@@ -1,4 +1,4 @@
-import { memberCredentials, registerMember } from "@/lib/member-registration";
+import { memberCredentials, registerMember } from "@/features/members/server/member-registration";
 import { NextRequest, NextResponse } from "next/server";
 
 export async function POST(request: NextRequest) {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { signLiveToken, verifyLiveToken } from "@/lib/live/token";
+import { signLiveToken, verifyLiveToken } from "@/features/live/server/token";
 
 const payload = { b: 7, u: 3, s: "hash", c: "0f8fad5b-d9cb-469f-a165-70867728950e", e: Date.now() + 60_000 };
 

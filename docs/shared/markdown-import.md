@@ -1,6 +1,6 @@
 # Markdown 임포트 상세설계
 
-소스: `packages/board-data/src/board-markdown-import.ts`, `packages/ui/src/features/board/board-import-kind.ts`, `packages/ui/src/features/markdown/BoardMarkdownImporter.tsx`, `packages/ui/src/features/board/BoardControls.tsx`
+소스: `packages/board-data/src/board-markdown-import.ts`, `packages/ui/src/features/persistence/board-import-kind.ts`, `packages/ui/src/features/markdown/BoardMarkdownImporter.tsx`, `packages/ui/src/features/board/BoardControls.tsx`
 
 ## 목적
 

@@ -1,6 +1,6 @@
 # BoardClient 상세설계
 
-소스: `app/layout.tsx`, `app/boards/[boardId]/page.tsx`, `components/BoardSync.tsx`, `components/BoardClient.tsx`
+소스: `app/layout.tsx`, `app/boards/[boardId]/page.tsx`, `features/board-sync/client/BoardSync.tsx`, `features/board/BoardClient.tsx`
 
 보드 화면 자체는 [공유 BoardClient](../shared/board-client.md)다. Plus가 가진 것은 **인증과 동기화**를 그 위에 얹는 두 겹의 껍데기다.
 
@@ -71,7 +71,7 @@ const canEdit = canCreateBoard(currentUser) && editingAllowed;
 
 ### 저장소와 반출입
 
-`useBoardSync`이 `createPlusBoardStorage`(`lib/board-storage.ts`)로 저장소를 만들어 돌려준다. 저장 예약과 반출입 흐름은 공유 BoardClient 안의 [BoardControls](../shared/board-controls.md)가 처리한다.
+`useBoardSync`이 `createPlusBoardStorage`(`features/board-sync/client/board-storage.ts`)로 저장소를 만들어 돌려준다. 저장 예약과 반출입 흐름은 공유 BoardClient 안의 [BoardControls](../shared/board-controls.md)가 처리한다.
 
 | 저장소 | 값 |
 | --- | --- |
@@ -90,11 +90,11 @@ Import·Reset은 공유 `replaceSnapshot`을 거쳐 하나의 Undo 작업이 된
 
 ### 메뉴와 인증 모달
 
-`renderMenu`로 `components/BoardMenu.tsx`를 그린다. 공통 메뉴 상태(`BoardMenuControls`, 제목 포함)를 그대로 펼쳐 넣고 계정 정보를 더한다. 로그인·가입 모달은 공유 BoardClient 바깥에 형제로 그린다.
+`renderMenu`로 `features/board/BoardMenu.tsx`를 그린다. 공통 메뉴 상태(`BoardMenuControls`, 제목 포함)를 그대로 펼쳐 넣고 계정 정보를 더한다. 로그인·가입 모달은 공유 BoardClient 바깥에 형제로 그린다.
 
 ### Help와 튜토리얼
 
-`guide={plusBoardGuide}`(`lib/board-guide.ts`)를 넘긴다. Help 문서는 `public/help/`의 Plus 판이고(`Meldrift+ Storage` 절), 마스코트는 `/plus/meldrift-mascot.png`다. 새 보드에 처음 들어오면 Help가 자동으로 열린다. 튜토리얼 보드에는 저장소·Live·미리보기 캡처 대상을 넘기지 않는다. [Help](../shared/help-modal.md), [인터랙티브 튜토리얼](../shared/interactive-tutorial.md)을 참조한다.
+`guide={plusBoardGuide}`(`features/board/board-guide.ts`)를 넘긴다. Help 문서는 `public/help/`의 Plus 판이고(`Meldrift+ Storage` 절), 마스코트는 `/plus/meldrift-mascot.png`다. 새 보드에 처음 들어오면 Help가 자동으로 열린다. 튜토리얼 보드에는 저장소·Live·미리보기 캡처 대상을 넘기지 않는다. [Help](../shared/help-modal.md), [인터랙티브 튜토리얼](../shared/interactive-tutorial.md)을 참조한다.
 
 ### 미리보기
 
@@ -108,5 +108,5 @@ useEffect(() => {
 
 ## 변경 시 확인 지점
 
-- 저장소 계약(`BoardStorage`)이 바뀌면 `lib/board-storage.ts`와 Free의 `freeBoardStorage`를 함께 고친다.
+- 저장소 계약(`BoardStorage`)이 바뀌면 `features/board-sync/client/board-storage.ts`와 Free의 `freeBoardStorage`를 함께 고친다.
 - `canEdit`은 계정 권한과 보드 상태의 곱이다. 한쪽만 보고 판단하는 코드를 새로 넣지 않는다.

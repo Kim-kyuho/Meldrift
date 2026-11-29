@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import BoardMenu from "@/components/BoardMenu";
+import BoardMenu from "@/features/board/BoardMenu";
 import AboutModal from "@meldrift/ui/AboutModal";
 import BoardNavigator from "@meldrift/ui/BoardNavigator";
 import BoardToolBar from "@meldrift/ui/BoardToolBar";

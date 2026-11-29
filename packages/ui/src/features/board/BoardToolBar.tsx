@@ -3,7 +3,7 @@
 import PressableButton from "../../shared/PressableButton";
 import { Dispatch, SetStateAction } from "react";
 import { Camera, Check, Compass, MousePointer, Pencil, Search, SquarePen, Table2, Workflow } from "lucide-react";
-import BoardZoomControl from "./BoardZoomControl";
+import BoardZoomControl from "../viewport/BoardZoomControl";
 
 type BoardToolBarProps = {
     cardEditing: boolean;

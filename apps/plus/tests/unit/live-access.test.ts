@@ -2,20 +2,20 @@ import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { POST as issueToken } from "@/app/api/boards/[boardId]/live/token/route";
 import { POST as exchange } from "@/app/api/boards/[boardId]/live/route";
-import { createSessionToken, sessionCookieName } from "@/lib/auth/session";
-import { MemoryLiveStore } from "@/lib/live/store/memory-store";
-import type { RoomGrant } from "@/lib/live/p2p/protocol";
+import { createSessionToken, sessionCookieName } from "@/features/auth/server/session";
+import { MemoryLiveStore } from "@/features/live/server/store/memory-store";
+import type { RoomGrant } from "@/features/live/peer-protocol";
 
 const mocks = vi.hoisted(() => ({ boardAccess: vi.fn(), store: vi.fn(), head: vi.fn() }));
-vi.mock("@/lib/board-access", () => ({
+vi.mock("@/features/board-access/server/board-access", () => ({
     boardAccess: mocks.boardAccess,
     validBoardId: (id: number) => Number.isSafeInteger(id) && id > 0,
 }));
-vi.mock("@/lib/live/commit-events", async (original) => ({
-    ...await original<typeof import("@/lib/live/commit-events")>(),
+vi.mock("@/features/live/server/commit-events", async (original) => ({
+    ...await original<typeof import("@/features/live/server/commit-events")>(),
     boardHeadRevision: mocks.head,
 }));
-vi.mock("@/lib/live/store", () => ({ liveEnabled: () => true, getLiveStore: mocks.store }));
+vi.mock("@/features/live/server/store", () => ({ liveEnabled: () => true, getLiveStore: mocks.store }));
 
 const board = { boardId: 7, ownerId: "owner@example.com", privateFlg: 0 as const, collabFlg: 1 as const };
 const user = { id: 3, email: "member@example.com", role: "user", isApproved: true };

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { downloadAsset } from "@/lib/asset-download";
+import { downloadAsset } from "@/features/board-sync/client/asset-download";
 
 const bytes = new Uint8Array([1, 2, 3]);
 const digest = "039058c6f2c0cb492c533b0a4d14ef77cc0f78abccced5287d84a1a2011cfb81";

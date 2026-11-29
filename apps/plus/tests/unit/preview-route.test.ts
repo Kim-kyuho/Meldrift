@@ -2,10 +2,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getTableName, type Table } from "drizzle-orm";
 import { NextRequest } from "next/server";
 import { GET, PUT } from "@/app/api/boards/[boardId]/preview/route";
-import { boardPreviewUrl } from "@/lib/board-preview";
+import { boardPreviewUrl } from "@/features/board-preview/board-preview";
 
 const mocks = vi.hoisted(() => ({ user: vi.fn(), rows: vi.fn(), execute: vi.fn() }));
-vi.mock("@/lib/auth/current-user", () => ({ getCurrentUserFromRequest: mocks.user }));
+vi.mock("@/features/auth/server/current-user", () => ({ getCurrentUserFromRequest: mocks.user }));
 vi.mock("@/lib/db", () => ({ getDb: () => ({
     select: () => ({ from: (table: Table) => ({ where: () => ({ limit: () => mocks.rows(getTableName(table)) }) }) }),
     execute: mocks.execute,

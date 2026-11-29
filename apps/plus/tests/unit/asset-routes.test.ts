@@ -14,10 +14,10 @@ import { maxStoredImageBytes } from "@meldrift/board-data/image-file";
 const mocks = vi.hoisted(() => ({
     user: vi.fn(), permission: vi.fn(), execute: vi.fn(), rows: vi.fn(), deleteWhere: vi.fn(),
 }));
-vi.mock("@/lib/auth/current-user", () => ({
+vi.mock("@/features/auth/server/current-user", () => ({
     getCurrentUserFromRequest: mocks.user, getCardPermissionMessage: mocks.permission,
 }));
-vi.mock("@/lib/auth/session", () => ({
+vi.mock("@/features/auth/server/session", () => ({
     getSessionTokenHash: () => "current-session", sessionCookieName: "session",
 }));
 vi.mock("@/lib/db", () => ({ getDb: () => ({

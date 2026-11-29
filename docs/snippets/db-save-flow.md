@@ -27,4 +27,4 @@ Plus delta 경로는 worker에서 직전 상태와 비교해 outbox를 생성한
 
 Undo/Redo도 새 로컬 변경으로 저장·동기화한다. 서버 revision이나 전송 중 mutation을 과거 값으로 돌려놓지 않는다.
 
-구현: `packages/ui/src/features/board/useBoardPersistence.ts`, `packages/ui/src/features/board/useBoardHistory.ts`, `packages/board-data/src/browser-db/worker.ts`, `apps/plus/lib/change-sync.ts`.
+구현: `packages/ui/src/features/persistence/useBoardPersistence.ts`, `packages/ui/src/features/history/useBoardHistory.ts`, `packages/board-data/src/browser-db/worker.ts`, `apps/plus/features/board-sync/client/change-sync.ts`.

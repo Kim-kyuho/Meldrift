@@ -1,6 +1,6 @@
-import { boardAccess } from "@/lib/board-access";
+import { boardAccess } from "@/features/board-access/server/board-access";
 import { NextResponse } from "next/server";
-import { loadSavedBoardSnapshot } from "@/lib/saved-board-snapshot";
+import { loadSavedBoardSnapshot } from "@/features/board-sync/server/saved-board-snapshot";
 
 export async function GET(request: Request, { params }: { params: Promise<{ boardId: string; imageId: string }> }) {
     const ids = await params;

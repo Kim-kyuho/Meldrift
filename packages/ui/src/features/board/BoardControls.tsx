@@ -5,10 +5,10 @@ import type { BoardSnapshot } from "@meldrift/board-data/board-state";
 import ConfirmDialog from "@meldrift/ui/ConfirmDialog";
 import type { BoardMenuControls } from "@meldrift/ui/BoardMenu";
 import BoardMarkdownImporter from "../markdown/BoardMarkdownImporter";
-import { detectBoardImportKind } from "./board-import-kind";
-import type { BoardStorage } from "./board-storage";
-import { useBoardFileTransfer } from "./useBoardFileTransfer";
-import { useBoardPersistence } from "./useBoardPersistence";
+import { detectBoardImportKind } from "../persistence/board-import-kind";
+import type { BoardStorage } from "../persistence/board-storage";
+import { useBoardFileTransfer } from "../persistence/useBoardFileTransfer";
+import { useBoardPersistence } from "../persistence/useBoardPersistence";
 
 type BoardControlsProps = Omit<BoardMenuControls, "boardActions"> & {
     storage?: BoardStorage;

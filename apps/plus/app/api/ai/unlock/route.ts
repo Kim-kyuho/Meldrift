@@ -12,7 +12,7 @@ import {
     recordFailure,
 } from "@meldrift/ai/unlock-throttle";
 import { NextRequest, NextResponse } from "next/server";
-import { getCardPermissionMessage, getCurrentUserFromRequest } from "@/lib/auth/current-user";
+import { getCardPermissionMessage, getCurrentUserFromRequest } from "@/features/auth/server/current-user";
 
 
 const maxPasswordLength = 200;

@@ -2,7 +2,7 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { StrictMode } from "react";
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 import { createEmptyBoardSnapshot } from "@meldrift/board-data/board-state";
-import { useBoardSync } from "@/hooks/useBoardSync";
+import { useBoardSync } from "@/features/board-sync/client/useBoardSync";
 
 const mocks = vi.hoisted(() => ({ createDatabase: vi.fn() }));
 vi.mock("@meldrift/board-data/browser-db/client", () => ({ createBoardDatabase: mocks.createDatabase }));

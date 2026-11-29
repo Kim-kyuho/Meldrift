@@ -1,14 +1,14 @@
 import { getTableName, type Table } from "drizzle-orm";
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { boardAccess } from "@/lib/board-access";
+import { boardAccess } from "@/features/board-access/server/board-access";
 import { GET as getState } from "@/app/api/boards/[boardId]/state/route";
 import { GET as getAsset } from "@/app/api/boards/[boardId]/assets/[assetId]/bytes/route";
 import { createEmptyBoardSnapshot } from "@meldrift/board-data/board-state";
 
 const mocks = vi.hoisted(() => ({ user: vi.fn(), board: vi.fn(), load: vi.fn(), execute: vi.fn() }));
-vi.mock("@/lib/auth/current-user", () => ({ getCurrentUserFromRequest: mocks.user }));
-vi.mock("@/lib/board-state-store", () => ({ loadBoardState: mocks.load }));
+vi.mock("@/features/auth/server/current-user", () => ({ getCurrentUserFromRequest: mocks.user }));
+vi.mock("@/features/board-sync/server/board-state-store", () => ({ loadBoardState: mocks.load }));
 vi.mock("@/lib/db", () => ({ getDb: () => ({
     select: () => ({ from: (table: Table) => ({ where: () => ({
         limit: async () => getTableName(table) === "boards" ? mocks.board() : [{ mode: "delta", revision: 0 }],

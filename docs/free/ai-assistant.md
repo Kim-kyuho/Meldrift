@@ -1,6 +1,6 @@
 # AI 어시스턴트 상세설계 (Free)
 
-소스: `lib/ai/assistant.ts`, `lib/ai/meldrift-guide.ts`, `app/api/ai/chat/route.ts`, `packages/ui/src/features/ai/useAiAssistant.ts`, `packages/ui/src/features/ai/AiChatPanel.tsx`, `packages/ui/src/features/ai/AiUnlockPanel.tsx`
+소스: `features/ai/server/assistant.ts`, `features/ai/server/meldrift-guide.ts`, `app/api/ai/chat/route.ts`, `packages/ui/src/features/ai/useAiAssistant.ts`, `packages/ui/src/features/ai/AiChatPanel.tsx`, `packages/ui/src/features/ai/AiUnlockPanel.tsx`
 
 어시스턴트 본체 — 도구 정의, Gemini 호출, 모델 폴백, 프롬프트 뼈대 — 는 `@meldrift/ai/assistant`가 가진다. 보드 계획 계산은 `packages/core/src/board-plan.ts`다. 잠금 자체는 [AI 잠금 상세설계](./ai-unlock.md)에 있다. 아래는 Free만 다른 부분이다.
 
@@ -13,7 +13,7 @@
 | 저장 | 승인 시 카드별 API 호출 | 승인 시 로컬 상태만. 스냅샷 자동 저장에 실림 |
 | 채팅 헤더 | 닫기 | 잠그기 + 닫기 |
 
-## Edition 문구 (`lib/ai/assistant.ts`)
+## Edition 문구 (`features/ai/server/assistant.ts`)
 
 39줄짜리 얇은 파일이다. `AssistantProduct` 하나를 만들어 `runBoardAssistant`에 넘기고, 본체의 타입과 도구 이름을 다시 내보낸다.
 

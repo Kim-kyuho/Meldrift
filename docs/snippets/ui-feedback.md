@@ -83,4 +83,4 @@ Meldrift 적용 위치:
 - `packages/ui/src/shared/PressableButton.tsx`
 - `packages/ui/src/features/memo/MemoCard.tsx`
 - `components/BoardMessage.tsx`
-- `packages/ui/src/features/board/BoardZoomControl.tsx`
+- `packages/ui/src/features/viewport/BoardZoomControl.tsx`

@@ -4,7 +4,7 @@ import { createElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import BoardMarkdownView from "@meldrift/ui/BoardMarkdownView";
 import { useBoardMarkdown } from "@meldrift/ui/useBoardMarkdown";
-import { createEmptyBoardSnapshot, type BoardSnapshot } from "@/lib/board-state";
+import { createEmptyBoardSnapshot, type BoardSnapshot } from "@/features/board/board-state";
 
 function installObjectUrlMock() {
     const blobs: Blob[] = [];

@@ -6,7 +6,7 @@ import {
     useRef,
     useState,
 } from "react";
-import { useOutsideCardPress } from "../board/useOutsideCardPress";
+import { useOutsideCardPress } from "../../shared/useOutsideCardPress";
 import { DraggableData, RndDragEvent, RndResizeCallback } from "react-rnd";
 import type { SelectionRect } from "@meldrift/core/cards";
 

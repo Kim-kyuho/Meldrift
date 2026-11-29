@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { POST } from "@/app/api/signout/route";
-import { createSessionToken, hashSessionToken, sessionCookieName } from "@/lib/auth/session";
+import { createSessionToken, hashSessionToken, sessionCookieName } from "@/features/auth/server/session";
 
 const mocks = vi.hoisted(() => ({
     getDb: vi.fn(),

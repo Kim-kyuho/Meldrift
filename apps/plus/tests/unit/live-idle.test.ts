@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BoardDatabaseClient } from "@meldrift/board-data/browser-db/client";
-import { LiveSession, liveFallbackMs } from "@/lib/live/client/live-session";
-import { LiveRuntime } from "@/lib/live/client/runtime";
-import type { RoomStatus } from "@/lib/live/p2p/protocol";
+import { LiveSession, liveFallbackMs } from "@/features/live/client/live-session";
+import { LiveRuntime } from "@/features/live/client/runtime";
+import type { RoomStatus } from "@/features/live/peer-protocol";
 
 const clientId = "0f8fad5b-d9cb-469f-a165-70867728950e";
 const token = "test-live-token";

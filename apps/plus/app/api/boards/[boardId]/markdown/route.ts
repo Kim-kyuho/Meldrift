@@ -1,4 +1,4 @@
-import { boardAccess } from "@/lib/board-access";
+import { boardAccess } from "@/features/board-access/server/board-access";
 import { getDb } from "@/lib/db";
 import { db_boardSync } from "@/lib/db/schema";
 import { cornerLinkRadius } from "@meldrift/core/cards";
@@ -6,8 +6,8 @@ import { tableSourceSchema, tableSourceToMarkdown } from "@meldrift/core/table-c
 import { eq, sql } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import TurndownService from "turndown";
-import { loadSavedBoardSnapshot } from "@/lib/saved-board-snapshot";
-import { loadBoardState } from "@/lib/board-state-store";
+import { loadSavedBoardSnapshot } from "@/features/board-sync/server/saved-board-snapshot";
+import { loadBoardState } from "@/features/board-sync/server/board-state-store";
 import { compileBoardMarkdown } from "@meldrift/board-data/board-markdown";
 
 type CompiledCardRow = {

@@ -1,15 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { POST } from "@/app/api/boards/[boardId]/transition/route";
-import { TransitionError } from "@/lib/board-transition";
+import { TransitionError } from "@/features/board-sync/server/board-transition";
 
 const mocks = vi.hoisted(() => ({ user: vi.fn(), limit: vi.fn(), transition: vi.fn() }));
-vi.mock("@/lib/auth/current-user", () => ({ getCurrentUserFromRequest: mocks.user }));
+vi.mock("@/features/auth/server/current-user", () => ({ getCurrentUserFromRequest: mocks.user }));
 vi.mock("@/lib/db", () => ({ getDb: () => ({
     select: () => ({ from: () => ({ where: () => ({ limit: mocks.limit }) }) }),
 }) }));
-vi.mock("@/lib/board-transition", async (importOriginal) => ({
-    ...await importOriginal<typeof import("@/lib/board-transition")>(),
+vi.mock("@/features/board-sync/server/board-transition", async (importOriginal) => ({
+    ...await importOriginal<typeof import("@/features/board-sync/server/board-transition")>(),
     transitionBoard: mocks.transition,
 }));
 

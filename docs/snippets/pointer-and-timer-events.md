@@ -83,4 +83,4 @@ Meldrift 적용 위치:
 
 - `packages/ui/src/features/memo/useMemoCard.ts`
 - `packages/ui/src/features/image/useImageCard.ts`
-- `hooks/useBoardList.ts`
+- `features/board-list/useBoardList.ts`

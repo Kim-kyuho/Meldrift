@@ -1,6 +1,6 @@
 # 보드 스냅샷 상세설계
 
-소스: `components/BoardSync.tsx`, `hooks/useBoardSync.ts`, `lib/snapshot.ts`, `lib/snapshot-sync.ts`, `lib/snapshot-codec.ts`, `lib/saved-board-snapshot.ts`, `lib/legacy-board-snapshot.ts`, `app/api/boards/[boardId]/snapshot/route.ts`
+소스: `features/board-sync/client/BoardSync.tsx`, `features/board-sync/client/useBoardSync.ts`, `features/board-sync/snapshot.ts`, `features/board-sync/client/snapshot-sync.ts`, `features/board-sync/server/snapshot-codec.ts`, `features/board-sync/server/saved-board-snapshot.ts`, `app/api/boards/[boardId]/snapshot/route.ts`
 
 ## 무엇이 바뀌었나
 
@@ -19,7 +19,7 @@ Free와 같은 코드가 화면과 브라우저 DB를 담당하고([브라우저
 
 **이 방식은 보드마다 물러나는 중이다.** `board_sync.mode`가 `delta`인 보드는 스냅샷 대신 변경분만 주고받는다. 전환 절차와 새 저장 구조는 [변경분 동기화](./change-sync.md)에 있다.
 
-## 고정값 (`lib/snapshot.ts`)
+## 고정값 (`features/board-sync/snapshot.ts`)
 
 | 이름 | 값 | 의미 |
 | --- | --- | --- |

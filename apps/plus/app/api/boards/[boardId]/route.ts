@@ -1,13 +1,13 @@
-import { configureLegacyImageStorage } from "@/lib/board-preview-store";
-import { boardPreviewPublicId } from "@/lib/board-preview";
-import { BoardPrivacyError, prepareBoardPrivacy } from "@/lib/board-privacy";
+import { configureLegacyImageStorage } from "@/features/board-preview/server/board-preview-store";
+import { boardPreviewPublicId } from "@/features/board-preview/board-preview";
+import { BoardPrivacyError, prepareBoardPrivacy } from "@/features/board-access/server/board-privacy";
 import { getDb } from "@/lib/db";
 import {
     db_assetChunks, db_assets, db_boards, db_boardSnapshots, db_boardSync, db_drawings, db_drawingStrokes,
     db_images, db_memos, db_mermaids, db_syncMutations, db_tables, db_uploadSessions,
 } from "@/lib/db/schema";
-import { managerFromRequest, managerSessionGuard } from "@/lib/editor-guard";
-import { membershipLock } from "@/lib/membership-guard";
+import { managerFromRequest, managerSessionGuard } from "@/features/board-access/server/editor-guard";
+import { membershipLock } from "@/features/members/server/membership-guard";
 import { v2 as cloudinary } from "cloudinary";
 import { and, eq, sql } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";

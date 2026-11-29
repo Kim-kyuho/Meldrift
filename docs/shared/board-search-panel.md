@@ -1,6 +1,6 @@
 # BoardSearchPanel 상세설계
 
-소스: `packages/ui/src/features/board/BoardSearchPanel.tsx`
+소스: `packages/ui/src/features/navigation/BoardSearchPanel.tsx`
 
 ## Props
 

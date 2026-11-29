@@ -1,10 +1,10 @@
-import { getCurrentUserFromRequest } from "@/lib/auth/current-user";
-import { BoardPrivacyError } from "@/lib/board-privacy";
+import { getCurrentUserFromRequest } from "@/features/auth/server/current-user";
+import { BoardPrivacyError } from "@/features/board-access/server/board-privacy";
 import { getDb } from "@/lib/db";
 import { db_users } from "@/lib/db/schema";
-import { deleteMemberAccounts } from "@/lib/member-deletion";
-import { memberCredentials, memberPermissions, registerMember } from "@/lib/member-registration";
-import { activeAdministrator, membershipLock, requestSessionHash } from "@/lib/membership-guard";
+import { deleteMemberAccounts } from "@/features/members/server/member-deletion";
+import { memberCredentials, memberPermissions, registerMember } from "@/features/members/server/member-registration";
+import { activeAdministrator, membershipLock, requestSessionHash } from "@/features/members/server/membership-guard";
 import { and, asc, eq } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";

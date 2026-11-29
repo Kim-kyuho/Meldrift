@@ -1,8 +1,8 @@
 import { act, renderHook } from "@testing-library/react";
 import { createRef } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { useBoardPreview } from "@/hooks/useBoardPreview";
-import { boardPreviewSessionKey } from "@/lib/board-preview";
+import { useBoardPreview } from "@/features/board-preview/useBoardPreview";
+import { boardPreviewSessionKey } from "@/features/board-preview/board-preview";
 
 const { toCanvasMock } = vi.hoisted(() => ({
     toCanvasMock: vi.fn(),

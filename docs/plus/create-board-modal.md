@@ -1,6 +1,6 @@
 # CreateBoardModal 상세설계
 
-소스: `components/CreateBoardModal.tsx`
+소스: `features/board-list/CreateBoardModal.tsx`
 
 ## Props
 

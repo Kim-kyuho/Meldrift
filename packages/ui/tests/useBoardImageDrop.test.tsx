@@ -2,8 +2,8 @@ import "@testing-library/jest-dom/vitest";
 import { act, render, renderHook, screen } from "@testing-library/react";
 import { createRef } from "react";
 import { describe, expect, it, vi } from "vitest";
-import { useBoardImageDrop } from "../src/features/board/useBoardImageDrop";
-import BoardImageDropOverlay from "../src/features/board/BoardImageDropOverlay";
+import { useBoardImageDrop } from "../src/features/image/useBoardImageDrop";
+import BoardImageDropOverlay from "../src/features/image/BoardImageDropOverlay";
 
 describe("useBoardImageDrop 동작", () => {
     const setup = (zoom = 1) => {

@@ -6,10 +6,10 @@ import { GET, PUT } from "@/app/api/boards/[boardId]/snapshot/route";
 const mocks = vi.hoisted(() => ({
     user: vi.fn(), permission: vi.fn(), execute: vi.fn(), limit: vi.fn(), decode: vi.fn(), legacy: vi.fn(),
 }));
-vi.mock("@/lib/auth/current-user", () => ({ getCurrentUserFromRequest: mocks.user, getCardPermissionMessage: mocks.permission }));
-vi.mock("@/lib/auth/session", () => ({ getSessionTokenHash: () => "current-session", sessionCookieName: "session" }));
-vi.mock("@/lib/snapshot-codec", () => ({ decodeSnapshot: mocks.decode }));
-vi.mock("@/lib/board-state-store", () => ({ loadBoardState: mocks.legacy }));
+vi.mock("@/features/auth/server/current-user", () => ({ getCurrentUserFromRequest: mocks.user, getCardPermissionMessage: mocks.permission }));
+vi.mock("@/features/auth/server/session", () => ({ getSessionTokenHash: () => "current-session", sessionCookieName: "session" }));
+vi.mock("@/features/board-sync/server/snapshot-codec", () => ({ decodeSnapshot: mocks.decode }));
+vi.mock("@/features/board-sync/server/board-state-store", () => ({ loadBoardState: mocks.legacy }));
 vi.mock("@/lib/db", () => ({ getDb: () => ({
     execute: mocks.execute,
     select: () => ({ from: () => ({ where: () => ({ limit: mocks.limit }) }) }),

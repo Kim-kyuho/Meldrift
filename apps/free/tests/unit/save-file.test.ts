@@ -3,7 +3,7 @@ import {
     createEmptyBoardSnapshot,
     nextPositiveId,
     parseBoardSnapshot,
-} from "@/lib/board-state";
+} from "@/features/board/board-state";
 
 describe("브라우저 SQLite 보드 스냅샷", () => {
     it("완전한 로컬 보드 스냅샷을 허용한다", () => {

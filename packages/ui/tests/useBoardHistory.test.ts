@@ -2,8 +2,8 @@ import { act, renderHook } from "@testing-library/react";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { createEmptyBoardSnapshot, type BoardSnapshot } from "@meldrift/board-data/board-state";
-import { useBoardHistory } from "../src/features/board/useBoardHistory";
-import { useBoardPersistence } from "../src/features/board/useBoardPersistence";
+import { useBoardHistory } from "../src/features/history/useBoardHistory";
+import { useBoardPersistence } from "../src/features/persistence/useBoardPersistence";
 
 function fixture(): BoardSnapshot {
     return {

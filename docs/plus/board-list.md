@@ -1,6 +1,6 @@
 # BoardList 상세설계
 
-소스: `components/BoardList.tsx`, `hooks/useBoardList.ts`, `app/page.tsx`, `lib/board-preview.ts`
+소스: `features/board-list/BoardList.tsx`, `features/board-list/useBoardList.ts`, `app/page.tsx`, `features/board-preview/board-preview.ts`
 
 ## 역할
 

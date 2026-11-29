@@ -1,5 +1,5 @@
 import { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent, useCallback, useEffect, useRef, useState } from "react";
-import { useOutsideCardPress } from "../board/useOutsideCardPress";
+import { useOutsideCardPress } from "../../shared/useOutsideCardPress";
 import { DraggableData, RndDragEvent, RndResizeCallback } from "react-rnd";
 import type { DiagramFit } from "./mermaid-layout";
 import type { MermaidCardData, SelectionRect } from "@meldrift/core/cards";

@@ -17,8 +17,8 @@ type BoardGuide = {
 
 | 앱 | 구현 | 값 |
 | --- | --- | --- |
-| Free | `apps/free/lib/board-guide.ts` | `key: "free"`, `/help/Help_Meldrift.md`, `/help/Help_Shortcuts.md`, `/meldrift-mascot.png` |
-| Plus | `apps/plus/lib/board-guide.ts` | `key: "plus"`, `/plus/help/Help_Meldrift.md`, `/plus/help/Help_Shortcuts.md`, `/plus/meldrift-mascot.png` |
+| Free | `apps/free/features/board/board-guide.ts` | `key: "free"`, `/help/Help_Meldrift.md`, `/help/Help_Shortcuts.md`, `/meldrift-mascot.png` |
+| Plus | `apps/plus/features/board/board-guide.ts` | `key: "plus"`, `/plus/help/Help_Meldrift.md`, `/plus/help/Help_Shortcuts.md`, `/plus/meldrift-mascot.png` |
 
 Help 문서는 앱마다 따로 둔다. 저장 방식 안내(`Free Edition Storage` / `Meldrift+ Storage`)와 단축키 문서의 판 이름만 다르고 나머지는 같다. 문서 안 이미지 경로도 각 앱의 `public/help/` 기준이다.
 
