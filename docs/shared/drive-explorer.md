@@ -137,7 +137,7 @@ Markdown은 썼는데 캔버스 쓰기가 401이 아닌 이유로 실패하면 `
 | --- | --- | --- |
 | New Markdown / New folder | 선택한 폴더 | 이름 검증 후 생성. Markdown은 `.md`를 붙이고 빈 파일로 만든 뒤 바로 연다 |
 | Rename | 폴더 또는 **열려 있는 문서** | `canRename` 필요. 루트와 Meldrift 시스템 폴더는 불가 |
-| Move | 트리 끌어 놓기, 툴바의 Meldrift 폴더 버튼에 놓기 | 아래 참조 |
+| Move | 트리 끌어 놓기(터치는 길게 누른 뒤 끌기), 툴바의 Meldrift 폴더 버튼에 놓기 | 아래 참조 |
 | Move to Trash | 열려 있는 문서 또는 선택한 폴더 | Drive 휴지통으로 보낸다. 영구 삭제하지 않는다 |
 
 이름 검증(`normalizeDriveName`): 빈 값, `.`, `..`, `/`·`\`·제어 문자를 막는다. 폴더 이름으로 `.meldrift`, `image`는 쓸 수 없다.
@@ -148,6 +148,14 @@ Markdown은 썼는데 캔버스 쓰기가 401이 아닌 이유로 실패하면 `
 - 폴더는 그대로 옮긴다.
 - 문서는 먼저 참조 이미지(Markdown의 `./image/...` 링크와 캔버스의 `assetId`)를 대상 폴더의 `image/`로 **복사**한 뒤 문서를 옮긴다. 대상에 같은 이름이나 같은 `assetId`의 다른 이미지가 있으면 거부한다. 원래 폴더의 이미지는 남는다.
 - 캔버스는 파일 ID로 연결되므로 옮기지 않는다.
+
+터치 끌기(`useExplorerTouchDrag`): headless-tree의 끌어 놓기는 HTML5 끌기 이벤트만 쓰는데 터치 입력은 이 이벤트를 내지 않는다. 그래서 터치는 따로 처리한다.
+
+- 400ms 길게 누르면 끌기를 시작한다. 그 전에 8px 넘게 움직이거나 두 번째 손가락이 닿으면 스크롤로 보고 취소한다.
+- 끄는 동안 `touchmove`를 막아 목록이 스크롤되지 않게 하고, 손가락 아래 `data-drop-target` 요소를 놓을 대상으로 잡는다. 트리 항목은 파일 ID, 툴바의 Meldrift 폴더 버튼은 루트(`""`)를 가진다.
+- 끌기 가능 여부, 놓기 가능 여부, 놓은 뒤 처리는 트리 설정의 `canDrag`·`canDrop`·`onDrop`을 그대로 써서 마우스 끌기와 규칙이 같다.
+- 끄는 항목은 흐리게, 놓을 수 있는 대상은 테두리로 표시한다. 놓은 뒤의 click은 막아 항목이 열리지 않게 한다.
+- 길게 누르는 동안 브라우저 기본 끌기(`dragstart`)는 취소해 두 방식이 겹치지 않게 한다.
 
 폴더를 휴지통으로 보내면 캐시된 하위 항목을 트리에서 지우고, 열려 있는 문서가 그 안에 있으면 닫는다.
 
@@ -167,6 +175,7 @@ Markdown은 썼는데 캔버스 쓰기가 401이 아닌 이유로 실패하면 `
 
 - `Ctrl/⌘ + S`는 IME 조합 중, 키 반복, 모달이 열린 상태에서는 무시한다.
 - 문서를 열면 사이드바를 숨길 수 있다. 숨기면 왼쪽 위 브랜드 자리에 문서 이름 버튼(`Show Explorer`)이 나타난다. 좁은 화면에서는 사이드바가 캔버스 위에 겹친다.
+- 사이드바가 열려 있으면 알림과 오류는 하단 footer에 남는다. 숨긴 상태에서는 캔버스 위쪽에 띄우고 3.5초 뒤 `dismissMessage`로 지운다(보드의 `BoardMessage`와 같은 시간).
 - `Download canvas copy`는 이미지 바이트까지 포함한 `{파일 이름}.sqlite`를 내려받는다.
 
 ## 계정과 만료
@@ -200,6 +209,7 @@ Google Cloud 콘솔의 승인된 리디렉션 URI에는 `{GOOGLE_DRIVE_OAUTH_ORI
 | `packages/drive-auth/tests/drive-session.test.ts` | 연결 갱신과 해제, `state`·출처 불일치 거부, 일시 장애 때 쿠키 보존과 권한 취소 때 삭제 |
 | `packages/ui/tests/drive-session.test.ts` | 만료 전 토큰 재사용과 갱신 1회, 해제 후 복원하지 않음 |
 | `packages/ui/tests/drive-project.test.ts` | 이미지 선업로드, 이미지 실패 시 원본 보존, 캔버스만 실패한 저장의 재시도, 원본 변경 충돌, 이동 시 상대 경로 유지와 실패 시 원위치 |
-| `apps/free/tests/e2e/drive-explorer.spec.ts` | Drive 로고, 폴더·문서 생성, 명시적 저장 때만 이미지 업로드, 휴지통, 사이드바 |
+| `packages/ui/tests/useExplorerTouchDrag.test.tsx` | 길게 누른 뒤 끌기와 스크롤·click 차단, 길게 누르기 전 움직임은 스크롤로 취소, 놓을 수 없는 대상과 끌 수 없는 항목 무시 |
+| `apps/free/tests/e2e/drive-explorer.spec.ts` | Drive 로고, 폴더·문서 생성, 명시적 저장 때만 이미지 업로드, 숨긴 사이드바의 알림 자동 닫힘, 휴지통, 사이드바, 마우스 끌기(데스크톱)·터치 끌기(iPad) |
 
 관련 설계: [Markdown 컴파일](./markdown-export.md), [Markdown 임포트](./markdown-import.md), [브라우저 DB](./browser-database.md), [About 페이지](./about-page.md), [정책 페이지](../free/legal-pages.md).

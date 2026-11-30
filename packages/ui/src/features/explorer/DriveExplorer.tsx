@@ -26,6 +26,7 @@ const connectButton = "inline-flex min-h-8 items-center justify-center gap-1.5 r
 const iconButton = `${explorerIconButton} ${tone.sky}`;
 const overlaySidebar = "absolute inset-y-0 left-0 z-10 flex w-[min(17rem,82vw)] shrink-0 flex-col border-r border-neutral-200 bg-white shadow-md md:relative md:w-64 md:shadow-none";
 const fullSidebar = "flex h-full w-full shrink-0 flex-col border-r border-neutral-200 bg-white md:w-64";
+const floatingMessageMs = 3500;
 const floatingMessage = "pointer-events-none absolute left-1/2 top-20 z-20 max-w-[calc(100%-2rem)] -translate-x-1/2 break-words rounded-md border border-neutral-200 bg-white px-3 py-2 text-sm shadow-sm";
 const prompts: Record<Prompt["action"], string> = {
     markdown: "New Markdown",
@@ -119,6 +120,18 @@ export default function DriveExplorer({ homeHref, clientId, sessionEndpoint }: D
         return () => window.removeEventListener("keydown", onKeyDown);
     }, []);
 
+    const hideSidebar = Boolean(active) && !sidebarOpen;
+    const floatingText = hideSidebar ? project.error || project.notice : "";
+    const dismissMessage = useEffectEvent(() => project.dismissMessage());
+    useEffect(() => {
+        if (!floatingText) {
+            return;
+        }
+
+        const timer = window.setTimeout(() => dismissMessage(), floatingMessageMs);
+        return () => window.clearTimeout(timer);
+    }, [floatingText]);
+
     function show(action: EditAction) {
         setName("");
         setPrompt({ action });
@@ -194,7 +207,6 @@ export default function DriveExplorer({ homeHref, clientId, sessionEndpoint }: D
     }
 
     const namePrompt = action === "markdown" || action === "folder" || action === "rename";
-    const hideSidebar = Boolean(active) && !sidebarOpen;
     const folderName = project.folderId === root ? "Meldrift" : selectedEntry?.name;
     const connectLabel = project.expired ? "Reconnect Google Drive" : "Connect Google Drive";
     const connectDisabled = locked || project.blocked || !(sessionEndpoint || project.identityReady);
@@ -272,7 +284,7 @@ export default function DriveExplorer({ homeHref, clientId, sessionEndpoint }: D
                                 <button
                                     {...rootDrop}
                                     type="button"
-                                    className={iconButton}
+                                    className={`${iconButton} data-[drop-active]:ring-2 data-[drop-active]:ring-sky-500`}
                                     aria-label="Select Meldrift folder"
                                     title="Meldrift folder"
                                     disabled={actionsBlocked}
@@ -358,9 +370,9 @@ export default function DriveExplorer({ homeHref, clientId, sessionEndpoint }: D
                     </footer>
                 )}
             </aside>
-            {hideSidebar && (project.error || project.notice) && (
+            {floatingText && (
                 <p role={project.error ? "alert" : "status"} className={floatingMessage}>
-                    {project.error || project.notice}
+                    {floatingText}
                 </p>
             )}
             <ExplorerWorkspace

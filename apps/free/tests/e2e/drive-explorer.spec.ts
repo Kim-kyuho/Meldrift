@@ -1,11 +1,24 @@
 import { createHash } from "node:crypto";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
 test.use({ ignoreHTTPSErrors: true });
 
 const folderMime = "application/vnd.google-apps.folder";
 const pixel = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=", "base64");
 type File = { id: string; name: string; mimeType: string; parents?: string[]; appProperties?: Record<string, string>; trashed?: boolean; data?: Buffer; headRevisionId?: string };
+
+async function touchDrag(page: Page, source: Locator, target: Locator) {
+    const point = async (locator: Locator) => {
+        const box = (await locator.boundingBox())!;
+        return [{ identifier: 0, clientX: box.x + box.width / 2, clientY: box.y + box.height / 2 }];
+    };
+    const from = await point(source);
+    const to = await point(target);
+    await source.dispatchEvent("touchstart", { touches: from, changedTouches: from, targetTouches: from });
+    await page.waitForTimeout(500);
+    await source.dispatchEvent("touchmove", { touches: to, changedTouches: to, targetTouches: to });
+    await source.dispatchEvent("touchend", { touches: [], changedTouches: to, targetTouches: [] });
+}
 
 async function mockDrive(page: Page) {
     let serial = 0;
@@ -174,7 +187,9 @@ test("Drive 문서에서 명시적 저장 시에만 이미지 파일을 올리�
     await page.mouse.click(area.x + area.width - 95, area.y + area.height - 115);
     await page.getByRole("button", { name: "Open board menu" }).click();
     await page.getByRole("button", { name: "Save to Google Drive" }).click();
-    await expect(page.getByText("Saved to Google Drive", { exact: true })).toBeVisible();
+    const savedMessage = page.getByText("Saved to Google Drive", { exact: true });
+    await expect(savedMessage).toBeVisible();
+    await expect(savedMessage).toHaveCount(0);
     const imageFolder = [...drive.files.values()].find((file) => file.mimeType === folderMime && file.name === "image")!;
     const asset = [...drive.files.values()].find((file) => file.mimeType.startsWith("image/"))!;
     expect(imageFolder.parents).toEqual([project.id]);
@@ -243,6 +258,11 @@ test("Drive 문서에서 명시적 저장 시에만 이미지 파일을 올리�
         await expect.poll(() => drive.files.get(work.id)?.parents).toEqual([rootFolder.id]);
         await workFolder.dragTo(folder);
         await expect.poll(() => drive.files.get(work.id)?.parents).toEqual([project.id]);
+    } else {
+        await touchDrag(page, document, workFolder);
+        await expect.poll(() => drive.files.get(markdown.id)?.parents).toEqual([work.id]);
+        await touchDrag(page, document, folder);
+        await expect.poll(() => drive.files.get(markdown.id)?.parents).toEqual([project.id]);
     }
 
     await explorer.getByRole("button", { name: "Select Meldrift folder" }).click();

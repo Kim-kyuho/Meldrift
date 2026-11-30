@@ -111,6 +111,11 @@ export function useDriveProject(clientId: string | undefined, codec: Codec, sess
         setError(cause instanceof Error ? cause.message : "The Google Drive operation could not be completed.");
     }
 
+    function dismissMessage() {
+        setError("");
+        setNotice("");
+    }
+
     function run(task: () => Promise<void>) {
         if (running.current) {
             return Promise.resolve(false);
@@ -511,6 +516,7 @@ export function useDriveProject(clientId: string | undefined, codec: Codec, sess
         busy,
         error,
         notice,
+        dismissMessage,
         dirty,
         expired,
         identityReady,
