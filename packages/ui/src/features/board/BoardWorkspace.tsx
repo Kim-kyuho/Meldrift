@@ -9,7 +9,6 @@ import BoardSearchPanel from "@meldrift/ui/BoardSearchPanel";
 import BoardNavigator from "@meldrift/ui/BoardNavigator";
 import BoardMarkdownView from "@meldrift/ui/BoardMarkdownView";
 import MemoReorderPanel from "@meldrift/ui/MemoReorderPanel";
-import AboutModal from "@meldrift/ui/AboutModal";
 import type { BoardMenuControls } from "@meldrift/ui/BoardMenu";
 import AiAssistantButton from "@meldrift/ui/AiAssistantButton";
 import AiChatPanel from "@meldrift/ui/AiChatPanel";
@@ -136,7 +135,6 @@ export default function BoardWorkspace({
     const [appliedRemoteSeq, setAppliedRemoteSeq] = useState(0);
     const cardLocationRef = viewportRef ?? localViewportRef;
     const [menuOpen, setMenuOpen] = useState(false);
-    const [aboutOpen, setAboutOpen] = useState(false);
     const [markdownViewOpen, setMarkdownViewOpen] = useState(false);
     const [boardNavigatorOpen, setBoardNavigatorOpen] = useState(false);
     const [boardMessage, setBoardMessage] = useState("");
@@ -148,7 +146,6 @@ export default function BoardWorkspace({
 
     const closeOverlays = useCallback(() => {
         setMenuOpen(false);
-        setAboutOpen(false);
         setMarkdownViewOpen(false);
     }, []);
 
@@ -731,7 +728,7 @@ export default function BoardWorkspace({
     });
 
     useBoardShortcuts({
-        enabled: !interactionLocked && !isEditing && !menuOpen && !aboutOpen && !markdownViewOpen && !reorderOpen && !aiPanelOpen,
+        enabled: !interactionLocked && !isEditing && !menuOpen && !markdownViewOpen && !reorderOpen && !aiPanelOpen,
         actions: {
             "1": toggleSelection,
             "2": toggleDrawing,
@@ -761,9 +758,6 @@ export default function BoardWorkspace({
                 className="hidden"
                 onChange={handleUploadImage}
             />
-            {aboutOpen && (
-                <AboutModal onClose={() => setAboutOpen(false)} />
-            )}
             <BoardMessage
                 variant="toast"
                 message={boardMessage}
@@ -821,7 +815,6 @@ export default function BoardWorkspace({
                             reorderOpen={reorderOpen}
                             onReorder={handleToggleReorderPanel}
                             onCompileMarkdown={handleOpenMarkdownView}
-                            onAbout={() => setAboutOpen(true)}
                             replaceSnapshot={replaceBoardContent}
                             setMessage={setBoardMessage}
                         />

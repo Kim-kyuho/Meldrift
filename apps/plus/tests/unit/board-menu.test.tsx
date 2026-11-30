@@ -20,7 +20,7 @@ function boardActions() {
 function props() {
     return {
         menuOpen: true, title: "Board title", setMenuOpen: vi.fn(),
-        setSignInOpen: vi.fn(), setSignUpOpen: vi.fn(), onSignOut: vi.fn(), onAbout: vi.fn(),
+        setSignInOpen: vi.fn(), setSignUpOpen: vi.fn(), onSignOut: vi.fn(),
         boardActions: boardActions(),
     };
 }
@@ -64,6 +64,6 @@ describe("플러스 공통 보드 메뉴", () => {
 
         expect(screen.queryByRole("button", { name: "Export" })).not.toBeInTheDocument();
         expect(screen.getByText("Board List")).toBeVisible();
-        expect(screen.getByRole("button", { name: "About" })).toBeEnabled();
+        expect(screen.getByRole("link", { name: "About" })).toHaveAttribute("href", "/about");
     });
 });

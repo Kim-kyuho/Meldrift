@@ -23,7 +23,6 @@ export type BoardMenuControls = {
     menuOpen: boolean;
     setMenuOpen: Dispatch<SetStateAction<boolean>>;
     boardActions?: BoardMenuActions;
-    onAbout: () => void;
 };
 
 export type BoardMenuProps = BoardMenuControls & {
@@ -46,7 +45,6 @@ export default function BoardMenu({
     menuOpen,
     setMenuOpen,
     boardActions,
-    onAbout,
 }: BoardMenuProps) {
     const runAndClose = (action: () => void) => {
         setMenuOpen(false);
@@ -162,14 +160,16 @@ export default function BoardMenu({
                     </>}
                     {authControls}
                     <div className="mt-2 border-t border-neutral-200 pt-2">
-                        <PressableButton
-                            variant="menu"
-                            className="flex items-center gap-2 font-bold text-neutral-700"
-                            onClick={() => runAndClose(onAbout)}
+                        <a
+                            href="/about"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="ui-button-menu flex items-center gap-2 font-bold text-neutral-700"
+                            onClick={() => setMenuOpen(false)}
                         >
                             <Info aria-hidden="true" className="h-4 w-4 shrink-0" />
                             About
-                        </PressableButton>
+                        </a>
                     </div>
                 </div>
             )}

@@ -14,7 +14,6 @@ import EditBoardModal from "./EditBoardModal";
 import ShareBoardModal from "@/features/board-access/ShareBoardModal";
 import ConfirmDialog from "@meldrift/ui/ConfirmDialog";
 import BoardActionMenu from "./BoardActionMenu";
-import AboutModal from "./AboutModal";
 import { useBoardAuth, type CurrentUser } from "@/features/auth/useBoardAuth";
 import { BoardListBoard, useBoardList } from "./useBoardList";
 import { canCreateBoard } from "@/features/board-access/board-permissions";
@@ -23,7 +22,6 @@ import MemberManagementModal from "@/features/members/MemberManagementModal";
 export default function BoardList({ boards, initialUser }: { boards: BoardListBoard[]; initialUser: CurrentUser | null }) {
     const router = useRouter();
     const [menuOpen, setMenuOpen] = useState(false);
-    const [aboutOpen, setAboutOpen] = useState(false);
     const [membersOpen, setMembersOpen] = useState(false);
     const [shareBoardId, setShareBoardId] = useState<number | null>(null);
     const [sortBy, setSortBy] = useState<"createdAt" | "title">("createdAt");
@@ -87,16 +85,11 @@ export default function BoardList({ boards, initialUser }: { boards: BoardListBo
                 setSignUpOpen={setSignUpOpen}
                 currentUser={currentUser}
                 onSignOut={handleSignOut}
-                onAbout={() => setAboutOpen(true)}
                 onManageMembers={() => setMembersOpen(true)}
             />
 
             {membersOpen && currentUser?.role === "admin" && (
                 <MemberManagementModal currentEmail={currentUser.email} onClose={() => setMembersOpen(false)} />
-            )}
-
-            {aboutOpen && (
-                <AboutModal onClose={() => setAboutOpen(false)} />
             )}
 
             {signInOpen && (

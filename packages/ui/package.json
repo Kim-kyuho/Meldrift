@@ -26,7 +26,6 @@
     "./mermaid-sections": "./src/features/markdown/mermaid-sections.ts",
     "./ImageCardView": "./src/features/image/ImageCardView.tsx",
     "./BoardMarkdownPreview": "./src/features/markdown/BoardMarkdownPreview.tsx",
-    "./AboutModal": "./src/features/guide/AboutModal.tsx",
     "./BoardMenu": "./src/features/board/BoardMenu.tsx",
     "./fonts.css": "./font/fonts.css",
     "./globals.css": "./styles/globals.css",

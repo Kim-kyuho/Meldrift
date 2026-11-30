@@ -110,7 +110,6 @@ SelectionToolBar (cardsSelected)
 DrawingToolBar (drawingMode)
 BoardSearchPanel / BoardNavigator / MemoReorderPanel
 BoardMarkdownView (markdownViewOpen)
-AboutModal (aboutOpen)
 AiAssistantButton / AiChatPanel / AiUnlockPanel
 BoardMessage
 BoardImageDropOverlay

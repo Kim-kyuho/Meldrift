@@ -3,13 +3,16 @@ import { getBoardMenuButton, gotoHydratedPage } from "./helpers";
 
 test.use({ ignoreHTTPSErrors: true });
 
-test("About 하단 오른쪽에 개인정보처리방침과 이용약관을 나란히 표시한다", async ({ page }) => {
+test("보드 메뉴에서 About 페이지를 열고 하단 오른쪽에 정책 링크를 표시한다", async ({ page, context }) => {
     await gotoHydratedPage(page, "/");
     await getBoardMenuButton(page).click();
-    await page.getByRole("button", { name: "About", exact: true }).click();
-
-    const dialog = page.getByRole("dialog", { name: "About" });
-    const legal = dialog.getByRole("navigation", { name: "Legal" });
+    const opened = context.waitForEvent("page");
+    await page.getByRole("link", { name: "About", exact: true }).click();
+    const about = await opened;
+    await expect(about).toHaveURL(/\/about$/);
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.getByRole("dialog", { name: "About" })).toHaveCount(0);
+    const legal = about.getByRole("navigation", { name: "Legal" });
     const privacy = legal.getByRole("link", { name: "Privacy Policy" });
     const terms = legal.getByRole("link", { name: "Terms of Service" });
     await expect(privacy).toBeVisible();
@@ -22,7 +25,7 @@ test("About 하단 오른쪽에 개인정보처리방침과 이용약관을 나�
     const nav = (await legal.boundingBox())!;
     const left = (await privacy.boundingBox())!;
     const right = (await terms.boundingBox())!;
-    const blog = (await dialog.getByRole("link", { name: /Blog:/ }).boundingBox())!;
+    const blog = (await about.getByRole("link", { name: /Blog:/ }).boundingBox())!;
     expect(left.x).toBeGreaterThan(nav.x + 12);
     expect(right.x - (left.x + left.width)).toBeGreaterThanOrEqual(8);
     expect(right.x + right.width).toBeCloseTo(nav.x + nav.width, 0);

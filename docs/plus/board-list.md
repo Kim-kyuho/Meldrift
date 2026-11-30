@@ -21,10 +21,11 @@
 | State | 초기값 | 역할 |
 | --- | --- | --- |
 | `menuOpen` | `false` | `BoardMenu` 열림 상태 |
-| `aboutOpen` | `false` | `AboutModal` 열림 상태, `BoardMenu`의 `onAbout`으로 설정 |
 | `failedPreviewIds` | 빈 `Set` | 이미지 로드에 실패한 보드의 미리보기 재출력 방지 |
 
 로그인·가입 모달과 현재 사용자는 `useBoardAuth`가 관리한다.
+
+공통 보드 메뉴의 About은 공개 `/about` 페이지를 새 탭으로 연다.
 
 ## `useBoardList` State
 
@@ -66,7 +67,6 @@
 
 ```text
 BoardMenu
-├ AboutModal
 ├ SignInModal / SignUpModal
 ├ CreateBoardModal / EditBoardModal
 ├ BoardMessage

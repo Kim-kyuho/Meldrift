@@ -31,7 +31,7 @@ test.describe("Meldrift 프리 보드 첫 화면", () => {
         await expect(page.getByRole("button", { name: "Import" })).toBeVisible();
         await expect(page.getByRole("button", { name: "Compile to Markdown" })).toBeVisible();
         await expect(page.getByRole("button", { name: "Reset" })).toBeVisible();
-        await expect(page.getByRole("button", { name: "About" })).toBeVisible();
+        await expect(page.getByRole("link", { name: "About" })).toHaveAttribute("href", "/about");
         await expect(page.getByRole("button", { name: "Sign-in" })).toHaveCount(0);
         await expect(page.getByLabel("Import board database")).not.toHaveAttribute("accept");
         await expect(page.getByLabel("Upload image")).toHaveAttribute(
