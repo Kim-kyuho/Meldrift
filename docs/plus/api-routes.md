@@ -4,7 +4,7 @@
 
 Free Edition에는 이 계층이 없다. 브라우저 SQLite 워커가 같은 자리를 대신한다.
 
-인증·미리보기·AI 경로는 [인증](./authentication.md), [보드 미리보기](./board-preview.md), [AI 어시스턴트](./ai-assistant.md)에서 다룬다. 스냅샷 경로의 동작은 [보드 스냅샷](./board-snapshot.md)에, `state`·`changes` 경로의 동작은 [변경분 동기화](./change-sync.md)에 있고 여기서는 계약만 적는다. 공통 예외처리 골격은 [API Route 예외처리](../snippets/api-route-patterns.md)에 있다.
+인증·미리보기·AI 경로는 [인증](./authentication.md), [보드 미리보기](./board-preview.md), [AI 어시스턴트](./ai-assistant.md)에서, Google Drive 세션 경로(`/api/drive/session`)는 [Drive Explorer](../shared/drive-explorer.md)에서 다룬다. 스냅샷 경로의 동작은 [보드 스냅샷](./board-snapshot.md)에, `state`·`changes` 경로의 동작은 [변경분 동기화](./change-sync.md)에 있고 여기서는 계약만 적는다. 공통 예외처리 골격은 [API Route 예외처리](../snippets/api-route-patterns.md)에 있다.
 
 ## 살아 있는 경로
 

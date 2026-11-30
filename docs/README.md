@@ -1,4 +1,4 @@
-# Meldrift v2.0 문서
+# Meldrift Beta 3.0 문서
 
 Meldrift는 같은 보드 기능을 두 Edition으로 배포한다. 두 Edition이 공유하는 것과 각자 다른 것을 폴더로 갈라 둔다.
 
@@ -17,7 +17,7 @@ Meldrift는 npm workspace 모노레포라 문서에서 경로를 두 가지 형�
 
 `app/`에는 Next.js 페이지와 API 진입점을 두고, 앱 전용 화면·훅·로직은 `features/`에서 기능별로 모은다. Plus의 공통 DB 연결과 스키마는 `apps/plus/lib/db/`에 둔다.
 
-공유 패키지는 넷이다.
+공유 패키지는 다섯이다.
 
 | 패키지 | 담는 것 |
 | --- | --- |
@@ -25,8 +25,9 @@ Meldrift는 npm workspace 모노레포라 문서에서 경로를 두 가지 형�
 | `@meldrift/ui` | 두 Edition이 함께 쓰는 React 컴포넌트와 훅 (협업 UI, Help·튜토리얼, Markdown 임포터 포함) |
 | `@meldrift/board-data` | 보드 데이터 — 브라우저 SQLite·IndexedDB, 스냅샷 타입과 검증, 변경분·원격 패치, 이미지 변환, Markdown 컴파일·임포트 |
 | `@meldrift/ai` | 어시스턴트 본체 — 도구 정의, Gemini 호출, 프롬프트 뼈대 |
+| `@meldrift/drive-auth` | Google Drive 서버 연결 — OAuth 코드 교환, 토큰 갱신, 암호화 세션 쿠키. 두 Edition의 `/api/drive/session`이 같은 핸들러를 쓴다 |
 
-`@meldrift/ui`는 보드 화면과 React 훅을 조립하고, `@meldrift/board-data`는 데이터·저장·변환을 제공한다. 의존 방향은 `ui → board-data → core`다.
+`@meldrift/ui`는 보드 화면과 React 훅을 조립하고, `@meldrift/board-data`는 데이터·저장·변환을 제공한다. 의존 방향은 `ui → board-data → core`다. `@meldrift/drive-auth`는 서버 전용이며 다른 공유 패키지에 기대지 않는다. 앱의 Route Handler와 Explorer 페이지(설정 여부 확인)에서만 가져다 쓴다.
 
 두 Edition의 앱(`apps/free`, `apps/plus`)에 남은 것은 **껍데기와 저장 방식**뿐이다. 보드 화면은 양쪽이 같은 `BoardClient`를 쓴다.
 
@@ -43,6 +44,7 @@ Meldrift는 npm workspace 모노레포라 문서에서 경로를 두 가지 형�
 | 반출입 | Markdown·이미지 ZIP + SQLite Export·Reset + 단일 Import(SQLite / Markdown 자동 분기). 파일 조작은 인증·권한 검사 | 같은 파일 기능, 인증 없음 |
 | AI 잠금 | 승인된 로그인 사용자 + AI 비밀번호·서명 쿠키 | AI 비밀번호·서명 쿠키 |
 | 보드 미리보기 | 있음(PNG/WebP를 Neon `board_previews`에 저장, 구 공개 보드만 Cloudinary 호환) | 없음 |
+| Google Drive | [Drive Explorer](./shared/drive-explorer.md) `/plus/explorer`. 보드 목록에서 진입, Plus 계정과 무관하게 브라우저 단위로 연결 | 같은 화면 `/explorer`. 보드 메뉴에서 진입 |
 | 동시 접근 | 공동 편집자(`board_members`)와 [실시간 협업](./plus/live-collaboration.md): 기존 Live 주소에서 자동 P2P 입장, 커서·잠금·원격 반영. 계정당 활성 세션 하나 | [사용자 호스트 Live](./p2p-live-collaboration.md): 설정이 켜진 경우 최대 8명, 초대 링크와 WebRTC 직접 연결 |
 
 Plus의 현재 저장 경로는 [변경분 동기화](./plus/change-sync.md)다. `snapshot` 모드 보드는 [기존 전체 파일 업로드](./plus/board-snapshot.md)를 유지하며, 전환한 `delta` 보드에는 그 경로로 다시 쓰지 않는다. 구 카드별 쓰기 API는 차단되어 있고 신규 이미지 카드는 Cloudinary에 올리지 않는다.
@@ -55,6 +57,8 @@ Plus의 현재 저장 경로는 [변경분 동기화](./plus/change-sync.md)다.
 - [Mermaid 편집](./shared/mermaid-card.md): 34종 Meldrift Diagram Engine, 데스크톱 패널 최소화·도형 팔레트, 모바일 하단 편집기와 툴바 여백, 노드 조작·SVG 영역 자동 맞춤·Rnd 배율 조절.
 - [표 크기](./shared/table-card.md): 가용 영역 채우기와 전체 행 수에 따른 최소 높이.
 - [이미지](./shared/image-card.md): 드롭·투명도 보존·바이너리 복원.
+- [Google Drive Explorer](./shared/drive-explorer.md): Drive의 Markdown을 캔버스로 열고 저장, `drive.file` 권한, 로컬 초안과 충돌·중단 복구.
+- [About](./shared/about-page.md)·[정책 페이지](./free/legal-pages.md): 로그인 없이 보는 공개 소개, 개인정보처리방침, 이용약관.
 
 ## 어디서부터 읽나
 
@@ -70,6 +74,7 @@ Plus의 현재 저장 경로는 [변경분 동기화](./plus/change-sync.md)다.
 | Free 초대형 Live와 Plus 자동 입장 설계 | [p2p-live-collaboration.md](./p2p-live-collaboration.md) |
 | 브라우저 SQLite가 어떻게 도나 | [shared/browser-database.md](./shared/browser-database.md) |
 | 보드 값의 형태와 검증 | [shared/board-state.md](./shared/board-state.md) |
+| Google Drive 문서를 어떻게 열고 저장하나 | [shared/drive-explorer.md](./shared/drive-explorer.md) |
 | 전체 아키텍처와 기능 | [meldrift-basic-design.md](./meldrift-basic-design.md) |
 | 과거 상태를 어떻게 복원하나 | [shared/board-history.md](./shared/board-history.md) |
 

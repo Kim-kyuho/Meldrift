@@ -5,10 +5,11 @@ import { useEffect, useEffectEvent, type ComponentProps, type ReactNode } from "
 import type { DriveFile } from "./drive-api";
 
 type DocumentEntry = { name: string; path: string; kind: "markdown"; file: DriveFile };
+type DirectoryEntry = { name: string; path: string; kind: "directory"; file?: DriveFile; children: string[] };
 
-export type ExplorerTreeEntry = DocumentEntry | { name: string; path: string; kind: "directory"; file?: DriveFile; children: string[] };
+export type ExplorerTreeEntry = DocumentEntry | DirectoryEntry;
 
-export default function ExplorerTree({ data, root, activePath, busy, onOpen, onFolder, onExpand, onMove, renderToolbar, selectedPath }: {
+type ExplorerTreeProps = {
     data: { entries: Map<string, ExplorerTreeEntry> };
     root: DriveFile;
     activePath?: string;
@@ -19,7 +20,22 @@ export default function ExplorerTree({ data, root, activePath, busy, onOpen, onF
     onMove: (id: string, parentId: string) => Promise<boolean>;
     renderToolbar: (rootDrop: Pick<ComponentProps<"button">, "onDragOver" | "onDrop">) => ReactNode;
     selectedPath?: string;
-}) {
+};
+
+const itemClass = "flex min-h-8 w-full min-w-0 items-center gap-1 rounded-md pr-2 text-left text-sm text-black hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-sky-700 aria-selected:bg-sky-100";
+
+export default function ExplorerTree({
+    data,
+    root,
+    activePath,
+    busy,
+    onOpen,
+    onFolder,
+    onExpand,
+    onMove,
+    renderToolbar,
+    selectedPath,
+}: ExplorerTreeProps) {
     const tree = useTree<ExplorerTreeEntry>({
         rootItemId: "",
         indent: 12,
@@ -35,28 +51,48 @@ export default function ExplorerTree({ data, root, activePath, busy, onOpen, onF
         },
         onPrimaryAction: (item) => {
             const entry = item.getItemData();
-            if (busy) { return; }
-            if (entry.kind === "markdown") { onOpen(entry); }
-            else { onFolder(entry.path); }
+            if (busy) {
+                return;
+            }
+            if (entry.kind === "markdown") {
+                onOpen(entry);
+            } else {
+                onFolder(entry.path);
+            }
         },
-        canDrag: (items) => !busy && items.length === 1 && items[0].getItemData().file?.capabilities?.canMoveItemWithinDrive === true,
+        canDrag: (items) => {
+            return !busy
+                && items.length === 1
+                && items[0].getItemData().file?.capabilities?.canMoveItemWithinDrive === true;
+        },
         canDrop: (items, { item }) => {
             const source = items[0]?.getItemData();
             const destination = item.getItemData();
-            if (busy || items.length !== 1 || !source?.file || destination.kind !== "directory") { return false; }
+            if (busy || items.length !== 1 || !source?.file || destination.kind !== "directory") {
+                return false;
+            }
+
             const parent = destination.file ?? root;
-            return parent.capabilities?.canAddChildren === true && !source.file.parents?.includes(parent.id)
-                && source.file.id !== parent.id && !item.isDescendentOf(source.path);
+            return parent.capabilities?.canAddChildren === true
+                && !source.file.parents?.includes(parent.id)
+                && source.file.id !== parent.id
+                && !item.isDescendentOf(source.path);
         },
         onDrop: async ([item], { item: destination }) => {
             const parent = destination.getItemData().file ?? root;
-            if (await onMove(item.getId(), parent.id) && destination.getId()) { destination.expand(); }
+            const moved = await onMove(item.getId(), parent.id);
+            if (moved && destination.getId()) {
+                destination.expand();
+            }
         },
         createForeignDragObject: ([item]) => ({
-            format: "application/x-meldrift-drive-item", data: item.getId(), effectAllowed: "move",
+            format: "application/x-meldrift-drive-item",
+            data: item.getId(),
+            effectAllowed: "move",
         }),
         features: [syncDataLoaderFeature, selectionFeature, hotkeysCoreFeature, dragAndDropFeature],
     });
+
     useEffect(() => {
         const focused = tree.getState().focusedItem;
         if (focused && !data.entries.has(focused)) {
@@ -64,33 +100,51 @@ export default function ExplorerTree({ data, root, activePath, busy, onOpen, onF
         }
         tree.rebuildTree();
     }, [data, tree]);
+
     const loadExpanded = useEffectEvent((ids: string[]) => ids.forEach(onExpand));
     const expanded = tree.getState().expandedItems;
-    useEffect(() => { loadExpanded(expanded); }, [expanded]);
+    useEffect(() => {
+        loadExpanded(expanded);
+    }, [expanded]);
 
     const draggedItems = tree.getState().dnd?.draggedItems;
     const dragItem = draggedItems?.[0]?.getItemData().file;
-    const canDropOnRoot = !busy && dragItem && root.capabilities?.canAddChildren === true && !dragItem.parents?.includes(root.id);
+    const canDropOnRoot = !busy
+        && dragItem
+        && root.capabilities?.canAddChildren === true
+        && !dragItem.parents?.includes(root.id);
 
     return (
         <>
             {renderToolbar({
                 onDragOver: (event) => {
-                    if (!canDropOnRoot) { return; }
+                    if (!canDropOnRoot) {
+                        return;
+                    }
                     event.preventDefault();
                     event.dataTransfer.dropEffect = "move";
                 },
                 onDrop: (event) => {
-                    if (!canDropOnRoot || !dragItem) { return; }
+                    if (!canDropOnRoot || !dragItem) {
+                        return;
+                    }
                     event.preventDefault();
                     void onMove(dragItem.id, root.id);
                 },
             })}
             <div className="min-h-0 flex-1 overflow-auto">
-                <div {...tree.getContainerProps()} aria-label="Markdown files" aria-busy={busy} className="min-h-full space-y-0.5 p-2">
+                <div
+                    {...tree.getContainerProps()}
+                    aria-label="Markdown files"
+                    aria-busy={busy}
+                    className="min-h-full space-y-0.5 p-2"
+                >
                     {tree.getItems().map((item) => {
                         const entry = data.entries.get(item.getId());
-                        if (!entry) { return null; }
+                        if (!entry) {
+                            return null;
+                        }
+
                         const isFolder = entry.kind === "directory";
                         const Icon = isFolder ? (item.isExpanded() ? FolderOpen : Folder) : FileText;
                         const itemProps = item.getProps();
@@ -101,17 +155,23 @@ export default function ExplorerTree({ data, root, activePath, busy, onOpen, onF
                                 key={entry.path}
                                 {...itemProps}
                                 onDragOver={(event) => {
-                                    if (dropAllowed) { itemProps.onDragOver?.(event); }
-                                    else { event.stopPropagation(); }
+                                    if (dropAllowed) {
+                                        itemProps.onDragOver?.(event);
+                                    } else {
+                                        event.stopPropagation();
+                                    }
                                 }}
                                 onDrop={(event) => {
-                                    if (dropAllowed) { void itemProps.onDrop?.(event); }
-                                    else { event.stopPropagation(); }
+                                    if (dropAllowed) {
+                                        void itemProps.onDrop?.(event);
+                                    } else {
+                                        event.stopPropagation();
+                                    }
                                 }}
                                 aria-selected={selectedPath === entry.path}
                                 aria-current={activePath === entry.path ? "page" : undefined}
                                 title={entry.path}
-                                className={`flex min-h-8 w-full min-w-0 items-center gap-1 rounded-md pr-2 text-left text-sm text-black hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-sky-700 aria-selected:bg-sky-100 ${dropAllowed && item.isDragTarget() ? "ring-2 ring-inset ring-sky-500" : ""}`}
+                                className={`${itemClass} ${dropAllowed && item.isDragTarget() ? "ring-2 ring-inset ring-sky-500" : ""}`}
                                 style={{ paddingLeft: Math.min(item.getItemMeta().level, 10) * 12 + 6 }}
                             >
                                 {isFolder

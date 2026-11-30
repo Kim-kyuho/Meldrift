@@ -30,7 +30,9 @@ function fixture() {
     });
     const get: DriveClient["get"] = async (id) => {
         const file = files.get(id);
-        if (!file) { throw new Error("Missing file"); }
+        if (!file) {
+            throw new Error("Missing file");
+        }
         return file;
     };
     const metadata: DriveClient["metadata"] = async (_, details) => {
@@ -79,7 +81,9 @@ function fixture() {
         decode: async (bytes: ArrayBuffer) => JSON.parse(new TextDecoder().decode(bytes)) as BoardSnapshot,
     };
     let latestDraft: DriveDraft = { snapshot, markdownRevision: "1", canvasRevision: null };
-    const checkpoint = async (draft: DriveDraft) => { latestDraft = draft; };
+    const checkpoint = async (draft: DriveDraft) => {
+        latestDraft = draft;
+    };
     return {
         client, workspace, document, files, contents, codec,
         save: (draft: DriveDraft = latestDraft) => saveDriveDocument(client, workspace, codec, document, draft, checkpoint),

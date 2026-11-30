@@ -71,6 +71,9 @@ BoardMenu
 ├ CreateBoardModal / EditBoardModal
 ├ BoardMessage
 └ main
+   ├ toolbar
+   │  ├ Connect Google Drive Link (/explorer)
+   │  └ Sort select
    └ board grid
       ├ board card[]
       │  ├ Link / static preview image / title
@@ -79,6 +82,11 @@ BoardMenu
       └ New Board button
 ConfirmDialog
 ```
+
+### 상단 도구 줄
+
+- 왼쪽의 `Connect Google Drive` 링크는 `/explorer`(basePath 포함 `/plus/explorer`)로 이동한다. 로그인하지 않아도 보인다. [Drive Explorer](../shared/drive-explorer.md) 참조.
+- 오른쪽의 정렬 선택은 작성일(`createdAt`)과 제목(`title`)을 고른다.
 
 ### 보드 카드
 

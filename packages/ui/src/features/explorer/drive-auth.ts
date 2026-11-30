@@ -15,12 +15,21 @@ const oauth = () => (window as Window & { google?: { accounts?: { oauth2?: Googl
 let loading: Promise<void> | null = null;
 
 export function loadDriveIdentity() {
-    if (oauth()) { return Promise.resolve(); }
+    if (oauth()) {
+        return Promise.resolve();
+    }
+
     loading ??= new Promise<void>((resolve, reject) => {
         const script = document.createElement("script");
         script.src = "https://accounts.google.com/gsi/client";
         script.async = true;
-        script.onload = () => oauth() ? resolve() : reject(new Error("Google sign-in is unavailable."));
+        script.onload = () => {
+            if (oauth()) {
+                resolve();
+            } else {
+                reject(new Error("Google sign-in is unavailable."));
+            }
+        };
         script.onerror = () => reject(new Error("Google sign-in could not be loaded."));
         document.head.append(script);
     }).catch((error) => {
@@ -49,8 +58,10 @@ export function requestDriveToken(clientId: string) {
                 }
             },
             error_callback(error) {
-                reject(new Error(error.type === "popup_closed" ? "Google Drive connection cancelled."
-                    : "Google sign-in could not open. Check your browser's popup settings."));
+                const message = error.type === "popup_closed"
+                    ? "Google Drive connection cancelled."
+                    : "Google sign-in could not open. Check your browser's popup settings.";
+                reject(new Error(message));
             },
         }).requestAccessToken({ prompt: "select_account" });
     });

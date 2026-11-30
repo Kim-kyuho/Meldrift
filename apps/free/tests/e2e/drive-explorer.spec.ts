@@ -34,14 +34,22 @@ async function mockDrive(page: Page) {
                 capabilities: { canModifyContent: true, canRename: true, canTrash: true, canAddChildren: true, canMoveItemWithinDrive: true },
             };
         };
-        if (method === "OPTIONS") { return route.fulfill({ status: 204, headers }); }
-        if (url.pathname.endsWith("/about")) { return send({ user: { permissionId: "fixture-account", displayName: "Drive Test" } }); }
-        if (url.pathname.endsWith("/generateIds")) { return send({ ids: [`id-${++serial}`] }); }
+        if (method === "OPTIONS") {
+            return route.fulfill({ status: 204, headers });
+        }
+        if (url.pathname.endsWith("/about")) {
+            return send({ user: { permissionId: "fixture-account", displayName: "Drive Test" } });
+        }
+        if (url.pathname.endsWith("/generateIds")) {
+            return send({ ids: [`id-${++serial}`] });
+        }
         const id = url.pathname.match(/\/files\/([^/]+)$/)?.[1];
         const existing = id ? files.get(id) : undefined;
         if (method === "GET") {
             if (id) {
-                if (!existing) { return send({}, 404); }
+                if (!existing) {
+                    return send({}, 404);
+                }
                 if (url.searchParams.get("alt") === "media") {
                     return route.fulfill({ headers, contentType: existing.mimeType, body: existing.data ?? Buffer.alloc(0) });
                 }
@@ -55,11 +63,15 @@ async function mockDrive(page: Page) {
                 && (!property || file.appProperties?.[property[1]] === property[2]));
             return send({ files: items.map(meta) });
         }
-        if (method !== "PATCH" && method !== "POST") { return send({}, 405); }
+        if (method !== "PATCH" && method !== "POST") {
+            return send({}, 405);
+        }
         const copyId = url.pathname.match(/\/files\/([^/]+)\/copy$/)?.[1];
         if (copyId) {
             const source = files.get(copyId);
-            if (!source) { return send({}, 404); }
+            if (!source) {
+                return send({}, 404);
+            }
             const copy = { ...source, ...request.postDataJSON(), id: `id-${++serial}` } as File;
             files.set(copy.id, copy);
             return send(meta(copy));
@@ -83,7 +95,9 @@ async function mockDrive(page: Page) {
         }
         const next = { ...existing, ...details } as File;
         const parent = url.searchParams.get("addParents");
-        if (parent) { next.parents = [parent]; }
+        if (parent) {
+            next.parents = [parent];
+        }
         if (data) {
             next.data = data;
             next.mimeType = mimeType ?? next.mimeType;
