@@ -1,0 +1,101 @@
+import { act, cleanup, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { useExplorerTouchDrag } from "../src/features/explorer/useExplorerTouchDrag";
+
+function Harness({ onDrop }: { onDrop: (id: string, targetId: string) => void }) {
+    const drag = useExplorerTouchDrag({
+        canDrag: (id) => id !== "locked",
+        canDrop: (_id, targetId) => targetId === "folder",
+        onDrop,
+    });
+    return <>
+        <button data-drop-target="doc" onTouchStart={(event) => drag.start(event, "doc")}>doc</button>
+        <button data-drop-target="locked" onTouchStart={(event) => drag.start(event, "locked")}>locked</button>
+        <button data-drop-target="folder">folder</button>
+        <button data-drop-target="other">other</button>
+        <output>{`${drag.draggingId ?? ""}|${drag.targetId ?? ""}`}</output>
+    </>;
+}
+
+describe("useExplorerTouchDrag 동작", () => {
+    let pointTarget: string;
+
+    beforeEach(() => {
+        vi.useFakeTimers();
+        pointTarget = "doc";
+        Object.defineProperty(document, "elementFromPoint", {
+            configurable: true,
+            value: () => screen.getByText(pointTarget),
+        });
+    });
+
+    afterEach(() => {
+        cleanup();
+        vi.useRealTimers();
+        Reflect.deleteProperty(document, "elementFromPoint");
+    });
+
+    const touch = (target: EventTarget, type: string, points: [number, number][]) => {
+        const event = new Event(type, { bubbles: true, cancelable: true });
+        Object.defineProperty(event, "touches", {
+            value: points.map(([clientX, clientY]) => ({ clientX, clientY })),
+        });
+        act(() => {
+            target.dispatchEvent(event);
+        });
+        return event;
+    };
+
+    const dragState = () => screen.getByRole("status").textContent;
+
+    const setup = () => {
+        const onDrop = vi.fn();
+        render(<Harness onDrop={onDrop} />);
+        return onDrop;
+    };
+
+    it("길게 누른 뒤 놓을 수 있는 폴더에 놓으면 이동하고 스크롤과 click을 막는다", () => {
+        const onDrop = setup();
+        touch(screen.getByText("doc"), "touchstart", [[10, 10]]);
+        act(() => vi.advanceTimersByTime(400));
+        expect(dragState()).toBe("doc|");
+
+        pointTarget = "folder";
+        const move = touch(window, "touchmove", [[10, 60]]);
+        expect(move.defaultPrevented).toBe(true);
+        expect(dragState()).toBe("doc|folder");
+
+        const end = touch(window, "touchend", []);
+        expect(end.defaultPrevented).toBe(true);
+        expect(onDrop).toHaveBeenCalledWith("doc", "folder");
+        expect(dragState()).toBe("|");
+    });
+
+    it("길게 누르기 전에 움직이면 스크롤로 보고 끌지 않는다", () => {
+        const onDrop = setup();
+        touch(screen.getByText("doc"), "touchstart", [[10, 10]]);
+        act(() => vi.advanceTimersByTime(100));
+        const move = touch(window, "touchmove", [[10, 30]]);
+        act(() => vi.advanceTimersByTime(400));
+
+        expect(move.defaultPrevented).toBe(false);
+        expect(dragState()).toBe("|");
+        touch(window, "touchend", []);
+        expect(onDrop).not.toHaveBeenCalled();
+    });
+
+    it("놓을 수 없는 대상과 끌 수 없는 항목은 이동하지 않는다", () => {
+        const onDrop = setup();
+        touch(screen.getByText("doc"), "touchstart", [[10, 10]]);
+        act(() => vi.advanceTimersByTime(400));
+        pointTarget = "other";
+        touch(window, "touchmove", [[10, 60]]);
+        expect(dragState()).toBe("doc|");
+        touch(window, "touchend", []);
+
+        touch(screen.getByText("locked"), "touchstart", [[10, 10]]);
+        act(() => vi.advanceTimersByTime(400));
+        expect(dragState()).toBe("|");
+        expect(onDrop).not.toHaveBeenCalled();
+    });
+});

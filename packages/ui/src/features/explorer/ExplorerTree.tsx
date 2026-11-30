@@ -3,11 +3,17 @@ import { useTree } from "@headless-tree/react";
 import { ChevronRight, FileText, Folder, FolderOpen } from "lucide-react";
 import { useEffect, useEffectEvent, type ComponentProps, type ReactNode } from "react";
 import type { DriveFile } from "./drive-api";
+import { useExplorerTouchDrag } from "./useExplorerTouchDrag";
 
 type DocumentEntry = { name: string; path: string; kind: "markdown"; file: DriveFile };
 type DirectoryEntry = { name: string; path: string; kind: "directory"; file?: DriveFile; children: string[] };
 
 export type ExplorerTreeEntry = DocumentEntry | DirectoryEntry;
+
+type RootDropProps = Pick<ComponentProps<"button">, "onDragOver" | "onDrop"> & {
+    "data-drop-target": string;
+    "data-drop-active"?: true;
+};
 
 type ExplorerTreeProps = {
     data: { entries: Map<string, ExplorerTreeEntry> };
@@ -18,11 +24,12 @@ type ExplorerTreeProps = {
     onFolder: (id: string) => void;
     onExpand: (id: string) => void;
     onMove: (id: string, parentId: string) => Promise<boolean>;
-    renderToolbar: (rootDrop: Pick<ComponentProps<"button">, "onDragOver" | "onDrop">) => ReactNode;
+    renderToolbar: (rootDrop: RootDropProps) => ReactNode;
     selectedPath?: string;
 };
 
-const itemClass = "flex min-h-8 w-full min-w-0 items-center gap-1 rounded-md pr-2 text-left text-sm text-black hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-sky-700 aria-selected:bg-sky-100";
+const itemClass = "flex min-h-8 w-full min-w-0 select-none items-center gap-1 rounded-md pr-2 text-left text-sm text-black [-webkit-touch-callout:none] hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-sky-700 aria-selected:bg-sky-100";
+const dropRing = "ring-2 ring-inset ring-sky-500";
 
 export default function ExplorerTree({
     data,
@@ -93,6 +100,16 @@ export default function ExplorerTree({
         features: [syncDataLoaderFeature, selectionFeature, hotkeysCoreFeature, dragAndDropFeature],
     });
 
+    const touchDrag = useExplorerTouchDrag({
+        canDrag: (id) => tree.getConfig().canDrag?.([tree.getItemInstance(id)]) ?? false,
+        canDrop: (id, targetId) => {
+            return tree.getConfig().canDrop?.([tree.getItemInstance(id)], { item: tree.getItemInstance(targetId) }) ?? false;
+        },
+        onDrop: (id, targetId) => {
+            void tree.getConfig().onDrop?.([tree.getItemInstance(id)], { item: tree.getItemInstance(targetId) });
+        },
+    });
+
     useEffect(() => {
         const focused = tree.getState().focusedItem;
         if (focused && !data.entries.has(focused)) {
@@ -117,6 +134,8 @@ export default function ExplorerTree({
     return (
         <>
             {renderToolbar({
+                "data-drop-target": "",
+                "data-drop-active": touchDrag.targetId === "" ? true : undefined,
                 onDragOver: (event) => {
                     if (!canDropOnRoot) {
                         return;
@@ -149,11 +168,22 @@ export default function ExplorerTree({
                         const Icon = isFolder ? (item.isExpanded() ? FolderOpen : Folder) : FileText;
                         const itemProps = item.getProps();
                         const dropAllowed = draggedItems && tree.getConfig().canDrop?.(draggedItems, { item });
+                        const targeted = (dropAllowed && item.isDragTarget()) || touchDrag.targetId === entry.path;
+                        const dragged = touchDrag.draggingId === entry.path;
                         return (
                             <button
                                 type="button"
                                 key={entry.path}
                                 {...itemProps}
+                                data-drop-target={entry.path}
+                                onTouchStart={(event) => touchDrag.start(event, entry.path)}
+                                onDragStart={(event) => {
+                                    if (touchDrag.pending) {
+                                        event.preventDefault();
+                                    } else {
+                                        itemProps.onDragStart?.(event);
+                                    }
+                                }}
                                 onDragOver={(event) => {
                                     if (dropAllowed) {
                                         itemProps.onDragOver?.(event);
@@ -171,7 +201,7 @@ export default function ExplorerTree({
                                 aria-selected={selectedPath === entry.path}
                                 aria-current={activePath === entry.path ? "page" : undefined}
                                 title={entry.path}
-                                className={`${itemClass} ${dropAllowed && item.isDragTarget() ? "ring-2 ring-inset ring-sky-500" : ""}`}
+                                className={`${itemClass} ${targeted ? dropRing : ""} ${dragged ? "opacity-50" : ""}`}
                                 style={{ paddingLeft: Math.min(item.getItemMeta().level, 10) * 12 + 6 }}
                             >
                                 {isFolder
