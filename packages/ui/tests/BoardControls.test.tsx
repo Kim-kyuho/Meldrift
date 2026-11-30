@@ -35,7 +35,6 @@ function createProps(overrides: Partial<ControlsProps> = {}): ControlsProps {
         reorderOpen: false,
         onReorder: vi.fn(),
         onCompileMarkdown: vi.fn(),
-        onAbout: vi.fn(),
         replaceSnapshot: vi.fn(),
         setMessage: vi.fn(),
         ...overrides,

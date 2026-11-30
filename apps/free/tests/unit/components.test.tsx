@@ -1,7 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import BoardMenu from "@/features/board/BoardMenu";
-import AboutModal from "@meldrift/ui/AboutModal";
 import BoardNavigator from "@meldrift/ui/BoardNavigator";
 import BoardToolBar from "@meldrift/ui/BoardToolBar";
 import ConfirmDialog from "@meldrift/ui/ConfirmDialog";
@@ -62,7 +61,6 @@ describe("프리 보드 컨트롤", () => {
                 onCompileMarkdown: vi.fn(),
                 onReset,
             }}
-            onAbout={vi.fn()}
         />);
 
         const meldriftHome = screen.getByRole("link", { name: "Meldrift home" });
@@ -75,7 +73,9 @@ describe("프리 보드 컨트롤", () => {
         expect(screen.getByRole("button", { name: "Compile to Markdown" }).querySelector(".lucide-file-text")).toBeInTheDocument();
         const resetButton = screen.getByRole("button", { name: "Reset" });
         expect(resetButton.querySelector(".lucide-shredder")).toBeInTheDocument();
-        expect(screen.getByRole("button", { name: "About" }).querySelector(".lucide-info")).toBeInTheDocument();
+        const about = screen.getByRole("link", { name: "About" });
+        expect(about).toHaveAttribute("href", "/about");
+        expect(about.querySelector(".lucide-info")).toBeInTheDocument();
         expect(screen.getByText("Finish editing before exporting.")).toBeVisible();
 
         const compileButton = screen.getByRole("button", { name: "Compile to Markdown" });
@@ -83,19 +83,6 @@ describe("프리 보드 컨트롤", () => {
         fireEvent.click(resetButton);
         expect(setMenuOpen).toHaveBeenCalledWith(false);
         expect(onReset).toHaveBeenCalledOnce();
-    });
-
-    it("앱 정보 모달에 연락처 링크를 표시하고 Escape 키로 닫는다", () => {
-        const onClose = vi.fn();
-        render(<AboutModal onClose={onClose} />);
-
-        expect(screen.getByRole("dialog", { name: "About" })).toBeVisible();
-        expect(screen.getByRole("link", { name: /Email:/ })).toHaveAttribute("href", "mailto:kgh9002@icloud.com");
-        expect(screen.getByRole("link", { name: /GitHub:/ })).toHaveAttribute("href", "https://github.com/Kim-kyuho/");
-        expect(screen.getByRole("link", { name: /Blog:/ })).toHaveAttribute("href", "https://kyulog.vercel.app");
-
-        fireEvent.keyDown(document, { key: "Escape" });
-        expect(onClose).toHaveBeenCalledOnce();
     });
 
     it("중복 패닝 도구 없이 드로잉·지우개 컨트롤만 제공한다", () => {

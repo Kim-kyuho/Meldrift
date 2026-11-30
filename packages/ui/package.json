@@ -5,6 +5,8 @@
   "type": "module",
   "exports": {
     "./BoardClient": "./src/features/board/BoardClient.tsx",
+    "./Explorer": "./src/features/explorer/Explorer.tsx",
+    "./DriveExplorer": "./src/features/explorer/DriveExplorer.tsx",
     "./board-storage": "./src/features/persistence/board-storage.ts",
     "./board-guide": "./src/features/guide/board-guide.ts",
     "./BoardCornerLinksLayer": "./src/features/board/BoardCornerLinksLayer.tsx",
@@ -24,7 +26,6 @@
     "./mermaid-sections": "./src/features/markdown/mermaid-sections.ts",
     "./ImageCardView": "./src/features/image/ImageCardView.tsx",
     "./BoardMarkdownPreview": "./src/features/markdown/BoardMarkdownPreview.tsx",
-    "./AboutModal": "./src/features/guide/AboutModal.tsx",
     "./BoardMenu": "./src/features/board/BoardMenu.tsx",
     "./fonts.css": "./font/fonts.css",
     "./globals.css": "./styles/globals.css",
@@ -80,6 +81,8 @@
   "dependencies": {
     "@codemirror/state": "^6.7.6",
     "@codemirror/view": "^6.43.15",
+    "@headless-tree/core": "1.8.1",
+    "@headless-tree/react": "1.8.1",
     "@meldrift/board-data": "*",
     "@meldrift/core": "*",
     "@meldrift/diagram-engine": "^0.2.1",

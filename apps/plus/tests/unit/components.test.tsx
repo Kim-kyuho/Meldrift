@@ -4,7 +4,6 @@ import ConfirmDialog from "@meldrift/ui/ConfirmDialog";
 import CreateBoardModal from "@/features/board-list/CreateBoardModal";
 import PressableButton from "@meldrift/ui/PressableButton";
 import EditBoardModal from "@/features/board-list/EditBoardModal";
-import AboutModal from "@/features/board-list/AboutModal";
 import BoardMenu from "@/features/board/BoardMenu";
 import BoardNavigator from "@meldrift/ui/BoardNavigator";
 import BoardToolBar from "@meldrift/ui/BoardToolBar";
@@ -40,7 +39,7 @@ describe("ConfirmDialog 동작", () => {
     });
 });
 
-describe("보드 메뉴와 앱 정보 모달", () => {
+describe("보드 메뉴와 앱 정보 링크", () => {
     it("보드 제목과 구분선, 컴파일·앱 정보 아이콘을 렌더링한다", () => {
         render(
             <BoardMenu
@@ -63,7 +62,6 @@ describe("보드 메뉴와 앱 정보 모달", () => {
                     onCompileMarkdown: vi.fn(),
                     onReset: vi.fn(),
                 }}
-                onAbout={vi.fn()}
             />
         );
 
@@ -71,20 +69,9 @@ describe("보드 메뉴와 앱 정보 모달", () => {
         expect(screen.getByRole("separator")).toBeVisible();
         expect(screen.queryByText("Board List", { exact: true })).not.toBeInTheDocument();
         expect(screen.getByRole("button", { name: "Compile to Markdown" }).querySelector(".lucide-file-text")).toBeInTheDocument();
-        expect(screen.getByRole("button", { name: "About" }).querySelector(".lucide-info")).toBeInTheDocument();
-    });
-
-    it("연락처 링크를 표시하고 Escape 키로 앱 정보 창을 닫는다", () => {
-        const onClose = vi.fn();
-        render(<AboutModal onClose={onClose} />);
-
-        expect(screen.getByRole("dialog", { name: "About" })).toBeVisible();
-        expect(screen.getByRole("link", { name: /Email:/ })).toHaveAttribute("href", "mailto:kgh9002@icloud.com");
-        expect(screen.getByRole("link", { name: /GitHub:/ })).toHaveAttribute("href", "https://github.com/Kim-kyuho/");
-        expect(screen.getByRole("link", { name: /Blog:/ })).toHaveAttribute("href", "https://kyulog.vercel.app");
-
-        fireEvent.keyDown(document, { key: "Escape" });
-        expect(onClose).toHaveBeenCalledOnce();
+        const about = screen.getByRole("link", { name: "About" });
+        expect(about).toHaveAttribute("href", "/about");
+        expect(about.querySelector(".lucide-info")).toBeInTheDocument();
     });
 });
 

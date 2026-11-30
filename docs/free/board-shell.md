@@ -1,6 +1,6 @@
 # 보드 껍데기 상세설계 (Free)
 
-소스: `app/layout.tsx`, `features/board/BoardMenu.tsx`, `packages/ui/src/shared/BoardMessage.tsx`, `packages/ui/src/features/guide/AboutModal.tsx`
+소스: `app/layout.tsx`, `features/board/BoardMenu.tsx`, `packages/ui/src/shared/BoardMessage.tsx`, `app/about/page.tsx`
 
 카드와 캔버스를 둘러싼 화면 요소다. Free·Plus가 같은 공통 메뉴와 About 구조를 사용하며 앱에서 브랜드·문구·인증 영역을 주입한다. Free에는 인증·서버 보드 목록·미리보기가 없다.
 
@@ -18,7 +18,6 @@
 | --- | --- | --- |
 | `menuOpen`/`setMenuOpen` | `boolean` / setter | 열림 상태 |
 | `boardActions` | `BoardMenuActions` / 없음 | 보드 전용 항목의 상태와 동작. 없으면 그 영역을 숨긴다 |
-| `onAbout` | `() => void` | About 열기 |
 | `brand` | `ReactNode` | 왼쪽 위 로고. Free 래퍼가 넣는다 |
 | `title` | `string` / 없음 | 머리 제목. `BoardMenuControls`에 들어 있다 |
 | `titleDivider`, `compact`, `authControls` | 선택 | 구분선, 작은 크기, 인증 영역 |
@@ -54,6 +53,6 @@ Reset은 DB 자체를 삭제하거나 새로고침하지 않으며 Import와 함
 
 Plus와 마찬가지로 화면 상단에 띄우고 일정 시간 뒤 자동으로 닫으며, 빈 문자열이면 아무것도 렌더링하지 않는다.
 
-## `AboutModal`
+## About
 
-구조는 Plus와 같고 소개 문구와 링크만 Free 기준이다. `BoardMenu`의 About 항목으로 열리고 `document.body`에 포탈로 그린다. 외부 링크는 새 탭으로 연다.
+Free와 Plus의 보드 메뉴에서 공개 `/about` 페이지를 새 탭으로 연다. 기존 보드 화면은 그대로 유지한다.

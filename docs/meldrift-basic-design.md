@@ -173,7 +173,7 @@ flowchart TD
 | 단축키 | 동작 | 비고 |
 | --- | --- | --- |
 | `Ctrl + Shift + P` (Win/Linux)<br>`Cmd + Shift + P` (macOS) | Help 모달 열기 | `window` 캡처 단계 리스너(`useHelpShortcut`). 메모 편집 중에도 동작 |
-| `Esc` | 활성 모달·메뉴·오버레이 닫기 | Help 모달, About 모달, Markdown 미리보기, `HelpCanvasMenu`, Mermaid 선택 해제 |
+| `Esc` | 활성 모달·메뉴·오버레이 닫기 | Help 모달, Markdown 미리보기, `HelpCanvasMenu`, Mermaid 선택 해제 |
 
 ### 10.2 캔버스 모드 및 카드 생성 (`useBoardShortcuts`)
 

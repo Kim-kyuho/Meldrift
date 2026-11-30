@@ -54,6 +54,7 @@ function writeStoredRatio(ratio: number) {
 export type BoardSplitLayoutProps = {
     open: boolean;
     compact: boolean;
+    embedded?: boolean;
     scrollRef: RefObject<HTMLDivElement | null>;
     canvas: ReactNode;
     panel: ReactNode;
@@ -62,6 +63,7 @@ export type BoardSplitLayoutProps = {
 export default function BoardSplitLayout({
     open,
     compact,
+    embedded = false,
     scrollRef,
     canvas,
     panel,
@@ -185,11 +187,11 @@ export default function BoardSplitLayout({
         <div
             ref={containerRef}
             data-split-layout={isSplitOpen ? "true" : undefined}
-            className={
+            className={`${embedded ? "w-full" : "w-screen"} ${
                 isSplitOpen
-                    ? `flex h-dvh w-screen overflow-hidden bg-neutral-200 ${dragging ? "select-none cursor-col-resize" : ""}`
-                    : "relative h-dvh w-screen overflow-hidden"
-            }
+                    ? `flex h-dvh overflow-hidden bg-neutral-200 ${dragging ? "select-none cursor-col-resize" : ""}`
+                    : "relative h-dvh overflow-hidden"
+            }`}
         >
             <div
                 data-split-pane={isSplitOpen ? "canvas" : undefined}
@@ -243,7 +245,7 @@ export default function BoardSplitLayout({
                     data-split-pane={isCompactOpen ? "markdown-compact" : "markdown"}
                     className={
                         isCompactOpen
-                            ? "fixed inset-0 z-50000 flex h-dvh w-screen flex-col overflow-hidden bg-white"
+                            ? `fixed inset-0 z-50000 flex h-dvh ${embedded ? "w-full" : "w-screen"} flex-col overflow-hidden bg-white`
                             : "relative flex h-full min-w-0 flex-1 flex-col overflow-hidden bg-white"
                     }
                 >

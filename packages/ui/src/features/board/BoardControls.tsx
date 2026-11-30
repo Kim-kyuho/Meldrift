@@ -46,7 +46,6 @@ export default function BoardControls({
     reorderOpen,
     onReorder,
     onCompileMarkdown,
-    onAbout,
     replaceSnapshot,
     setMessage,
 }: BoardControlsProps) {
@@ -134,7 +133,6 @@ export default function BoardControls({
                 title: menuTitle,
                 menuOpen,
                 setMenuOpen,
-                onAbout,
                 boardActions: {
                     reorderOpen,
                     exportDisabled: !file || !canExport || actionBlocked,

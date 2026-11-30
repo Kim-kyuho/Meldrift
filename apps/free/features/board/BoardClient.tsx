@@ -68,7 +68,7 @@ export default function BoardClient({ peerLiveEnabled = false }: { peerLiveEnabl
                     label: live ? "Manage collaboration" : "Start collaboration",
                     open: host.manage,
                 } : undefined}
-                renderMenu={(menu) => <BoardMenu {...menu} />}
+                renderMenu={(menu) => <BoardMenu {...menu} showExplorer />}
             />
             {host.startFrom && <StartRoomDialog onStart={host.start} onClose={host.cancelStart} />}
             {host.room && <HostRoomPanel room={host.room} open={host.panelOpen} setOpen={host.setPanelOpen} onFinish={host.finish} />}

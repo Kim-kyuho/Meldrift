@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import ImageCard from "@meldrift/ui/ImageCard";
 import MemoCard from "@meldrift/ui/MemoCard";
 import BoardToolBar from "@meldrift/ui/BoardToolBar";
@@ -9,7 +9,6 @@ import BoardSearchPanel from "@meldrift/ui/BoardSearchPanel";
 import BoardNavigator from "@meldrift/ui/BoardNavigator";
 import BoardMarkdownView from "@meldrift/ui/BoardMarkdownView";
 import MemoReorderPanel from "@meldrift/ui/MemoReorderPanel";
-import AboutModal from "@meldrift/ui/AboutModal";
 import type { BoardMenuControls } from "@meldrift/ui/BoardMenu";
 import AiAssistantButton from "@meldrift/ui/AiAssistantButton";
 import AiChatPanel from "@meldrift/ui/AiChatPanel";
@@ -63,6 +62,11 @@ import {
 } from "@meldrift/board-data/board-delta";
 import { tagRemoteSeq } from "@meldrift/board-data/remote-patch";
 
+export type BoardWorkspaceState = {
+    snapshot: BoardSnapshot;
+    blocked: boolean;
+};
+
 export type BoardWorkspaceProps = {
     initialSnapshot: BoardSnapshot;
     storage?: BoardStorage;
@@ -75,6 +79,9 @@ export type BoardWorkspaceProps = {
     viewportRef?: RefObject<HTMLDivElement | null>;
     menuTitle?: string;
     renderMenu: (menu: BoardMenuControls) => ReactNode;
+    embedded?: boolean;
+    interactionLocked?: boolean;
+    onWorkspaceState?: (state: BoardWorkspaceState) => void;
     help?: BoardHelpOptions;
     tutorial?: BoardTutorialOptions;
     collaboration?: BoardCollaboration;
@@ -92,6 +99,9 @@ export default function BoardWorkspace({
     viewportRef,
     menuTitle,
     renderMenu,
+    embedded,
+    interactionLocked,
+    onWorkspaceState,
     help,
     tutorial,
     collaboration,
@@ -125,7 +135,6 @@ export default function BoardWorkspace({
     const [appliedRemoteSeq, setAppliedRemoteSeq] = useState(0);
     const cardLocationRef = viewportRef ?? localViewportRef;
     const [menuOpen, setMenuOpen] = useState(false);
-    const [aboutOpen, setAboutOpen] = useState(false);
     const [markdownViewOpen, setMarkdownViewOpen] = useState(false);
     const [boardNavigatorOpen, setBoardNavigatorOpen] = useState(false);
     const [boardMessage, setBoardMessage] = useState("");
@@ -137,7 +146,6 @@ export default function BoardWorkspace({
 
     const closeOverlays = useCallback(() => {
         setMenuOpen(false);
-        setAboutOpen(false);
         setMarkdownViewOpen(false);
     }, []);
 
@@ -578,6 +586,11 @@ export default function BoardWorkspace({
         || aiSaving
         || hasPendingAiCards
         || hasPendingMarkdownDraft;
+    const workspaceBlocked = historyBlocked || drawingMode || selectionOffset !== null;
+    useLayoutEffect(() => {
+        onWorkspaceState?.({ snapshot, blocked: workspaceBlocked });
+    }, [onWorkspaceState, snapshot, workspaceBlocked]);
+
     const restoreHistory = (action: () => void) => {
         if (!historyBlocked && !document.querySelector('[aria-modal="true"], dialog[open]')) {
             action();
@@ -715,7 +728,7 @@ export default function BoardWorkspace({
     });
 
     useBoardShortcuts({
-        enabled: !isEditing && !menuOpen && !aboutOpen && !markdownViewOpen && !reorderOpen && !aiPanelOpen,
+        enabled: !interactionLocked && !isEditing && !menuOpen && !markdownViewOpen && !reorderOpen && !aiPanelOpen,
         actions: {
             "1": toggleSelection,
             "2": toggleDrawing,
@@ -745,9 +758,6 @@ export default function BoardWorkspace({
                 className="hidden"
                 onChange={handleUploadImage}
             />
-            {aboutOpen && (
-                <AboutModal onClose={() => setAboutOpen(false)} />
-            )}
             <BoardMessage
                 variant="toast"
                 message={boardMessage}
@@ -759,6 +769,7 @@ export default function BoardWorkspace({
                 onDismiss={() => setMemoMessage("")}
             />
             <BoardSplitLayout
+                embedded={embedded}
                 open={markdownViewOpen}
                 compact={isCompactViewport}
                 scrollRef={cardLocationRef}
@@ -804,7 +815,6 @@ export default function BoardWorkspace({
                             reorderOpen={reorderOpen}
                             onReorder={handleToggleReorderPanel}
                             onCompileMarkdown={handleOpenMarkdownView}
-                            onAbout={() => setAboutOpen(true)}
                             replaceSnapshot={replaceBoardContent}
                             setMessage={setBoardMessage}
                         />

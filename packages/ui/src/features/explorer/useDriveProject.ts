@@ -1,0 +1,281 @@
+import { useEffect, useEffectEvent, useRef, useState } from "react";
+import type { BoardSnapshot } from "@meldrift/board-data/board-state";
+import type { BoardDatabaseClient } from "@meldrift/board-data/browser-db/client";
+import type { BoardWorkspaceState } from "../board/BoardWorkspace";
+import { createDriveClient, DriveError, type DriveClient, type DriveFile } from "./drive-api";
+import { loadDriveIdentity, requestDriveToken } from "./drive-auth";
+import { clearDriveDraft, readDriveDraft, writeDriveDraft, type DriveDraft } from "./drive-drafts";
+import {
+    createDriveEntry, listDriveChildren, normalizeDriveName, openDriveDocument, openDriveWorkspace,
+    restoreDriveCanvas, saveDriveDocument, type DriveWorkspace, type OpenDriveDocument,
+} from "./drive-project";
+import { sameSnapshot } from "./useExplorerProject";
+
+type Codec = Pick<BoardDatabaseClient, "encode" | "decode">;
+type Session = { id: string; name?: string; client: DriveClient; storage: DriveWorkspace };
+type Active = OpenDriveDocument & { initial: BoardSnapshot; checkpoint: BoardSnapshot | null };
+
+export function useDriveProject(clientId: string | undefined, codec: Codec) {
+    const [identityReady, setIdentityReady] = useState(false);
+    const [session, setSession] = useState<Session | null>(null);
+    const [expired, setExpired] = useState(false);
+    const [children, setChildren] = useState(() => new Map<string, DriveFile[]>());
+    const [folderId, setFolderId] = useState("");
+    const [active, setActive] = useState<Active | null>(null);
+    const [workspace, setWorkspace] = useState<BoardWorkspaceState | null>(null);
+    const [canvasKey, setCanvasKey] = useState(0);
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState("");
+    const [notice, setNotice] = useState("");
+    const running = useRef(false);
+    const loadingFolders = useRef(new Set<string>());
+    const sessionRef = useRef<Session | null>(null);
+    const accountEpoch = useRef(0);
+    const draftTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const snapshot = workspace?.snapshot ?? active?.initial;
+    const dirty = Boolean(active && snapshot && (!active.checkpoint || !sameSnapshot(snapshot, active.checkpoint)));
+    const blocked = workspace?.blocked ?? false;
+
+    useEffect(() => {
+        if (!clientId) { return; }
+        let live = true;
+        void loadDriveIdentity().then(() => { if (live) { setIdentityReady(true); } }).catch((cause: Error) => {
+            if (live) { setError(cause.message); }
+        });
+        return () => { live = false; };
+    }, [clientId]);
+
+    const preserve = useEffectEvent(async () => {
+        if (session && active && snapshot && dirty && !blocked && !running.current) {
+            await writeDriveDraft(session.id, active.file.id, { ...active.draft, snapshot });
+        }
+    });
+    useEffect(() => {
+        if (!dirty || blocked || busy) { return; }
+        draftTimer.current = setTimeout(() => {
+            void preserve().catch(() => setError("The local draft could not be saved."));
+        }, 150);
+        return () => { if (draftTimer.current) { clearTimeout(draftTimer.current); } };
+    }, [dirty, blocked, busy, snapshot, active]);
+
+    useEffect(() => {
+        if (!dirty && !busy && !blocked) { return; }
+        const warn = (event: BeforeUnloadEvent) => {
+            event.preventDefault();
+            event.returnValue = "";
+        };
+        window.addEventListener("beforeunload", warn);
+        return () => window.removeEventListener("beforeunload", warn);
+    }, [dirty, busy, blocked]);
+
+    function report(cause: unknown) {
+        if (cause instanceof DriveError && cause.status === 401) { setExpired(true); }
+        setError(cause instanceof Error ? cause.message : "The Google Drive operation could not be completed.");
+    }
+
+    function run(task: () => Promise<void>) {
+        if (running.current) { return Promise.resolve(false); }
+        if (draftTimer.current) { clearTimeout(draftTimer.current); }
+        running.current = true;
+        setBusy(true);
+        setError("");
+        setNotice("");
+        return task().then(() => true, (cause: unknown) => { report(cause); return false; }).finally(() => {
+            running.current = false;
+            setBusy(false);
+        });
+    }
+
+    function activate(next: Active | null) {
+        setActive(next);
+        setWorkspace(null);
+        setCanvasKey((key) => key + 1);
+    }
+
+    function requireSession() {
+        if (!session || expired) { throw new Error("Connect to Google Drive first."); }
+        return session;
+    }
+
+    function ensureCommitted() {
+        if (blocked) { throw new Error("Finish editing before opening or saving a document."); }
+    }
+
+    async function keepDraft() {
+        ensureCommitted();
+        if (session && active && snapshot && dirty) {
+            await writeDriveDraft(session.id, active.file.id, { ...active.draft, snapshot });
+        }
+    }
+
+    async function readFolder(current: Session, id: string) {
+        const files = await listDriveChildren(current.client, id);
+        if (sessionRef.current === current) { setChildren((previous) => new Map(previous).set(id, files)); }
+    }
+
+    function connect() {
+        if (!clientId || !identityReady) { return; }
+        void run(async () => {
+            ensureCommitted();
+            const pendingToken = requestDriveToken(clientId);
+            const [token] = await Promise.all([pendingToken, keepDraft()]);
+            const client = createDriveClient(token);
+            const account = await client.account();
+            const sameAccount = session?.id === account.permissionId;
+            const storage = sameAccount ? session.storage : await openDriveWorkspace(client);
+            const next = { id: account.permissionId, name: account.displayName, client, storage };
+            const rootFiles = await listDriveChildren(client, storage.root.id);
+            accountEpoch.current += 1;
+            sessionRef.current = next;
+            setSession(next);
+            setExpired(false);
+            if (!sameAccount) {
+                activate(null);
+                setChildren(new Map([[storage.root.id, rootFiles]]));
+                setFolderId(storage.root.id);
+            } else {
+                setChildren((previous) => new Map(previous).set(storage.root.id, rootFiles));
+            }
+        });
+    }
+
+    function disconnect() {
+        return run(async () => {
+            await keepDraft();
+            accountEpoch.current += 1;
+            sessionRef.current = null;
+            setSession(null);
+            setExpired(false);
+            setChildren(new Map());
+            activate(null);
+        });
+    }
+
+    function expandFolder(id: string) {
+        if (!session || expired || children.has(id) || loadingFolders.current.has(id)) { return; }
+        const epoch = accountEpoch.current;
+        loadingFolders.current.add(id);
+        void readFolder(session, id).catch((cause) => { if (epoch === accountEpoch.current) { report(cause); } }).finally(() => {
+            loadingFolders.current.delete(id);
+        });
+    }
+
+    async function openFile(current: Session, file: DriveFile, reload: boolean) {
+        const local = reload ? undefined : await readDriveDraft(current.id, file.id);
+        if (local) {
+            const fresh = await current.client.get(file.id);
+            if (fresh.trashed) { throw new Error("This Markdown file is in Google Drive Trash."); }
+            activate({ file: fresh, draft: local, initial: local.snapshot, checkpoint: null });
+            setNotice("Local draft restored");
+            return;
+        }
+        const opened = await openDriveDocument(current.client, current.storage, codec, file);
+        if (reload) { await clearDriveDraft(current.id, file.id); }
+        activate({ ...opened, initial: opened.draft.snapshot, checkpoint: opened.draft.snapshot });
+        if (opened.previousCanvas) { setNotice("The Markdown changed on Drive. The previous canvas was not loaded."); }
+        if (opened.draft.incompleteImport) { setNotice("Some Markdown could not be imported. Original saving is disabled."); }
+    }
+
+    function openDocument(file: DriveFile, reload = false) {
+        if (!reload && active?.file.id === file.id) { return Promise.resolve(false); }
+        return run(async () => {
+            ensureCommitted();
+            if (!reload) { await keepDraft(); }
+            await openFile(requireSession(), file, reload);
+        });
+    }
+
+    function create(name: string, markdown: boolean) {
+        return run(async () => {
+            await keepDraft();
+            const current = requireSession();
+            const created = await createDriveEntry(current.client, folderId, name, markdown);
+            await readFolder(current, folderId);
+            if (markdown) { await openFile(current, created, false); }
+        });
+    }
+
+    function rename(name: string) {
+        return run(async () => {
+            if (!active) { return; }
+            await keepDraft();
+            const current = requireSession();
+            const fresh = await current.client.get(active.file.id);
+            if (fresh.trashed || fresh.capabilities?.canRename !== true) { throw new Error("This file cannot be renamed."); }
+            const renamed = await current.client.metadata(fresh.id, { name: normalizeDriveName(name, true) });
+            setActive({ ...active, file: renamed });
+            if (renamed.parents?.[0]) { await readFolder(current, renamed.parents[0]); }
+        });
+    }
+
+    function trash() {
+        return run(async () => {
+            if (!active) { return; }
+            ensureCommitted();
+            const current = requireSession();
+            const fresh = await current.client.get(active.file.id);
+            if (fresh.capabilities?.canTrash !== true) { throw new Error("This file cannot be moved to Trash."); }
+            if (!fresh.trashed) { await current.client.metadata(fresh.id, { trashed: true }); }
+            activate(null);
+            setChildren((previous) => new Map([...previous].map(([id, files]) => [id, files.filter((file) => file.id !== fresh.id)])));
+            await clearDriveDraft(current.id, fresh.id);
+            setNotice("Moved to Google Drive Trash");
+        });
+    }
+
+    function save(canvasOnly = false) {
+        return run(async () => {
+            if (!active || !snapshot) { return; }
+            ensureCommitted();
+            const current = requireSession();
+            const draft = { ...active.draft, snapshot };
+            const checkpoint = async (updated: DriveDraft) => {
+                await writeDriveDraft(current.id, active.file.id, updated);
+                setActive((value) => value && { ...value, draft: updated });
+            };
+            await checkpoint(draft);
+            const saved = await saveDriveDocument(current.client, current.storage, codec, active.file, draft, checkpoint, canvasOnly);
+            await clearDriveDraft(current.id, active.file.id);
+            setActive({ ...active, previousCanvas: undefined, draft: saved, checkpoint: snapshot });
+            setNotice(canvasOnly ? "Canvas saved to Google Drive" : "Saved to Google Drive");
+        });
+    }
+
+    function restorePreviousCanvas() {
+        return run(async () => {
+            if (!active?.previousCanvas) { return; }
+            await keepDraft();
+            const { id, client } = requireSession();
+            const restored = await restoreDriveCanvas(client, codec, active.file, active.previousCanvas);
+            await writeDriveDraft(id, active.file.id, { ...active.draft, snapshot: restored });
+            activate({ ...active, draft: { ...active.draft, snapshot: restored }, initial: restored, checkpoint: null });
+        });
+    }
+
+    function refresh() {
+        return run(async () => {
+            const current = requireSession();
+            await readFolder(current, folderId);
+        });
+    }
+
+    function download() {
+        return run(async () => {
+            if (!active || !snapshot) { return; }
+            ensureCommitted();
+            const bytes = await codec.encode(snapshot);
+            const url = URL.createObjectURL(new Blob([bytes], { type: "application/vnd.sqlite3" }));
+            const link = document.createElement("a");
+            link.href = url;
+            link.download = `${active.file.name}.sqlite`;
+            link.click();
+            window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+        });
+    }
+
+    return {
+        session, children, folderId, setFolderId, expandFolder, active, canvasKey, setWorkspace, blocked, busy, error, notice,
+        dirty, expired, identityReady, connect, disconnect, refresh, openDocument, create, rename, trash, save,
+        restorePreviousCanvas, download,
+    };
+}

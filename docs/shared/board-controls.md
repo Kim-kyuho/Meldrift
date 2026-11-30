@@ -47,7 +47,7 @@ type BoardStorage = {
 | `canSave` | BoardClient의 `canEdit` prop | 저장 권한. Live 상태와 무관하다 |
 | `canEdit` | BoardClient의 `canEditCard` | 지금 편집 가능한가. Live 연결 대기·보드 잠금이면 false |
 | `canExport` | 앱 | 내보내기 권한. Plus는 로그인 여부 |
-| `menuOpen`, `setMenuOpen`, `reorderOpen`, `onReorder`, `onCompileMarkdown`, `onAbout` | BoardClient | 메뉴 상태와 항목 동작 |
+| `menuOpen`, `setMenuOpen`, `reorderOpen`, `onReorder`, `onCompileMarkdown` | BoardClient | 메뉴 상태와 항목 동작 |
 | `replaceSnapshot` | BoardClient | 보드 내용 교체. 권한·boardId 확인, Live 보드 잠금(`boardLockKey`), `applyContent`를 거친다 |
 | `setMessage` | BoardClient | 보드 메시지 |
 
@@ -107,7 +107,6 @@ type BoardMenuControls = {
     menuOpen: boolean;
     setMenuOpen: Dispatch<SetStateAction<boolean>>;
     boardActions?: BoardMenuActions;
-    onAbout: () => void;
 };
 ```
 

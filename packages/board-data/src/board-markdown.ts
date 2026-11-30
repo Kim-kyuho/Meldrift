@@ -84,9 +84,11 @@ turndown.addRule("strikethrough", {
 
 const escapeImageLabel = (label: string) => label.replaceAll("[", "\\[").replaceAll("]", "\\]");
 
-function renderAttachmentMarkdown(attachment: BoardDocumentAttachment) {
+function renderAttachmentMarkdown(attachment: BoardDocumentAttachment, imagePaths?: ReadonlyMap<string, string>) {
     if (attachment.kind === "image") {
-        const src = attachment.assetPath ?? attachment.url;
+        const src = attachment.assetPath
+            ? imagePaths?.get(attachment.assetPath) ?? attachment.assetPath
+            : attachment.url;
         return `![${escapeImageLabel(attachment.label?.trim() || "Image")}](${src})`;
     }
     if (attachment.kind === "mermaid") {
@@ -229,8 +231,7 @@ export function compileBoardMarkdown(snapshot: BoardSnapshot) {
     return compileBoardMarkdownDocument(snapshot).markdown;
 }
 
-export function compileBoardMarkdownDocument(snapshot: BoardSnapshot): BoardCompiledDocument {
-    const { sections, imageAssets, unlinkedCardCount } = buildBoardDocumentSections(snapshot);
+export function renderBoardMarkdownSections(sections: BoardDocumentSection[], imagePaths?: ReadonlyMap<string, string>) {
     const markdownParts: string[] = [];
 
     sections.forEach((section) => {
@@ -239,14 +240,14 @@ export function compileBoardMarkdownDocument(snapshot: BoardSnapshot): BoardComp
             markdownParts.push(memoMarkdown);
         }
         section.attachments.forEach((attachment) => {
-            markdownParts.push(renderAttachmentMarkdown(attachment));
+            markdownParts.push(renderAttachmentMarkdown(attachment, imagePaths));
         });
     });
 
-    return {
-        markdown: markdownParts.filter(Boolean).join("\n\n"),
-        imageAssets,
-        sections,
-        unlinkedCardCount,
-    };
+    return markdownParts.filter(Boolean).join("\n\n");
+}
+
+export function compileBoardMarkdownDocument(snapshot: BoardSnapshot): BoardCompiledDocument {
+    const { sections, imageAssets, unlinkedCardCount } = buildBoardDocumentSections(snapshot);
+    return { markdown: renderBoardMarkdownSections(sections), imageAssets, sections, unlinkedCardCount };
 }

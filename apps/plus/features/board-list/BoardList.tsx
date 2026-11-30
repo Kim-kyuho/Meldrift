@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { ArrowDown, ArrowUp, EllipsisVertical, Plus } from "lucide-react";
+import { ArrowDown, ArrowUp, Cloud, EllipsisVertical, Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import BoardMenu from "@/features/board/BoardMenu";
@@ -14,7 +14,6 @@ import EditBoardModal from "./EditBoardModal";
 import ShareBoardModal from "@/features/board-access/ShareBoardModal";
 import ConfirmDialog from "@meldrift/ui/ConfirmDialog";
 import BoardActionMenu from "./BoardActionMenu";
-import AboutModal from "./AboutModal";
 import { useBoardAuth, type CurrentUser } from "@/features/auth/useBoardAuth";
 import { BoardListBoard, useBoardList } from "./useBoardList";
 import { canCreateBoard } from "@/features/board-access/board-permissions";
@@ -23,7 +22,6 @@ import MemberManagementModal from "@/features/members/MemberManagementModal";
 export default function BoardList({ boards, initialUser }: { boards: BoardListBoard[]; initialUser: CurrentUser | null }) {
     const router = useRouter();
     const [menuOpen, setMenuOpen] = useState(false);
-    const [aboutOpen, setAboutOpen] = useState(false);
     const [membersOpen, setMembersOpen] = useState(false);
     const [shareBoardId, setShareBoardId] = useState<number | null>(null);
     const [sortBy, setSortBy] = useState<"createdAt" | "title">("createdAt");
@@ -87,16 +85,11 @@ export default function BoardList({ boards, initialUser }: { boards: BoardListBo
                 setSignUpOpen={setSignUpOpen}
                 currentUser={currentUser}
                 onSignOut={handleSignOut}
-                onAbout={() => setAboutOpen(true)}
                 onManageMembers={() => setMembersOpen(true)}
             />
 
             {membersOpen && currentUser?.role === "admin" && (
                 <MemberManagementModal currentEmail={currentUser.email} onClose={() => setMembersOpen(false)} />
-            )}
-
-            {aboutOpen && (
-                <AboutModal onClose={() => setAboutOpen(false)} />
             )}
 
             {signInOpen && (
@@ -149,6 +142,10 @@ export default function BoardList({ boards, initialUser }: { boards: BoardListBo
             >
                 <div className="mx-auto max-w-4xl">
                     <div className="mb-4 flex flex-wrap items-center justify-end gap-2 text-xs">
+                        <Link href="/explorer" className="mr-auto inline-flex h-8 items-center gap-1.5 rounded-md border border-neutral-300 bg-white px-2.5 font-semibold hover:bg-neutral-100">
+                            <Cloud size={14} aria-hidden="true" />
+                            Connect Google Drive
+                        </Link>
                         <label htmlFor="board-order">Sort:</label>
                         <select id="board-order" value={sortBy}
                             className="h-8 rounded-md border border-neutral-300 bg-white px-2"

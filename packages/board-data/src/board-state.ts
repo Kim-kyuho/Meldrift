@@ -91,7 +91,9 @@ const memoSchema = z.object({
     ...geometry,
 });
 
-const imageSchema = z.object({
+export type SnapshotImageMode = "embedded" | "references";
+
+const imageFields = z.object({
     imageId: positiveInteger,
     syncId,
     boardId: positiveInteger,
@@ -101,7 +103,13 @@ const imageSchema = z.object({
     mimeType: z.string().nullable(),
     label: z.string().nullable(),
     ...geometry,
-}).superRefine((image, context) => {
+});
+
+const imageSchema = (mode: SnapshotImageMode) => imageFields.superRefine((image, context) => {
+    if (mode === "references" && !image.data && image.url === "" && image.assetId
+        && supportedImageMimeTypes.includes(image.mimeType as (typeof supportedImageMimeTypes)[number])) {
+        return;
+    }
     if (image.data) {
         if (image.url !== "" || image.data.byteLength < 1 || image.data.byteLength > maxStoredImageBytes) {
             context.addIssue({ code: "custom", message: "Invalid local image data." });
@@ -145,14 +153,16 @@ const tableSchema = z.object({
 export const boardSnapshotSchema = z.object({
     board: boardSchema,
     memos: z.array(memoSchema),
-    images: z.array(imageSchema),
+    images: z.array(imageSchema("embedded")),
     mermaids: z.array(mermaidSchema),
     tables: z.array(tableSchema),
     strokes: boardStrokesSchema,
 });
 
-export function parseBoardSnapshot(value: unknown): BoardSnapshot {
-    const result = boardSnapshotSchema.safeParse(value);
+const snapshotWithImageReferences = boardSnapshotSchema.extend({ images: z.array(imageSchema("references")) });
+
+export function parseBoardSnapshot(value: unknown, imageMode: SnapshotImageMode = "embedded"): BoardSnapshot {
+    const result = (imageMode === "references" ? snapshotWithImageReferences : boardSnapshotSchema).safeParse(value);
     if (!result.success) {
         throw new Error("The SQLite file contains invalid Meldrift Free Edition data.");
     }

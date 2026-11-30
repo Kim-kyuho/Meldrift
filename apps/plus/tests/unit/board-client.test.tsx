@@ -19,7 +19,7 @@ vi.mock("@meldrift/ui/BoardClient", () => ({
         mocks.sharedProps = props;
         return (
             <div data-testid="shared-board" data-can-edit={props.canEdit} data-can-export={props.canExport}>
-                {props.renderMenu({ menuOpen: false, setMenuOpen: vi.fn(), onAbout: vi.fn() })}
+                {props.renderMenu({ menuOpen: false, setMenuOpen: vi.fn() })}
             </div>
         );
     }),

@@ -2,7 +2,7 @@
 
 import PressableButton from "@meldrift/ui/PressableButton";
 import type { Dispatch, ReactNode, SetStateAction } from "react";
-import { Download, EllipsisIcon, FileText, FolderOpen, Info, ListOrdered, Shredder } from "lucide-react";
+import { Download, EllipsisIcon, FileText, FolderOpen, Info, ListOrdered, Save, Shredder } from "lucide-react";
 
 export type BoardMenuActions = {
     reorderOpen: boolean;
@@ -23,13 +23,14 @@ export type BoardMenuControls = {
     menuOpen: boolean;
     setMenuOpen: Dispatch<SetStateAction<boolean>>;
     boardActions?: BoardMenuActions;
-    onAbout: () => void;
 };
 
 export type BoardMenuProps = BoardMenuControls & {
     brand: ReactNode;
     titleDivider?: boolean;
     compact?: boolean;
+    fileActions?: boolean;
+    driveSave?: { disabled: boolean; onSave: () => void };
     authControls?: ReactNode;
 };
 
@@ -38,11 +39,12 @@ export default function BoardMenu({
     title,
     titleDivider = false,
     compact = false,
+    fileActions = true,
+    driveSave,
     authControls,
     menuOpen,
     setMenuOpen,
     boardActions,
-    onAbout,
 }: BoardMenuProps) {
     const runAndClose = (action: () => void) => {
         setMenuOpen(false);
@@ -71,6 +73,18 @@ export default function BoardMenu({
                         <div className="px-3 py-2 font-bold text-neutral-900">{title}</div>
                         {titleDivider && <hr className="mx-2 mb-1 border-neutral-200" />}
                     </>}
+                    {driveSave && (
+                        <PressableButton
+                            variant="menu"
+                            aria-keyshortcuts="Control+S Meta+S"
+                            disabled={driveSave.disabled}
+                            className="flex items-center gap-2 font-bold text-sky-700 disabled:opacity-40"
+                            onClick={() => runAndClose(driveSave.onSave)}
+                        >
+                            <Save aria-hidden="true" className="size-4 shrink-0" />
+                            Save to Google Drive
+                        </PressableButton>
+                    )}
                     {boardActions && <>
                         {boardActions.collaboration && (
                             <PressableButton
@@ -96,6 +110,7 @@ export default function BoardMenu({
                             <ListOrdered aria-hidden="true" className="h-4 w-4 shrink-0" />
                             Reorder Memos
                         </PressableButton>
+                        {fileActions && <>
                         <PressableButton
                             variant="menu"
                             disabled={boardActions.exportDisabled}
@@ -117,6 +132,7 @@ export default function BoardMenu({
                             <FolderOpen aria-hidden="true" className="h-4 w-4 shrink-0" />
                             Import
                         </PressableButton>
+                        </>}
                         <PressableButton
                             variant="menu"
                             data-tutorial="compile-markdown"
@@ -126,7 +142,7 @@ export default function BoardMenu({
                             <FileText aria-hidden="true" className="h-4 w-4 shrink-0" />
                             Compile to Markdown
                         </PressableButton>
-                        <PressableButton
+                        {fileActions && <PressableButton
                             variant="menu"
                             disabled={boardActions.resetDisabled}
                             title="Clear the contents of this board"
@@ -135,8 +151,8 @@ export default function BoardMenu({
                         >
                             <Shredder aria-hidden="true" className="h-4 w-4 shrink-0" />
                             Reset
-                        </PressableButton>
-                        {boardActions.exportPaused && (
+                        </PressableButton>}
+                        {fileActions && boardActions.exportPaused && (
                             <p className="px-3 pt-2 text-xs font-semibold text-neutral-500">
                                 Finish editing before exporting.
                             </p>
@@ -144,14 +160,16 @@ export default function BoardMenu({
                     </>}
                     {authControls}
                     <div className="mt-2 border-t border-neutral-200 pt-2">
-                        <PressableButton
-                            variant="menu"
-                            className="flex items-center gap-2 font-bold text-neutral-700"
-                            onClick={() => runAndClose(onAbout)}
+                        <a
+                            href="/about"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="ui-button-menu flex items-center gap-2 font-bold text-neutral-700"
+                            onClick={() => setMenuOpen(false)}
                         >
                             <Info aria-hidden="true" className="h-4 w-4 shrink-0" />
                             About
-                        </PressableButton>
+                        </a>
                     </div>
                 </div>
             )}
