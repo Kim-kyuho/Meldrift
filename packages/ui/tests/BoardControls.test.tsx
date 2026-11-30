@@ -147,7 +147,7 @@ describe("BoardControls 메뉴 항목", () => {
         for (const name of ["Export", "Import", "Reset"]) {
             expect(screen.getByRole("button", { name })).toBeDisabled();
         }
-        expect(screen.getByRole("button", { name: "Compile to Markdown" })).toBeEnabled();
+        expect(screen.getByRole("button", { name: "Markdown Editor" })).toBeEnabled();
     });
 
     it("저장소가 없으면 파일 항목을 막고 편집 중 안내도 띄우지 않는다", () => {

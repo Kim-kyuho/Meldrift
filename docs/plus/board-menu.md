@@ -6,7 +6,7 @@ Free와 같은 공통 메뉴를 사용하고 Plus 브랜드와 인증 영역만 
 
 ## 공통 메뉴
 
-보드 화면은 제목, Reorder Memos, Export, Import, Compile to Markdown, Reset, About을 표시한다. 제목은 공유 BoardClient가 넘기는 `title`이다. 보드 목록 화면은 `title`과 `boardActions`를 넘기지 않아 보드 작업 영역을 숨기고, 제목을 `Board List`로 바꿔 작게 표시한다. 보드 CRUD는 별도 목록 화면에서 처리한다.
+보드 화면은 제목, Reorder Memos, Export, Import, Markdown Editor, Reset, About을 표시한다. 제목은 공유 BoardClient가 넘기는 `title`이다. 보드 목록 화면은 `title`과 `boardActions`를 넘기지 않아 보드 작업 영역을 숨기고, 제목을 `Board List`로 바꿔 작게 표시한다. 보드 CRUD는 별도 목록 화면에서 처리한다.
 
 파일 항목의 잠금과 동작은 공유 BoardClient 안의 [BoardControls](../shared/board-controls.md)가 `boardActions`로 계산해 넘긴다. 이 래퍼는 권한을 다시 판단하지 않는다. Export는 로그인 후, Import와 Reset은 로그인·승인된 편집 권한 및 현재 작업 가능 상태일 때 열린다.
 

@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { createEmptyBoardSnapshot, parseBoardSnapshot, type BoardSnapshot } from "@meldrift/board-data/board-state";
 import { driveFolderMimeType, type DriveClient, type DriveFile } from "../src/features/explorer/drive-api";
 import type { DriveDraft } from "../src/features/explorer/drive-drafts";
-import { openDriveDocument, PendingDriveCanvasError, saveDriveDocument } from "../src/features/explorer/drive-project";
+import { moveDriveEntry, openDriveDocument, PendingDriveCanvasError, saveDriveDocument } from "../src/features/explorer/drive-project";
 
 const checksum = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
 const folder = (id: string): DriveFile => ({ id, name: id, mimeType: driveFolderMimeType });
@@ -14,9 +14,14 @@ function fixture() {
     const original = new TextEncoder().encode("# Original\n");
     const document: DriveFile = {
         id: "notes", name: "notes.md", mimeType: "text/markdown", parents: ["project"], headRevisionId: "1",
-        capabilities: { canModifyContent: true }, sha256Checksum: checksum(original),
+        capabilities: { canModifyContent: true, canMoveItemWithinDrive: true }, sha256Checksum: checksum(original),
     };
-    const files = new Map([["notes", document]]);
+    const files = new Map([
+        ["notes", document],
+        ["project", { ...folder("project"), parents: ["root"], capabilities: { canMoveItemWithinDrive: true, canAddChildren: true } }],
+        ["root", { ...workspace.root, capabilities: { canAddChildren: true } }],
+        ["destination", { ...folder("destination"), parents: ["project"], capabilities: { canAddChildren: true } }],
+    ]);
     const contents = new Map<string, Uint8Array>([["notes", original]]);
     const list: DriveClient["list"] = async (query) => [...files.values()].filter((file) => {
         const parent = query.match(/'([^']+)' in parents/)?.[1];
@@ -44,6 +49,17 @@ function fixture() {
     });
     const client = {
         list, get, metadata, upload,
+        move: vi.fn<DriveClient["move"]>(async (file, parentId) => {
+            const moved = { ...file, parents: [parentId] };
+            files.set(file.id, moved);
+            return moved;
+        }),
+        copy: vi.fn<DriveClient["copy"]>(async (id, details) => {
+            const copy = { ...await get(id), ...details, id: `file-${++nextId}` };
+            files.set(copy.id, copy);
+            contents.set(copy.id, contents.get(id)!);
+            return copy;
+        }),
         newId: async () => `file-${++nextId}`,
         account: async () => ({ permissionId: "account" }),
         download: async (file: DriveFile) => new Uint8Array(contents.get(file.id)!).buffer,
@@ -117,5 +133,28 @@ describe("Google Drive 문서 저장", () => {
         f.files.set("notes", { ...f.document, headRevisionId: "external" });
         await expect(f.save()).rejects.toThrow("The Drive file changed");
         expect(f.client.upload).not.toHaveBeenCalled();
+    });
+});
+
+describe("Google Drive 항목 이동", () => {
+    it("문서와 저장한 이미지의 상대 경로를 유지하고 원래 이미지도 남긴다", async () => {
+        const f = fixture();
+        await f.save();
+        const original = [...f.files.values()].find((file) => file.appProperties?.assetId === "asset-2")!;
+        const moved = await moveDriveEntry(f.client, f.workspace, f.codec, f.document.id, "destination");
+        expect(moved.parents).toEqual(["destination"]);
+        expect(f.client.copy).toHaveBeenCalledTimes(1);
+        expect(f.files.get(original.id)).toEqual(original);
+        const reopened = await openDriveDocument(f.client, f.workspace, f.codec, moved);
+        expect(reopened.draft.snapshot.images[0].data).toEqual(Uint8Array.of(12, 34, 56));
+    });
+
+    it("이미지 복사 실패나 자기 하위 폴더를 대상으로 한 이동은 원래 위치를 유지한다", async () => {
+        const f = fixture();
+        await f.save();
+        f.client.copy.mockRejectedValueOnce(new Error("Copy failed"));
+        await expect(moveDriveEntry(f.client, f.workspace, f.codec, f.document.id, "destination")).rejects.toThrow("Copy failed");
+        await expect(moveDriveEntry(f.client, f.workspace, f.codec, "project", "destination")).rejects.toThrow("Choose another folder");
+        expect(f.client.move).not.toHaveBeenCalled();
     });
 });

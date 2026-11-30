@@ -30,6 +30,7 @@
     "@meldrift/ai": "*",
     "@meldrift/board-data": "*",
     "@meldrift/core": "*",
+    "@meldrift/drive-auth": "*",
     "@meldrift/ui": "*",
     "@neondatabase/serverless": "^1.2.1",
     "@vercel/analytics": "^2.0.1",

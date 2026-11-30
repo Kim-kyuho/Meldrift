@@ -33,6 +33,10 @@
   box-shadow: var(--meldrift-attention-shadow);
 }
 
+.google-drive-mark {
+  background: url("../src/features/explorer/google-drive.png") center / contain no-repeat;
+}
+
 @media (prefers-reduced-motion: reduce) {
   :root {
     --meldrift-attention-animation: none;

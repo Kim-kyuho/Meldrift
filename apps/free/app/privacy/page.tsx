@@ -34,9 +34,11 @@ export default function PrivacyPage() {
                 </p>
                 <p>
                     Meldrift uses authorized Drive data to list, open, create, rename, and save Markdown files and their associated
-                    images and canvas files, and to move files you select to Drive Trash. Your browser sends file requests directly
-                    to Google. The access token stays in browser memory and is not stored on the Meldrift server. Unsaved Drive drafts
-                    may remain in your browser after a disconnect so you can recover them later.
+                    images and canvas files, and to move files or folders you select to Drive Trash. Your browser sends file requests directly
+                    to Google. Access tokens are kept in browser memory while in use. Where automatic reconnection is enabled,
+                    the server exchanges authorization codes and refreshes access tokens. The refresh token is held in an
+                    encrypted browser cookie that is not accessible to JavaScript. Disconnecting clears the cookie in that browser.
+                    Unsaved Drive drafts may remain in your browser so you can recover them later.
                 </p>
                 <p>
                     Meldrift does not sell Google Drive data or use it for advertising. Drive Explorer does not send Drive files to its

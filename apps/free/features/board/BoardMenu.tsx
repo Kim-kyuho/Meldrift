@@ -2,8 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { Cloud } from "lucide-react";
-import SharedBoardMenu, { type BoardMenuProps } from "@meldrift/ui/BoardMenu";
+import SharedBoardMenu, { boardMenuItemClass, type BoardMenuProps } from "@meldrift/ui/BoardMenu";
 
 export default function BoardMenu({ showExplorer, ...props }: Omit<BoardMenuProps, "brand"> & { showExplorer?: boolean }) {
     return (
@@ -11,8 +10,8 @@ export default function BoardMenu({ showExplorer, ...props }: Omit<BoardMenuProp
             {...props}
             authControls={showExplorer ? (
                 <>
-                    <Link href="/explorer" className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm font-bold text-neutral-700 hover:bg-neutral-100">
-                        <Cloud aria-hidden="true" className="size-4" />
+                    <Link href="/explorer" title="Connect Google Drive" className={`ui-button-menu ${boardMenuItemClass}`}>
+                        <span aria-hidden="true" className="google-drive-mark size-4 shrink-0" />
                         Connect Google Drive
                     </Link>
                     {props.authControls}

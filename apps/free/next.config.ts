@@ -3,7 +3,7 @@ import type { NextConfig } from "next";
 const plusOrigin = process.env.PLUS_ORIGIN ?? "http://localhost:3001";
 
 const nextConfig: NextConfig = {
-    transpilePackages: ["@meldrift/ai", "@meldrift/core", "@meldrift/ui", "@meldrift/board-data"],
+    transpilePackages: ["@meldrift/ai", "@meldrift/core", "@meldrift/ui", "@meldrift/board-data", "@meldrift/drive-auth"],
     allowedDevOrigins: ['192.168.1.38', 'macbookpro.tail82cf40.ts.net'],
     async rewrites() {
         return {

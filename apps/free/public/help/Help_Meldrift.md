@@ -43,7 +43,7 @@ Any **Image**, **Table**, or **Mermaid** card placed within **50px** of one of a
 
 ![Meldrift help 2](/help/help2.png)
 
-Open the top-right **`...`** menu to use **Reorder Memos** (change section order `#1`, `#2`, ...) and **Compile to Markdown** (preview and download `.md` or `.zip` with images).
+Open the top-right **`...`** menu to use **Reorder Memos** (change section order `#1`, `#2`, ...) and **Markdown Editor** (edit and download `.md` or `.zip` with images).
 
 > **Interactive Tutorial:** Closing this Help window opens **`Tutorial`**, **`Help`**, and **`Close (Esc)`** at the top of the canvas. Try **Tutorial** anytime to walk through every feature in an isolated sandbox without affecting your board.
 

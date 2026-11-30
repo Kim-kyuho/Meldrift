@@ -70,7 +70,7 @@ describe("프리 보드 컨트롤", () => {
         expect(screen.getByRole("button", { name: "Export" })).toBeDisabled();
         expect(screen.getByRole("button", { name: "Export" }).querySelector(".lucide-download")).toBeInTheDocument();
         expect(screen.getByRole("button", { name: "Import" }).querySelector(".lucide-folder-open")).toBeInTheDocument();
-        expect(screen.getByRole("button", { name: "Compile to Markdown" }).querySelector(".lucide-file-text")).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Markdown Editor" }).querySelector(".lucide-file-text")).toBeInTheDocument();
         const resetButton = screen.getByRole("button", { name: "Reset" });
         expect(resetButton.querySelector(".lucide-shredder")).toBeInTheDocument();
         const about = screen.getByRole("link", { name: "About" });
@@ -78,7 +78,7 @@ describe("프리 보드 컨트롤", () => {
         expect(about.querySelector(".lucide-info")).toBeInTheDocument();
         expect(screen.getByText("Finish editing before exporting.")).toBeVisible();
 
-        const compileButton = screen.getByRole("button", { name: "Compile to Markdown" });
+        const compileButton = screen.getByRole("button", { name: "Markdown Editor" });
         expect(compileButton.compareDocumentPosition(resetButton) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
         fireEvent.click(resetButton);
         expect(setMenuOpen).toHaveBeenCalledWith(false);

@@ -221,7 +221,7 @@ export default function TutorialGuide({
         if (step === 5) {
             return {
                 checklist: [
-                    { label: "Open (...) -> Compile to Markdown and check Download", done: progress.step5Compiled },
+                    { label: "Open (...) -> Markdown Editor and check Download", done: progress.step5Compiled },
                 ],
                 stepCompleted: progress.step5Compiled,
             };
@@ -230,7 +230,7 @@ export default function TutorialGuide({
         return {
             checklist: [
                 { label: "Open (...) -> Reorder Memos and swap memo order", done: progress.step6Reordered },
-                { label: "Run Compile to Markdown again after reordering", done: progress.step6Recompiled },
+                { label: "Reopen Markdown Editor after reordering", done: progress.step6Recompiled },
             ],
             stepCompleted: progress.step6Reordered && progress.step6Recompiled,
         };

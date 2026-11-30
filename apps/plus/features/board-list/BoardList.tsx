@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { ArrowDown, ArrowUp, Cloud, EllipsisVertical, Plus } from "lucide-react";
+import { ArrowDown, ArrowUp, EllipsisVertical, Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import BoardMenu from "@/features/board/BoardMenu";
@@ -142,8 +142,8 @@ export default function BoardList({ boards, initialUser }: { boards: BoardListBo
             >
                 <div className="mx-auto max-w-4xl">
                     <div className="mb-4 flex flex-wrap items-center justify-end gap-2 text-xs">
-                        <Link href="/explorer" className="mr-auto inline-flex h-8 items-center gap-1.5 rounded-md border border-neutral-300 bg-white px-2.5 font-semibold hover:bg-neutral-100">
-                            <Cloud size={14} aria-hidden="true" />
+                        <Link href="/explorer" title="Connect Google Drive" className="mr-auto inline-flex h-8 items-center gap-1.5 rounded-md border border-neutral-300 bg-white px-2.5 font-semibold hover:bg-neutral-100">
+                            <span aria-hidden="true" className="google-drive-mark size-4 shrink-0" />
                             Connect Google Drive
                         </Link>
                         <label htmlFor="board-order">Sort:</label>
