@@ -47,6 +47,8 @@ Turndown 설정은 `headingStyle: atx`, `bulletListMarker: -`, `codeBlockStyle: 
 
 `useLinearMarkdownDraft`는 커밋된 보드에서 초안을 별도로 관리한다. `applyLinearDraftToSnapshot`은 초안을 적용한 스냅샷으로 편집기와 캔버스를 미리 보여준다. 초안은 `Apply`에서 보드에 반영한다. 이때 신규 카드에 정식 ID를 부여하고, 적용 결과를 보드의 이력과 자동 저장 흐름에 전달한다. 내려받기는 편집기에 표시된 스냅샷을 사용한다.
 
+섹션 재정렬은 [메모 순서 패널](./memo-reorder-panel.md)과 같이 `sortOrder`만 바꾸고 카드 좌표는 그대로 둔다. 첨부는 메모 모서리 근접으로 연결되므로 좌표를 옮기지 않아도 부모 섹션을 따라 문서 순서가 바뀐다. 섹션 재배치(`autoLayout`)는 섹션이나 첨부를 **추가**했을 때만 켜며, 그때는 문서 순서대로 모든 섹션을 다시 놓는다.
+
 편집 권한이 있고 미적용 변경이 있을 때 닫기를 누르면 `Keep Editing`, `Discard & Close`, `Apply & Close`를 제공한다. 편집기 열림 상태나 대상 보드가 바뀌면 초안을 초기화한다.
 
 ## 이미지 첨부와 미리보기

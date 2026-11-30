@@ -774,7 +774,6 @@ export function reorderDraftMemoSections(
         ...draft,
         addedMemos: pendingAddedMemos,
         orderedMemoIds: matchesBase ? null : nextOrder,
-        autoLayout: !matchesBase,
     };
 }
 

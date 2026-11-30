@@ -381,7 +381,7 @@ export default function DriveExplorer({ homeHref, clientId, sessionEndpoint }: D
                 locked={locked}
                 sidebarHidden={hideSidebar}
                 onShowSidebar={() => setSidebarOpen(true)}
-                onWorkspaceState={project.setWorkspace}
+                onWorkspaceState={project.updateWorkspace}
                 driveSave={active ? {
                     disabled: Boolean(saveDisabled),
                     onSave: () => {

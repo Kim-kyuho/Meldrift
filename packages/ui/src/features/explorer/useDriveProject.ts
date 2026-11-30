@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import type { BoardSnapshot } from "@meldrift/board-data/board-state";
 import type { BoardDatabaseClient } from "@meldrift/board-data/browser-db/client";
 import type { BoardWorkspaceState } from "../board/BoardWorkspace";
@@ -42,6 +42,7 @@ export function useDriveProject(clientId: string | undefined, codec: Codec, sess
     const accountEpoch = useRef(0);
     const leavingForDrive = useRef(false);
     const draftTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const workspaceRef = useRef<BoardWorkspaceState | null>(null);
     const snapshot = workspace?.snapshot ?? active?.initial;
     const dirty = Boolean(active && snapshot && (!active.checkpoint || !sameSnapshot(snapshot, active.checkpoint)));
     const blocked = workspace?.blocked ?? false;
@@ -142,8 +143,19 @@ export function useDriveProject(clientId: string | undefined, codec: Codec, sess
             });
     }
 
+    // 캔버스 내용이 바뀌면 지난 작업 알림을 지워 Local changes가 보이게 한다.
+    const updateWorkspace = useCallback((next: BoardWorkspaceState) => {
+        const previous = workspaceRef.current;
+        workspaceRef.current = next;
+        if (previous && !sameSnapshot(previous.snapshot, next.snapshot)) {
+            setNotice("");
+        }
+        setWorkspace(next);
+    }, []);
+
     function activate(next: Active | null) {
         setActive(next);
+        workspaceRef.current = null;
         setWorkspace(null);
         setCanvasKey((key) => key + 1);
     }
@@ -511,7 +523,7 @@ export function useDriveProject(clientId: string | undefined, codec: Codec, sess
         expandFolder,
         active,
         canvasKey,
-        setWorkspace,
+        updateWorkspace,
         blocked,
         busy,
         error,

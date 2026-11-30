@@ -156,13 +156,20 @@ describe("board-markdown-draft", () => {
         expect(deduped.memos.filter((m) => m.syncId === savedMemo.syncId)).toHaveLength(1);
     });
 
-    it("섹션 순서를 변경하면 첨부 카드가 부모 메모 섹션을 따라 함께 이동한다", () => {
+    it("섹션 순서를 변경하면 카드 위치는 그대로 두고 첨부를 포함한 문서 순서만 바꾼다", () => {
         const snapshot = makeSnapshot();
         let draft = createEmptyLinearDraft();
         draft = reorderDraftMemoSections(snapshot, draft, 1, 0);
         expect(isLinearDraftDirty(snapshot, draft)).toBe(true);
 
+        const positions = (board: typeof snapshot) => [
+            ...board.memos.map(({ id, x, y }) => ({ id, x, y })),
+            ...board.tables.map(({ id, x, y }) => ({ id, x, y })),
+            ...board.mermaids.map(({ id, x, y }) => ({ id, x, y })),
+            ...board.images.map(({ imageId, x, y }) => ({ id: imageId, x, y })),
+        ];
         const reordered = applyLinearDraftToSnapshot(snapshot, draft, { finalizeIds: true });
+        expect(positions(reordered)).toEqual(positions(snapshot));
         const compiled = compileBoardMarkdown(reordered);
         expect(compiled.indexOf("## Second")).toBeLessThan(compiled.indexOf("# First"));
         expect(compiled.indexOf("flowchart LR")).toBeLessThan(compiled.indexOf("| Task |"));
