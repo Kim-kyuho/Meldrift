@@ -47,7 +47,18 @@ type BoardClientProps = {
 
 `initialSnapshot`을 Promise나 `null`로 받지 않는다. **불러오기는 껍데기의 일이고**, 이 컴포넌트는 값이 있는 상태로만 마운트된다.
 
-앱이 그리는 것은 메뉴 래퍼(`renderMenu`) 하나뿐이다. 저장·반출입은 `BoardControls`, Help·튜토리얼은 `BoardWorkspace`가 내부 상태로 직접 그린다. 앱으로 보드 내부 상태를 내보내는 통로는 없다.
+앱이 그리는 것은 메뉴 래퍼(`renderMenu`) 하나뿐이다. 저장·반출입은 `BoardControls`, Help·튜토리얼은 `BoardWorkspace`가 내부 상태로 직접 그린다. `BoardClient`를 거치는 화면에는 보드 내부 상태를 앱으로 내보내는 통로가 없다.
+
+### `BoardWorkspace`를 직접 쓰는 화면
+
+[Google Drive Explorer](./drive-explorer.md)는 `BoardClient` 대신 `BoardWorkspace`를 직접 띄운다. 저장을 `storage`가 아니라 Explorer가 맡기 때문에, 아래 Prop으로 상태를 밖으로 꺼내고 입력을 잠근다.
+
+| Prop | 기본값 | 의미 |
+| --- | --- | --- |
+| `embedded` | `false` | Markdown 분할 화면(`BoardSplitLayout`)을 화면 폭 대신 부모 폭에 맞춘다 |
+| `interactionLocked` | `false` | 보드 단축키를 끈다. Explorer는 저장 중이거나 대화상자가 열렸을 때 켠다 |
+| `onWorkspaceState` | 없음 | 현재 `snapshot`과 편집 중 여부(`blocked`)가 바뀔 때마다 부른다 |
+| `assistantEnabled` | `true` | 거짓이면 AI 어시스턴트 버튼과 패널을 그리지 않는다 |
 
 ## 스냅샷
 

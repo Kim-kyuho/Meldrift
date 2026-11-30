@@ -12,8 +12,13 @@ export const isDriveMarkdown = (file: DriveFile) => /\.(md|markdown)$/i.test(fil
 const sqliteMimeType = "application/vnd.sqlite3";
 const maxExplorerCanvasBytes = 50 * 1024 * 1024;
 const extensions: Record<SupportedImageMimeType, string> = {
-    "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp",
+    "image/jpeg": "jpg",
+    "image/png": "png",
+    "image/webp": "webp",
 };
+const linkedImagePattern = /\]\(\.\/image\/(image-[a-zA-Z0-9_-]{1,96}\.(?:jpg|png|webp))\)/g;
+const directoryQuery = `mimeType = '${driveFolderMimeType}'`;
+
 type Codec = Pick<BoardDatabaseClient, "encode" | "decode">;
 export type DriveWorkspace = { root: DriveFile; canvases: DriveFile };
 export type OpenDriveDocument = {
@@ -22,34 +27,65 @@ export type OpenDriveDocument = {
     previousCanvas?: DriveFile;
 };
 
-const digest = async (bytes: ArrayBuffer) =>
-    Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)), (b) => b.toString(16).padStart(2, "0")).join("");
+async function digest(bytes: ArrayBuffer) {
+    const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+    return Array.from(hash, (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+async function storedDigest(client: DriveClient, file: DriveFile, maxBytes: number) {
+    return file.sha256Checksum ?? await digest(await client.download(file, maxBytes));
+}
 
 function revision(file: DriveFile) {
     const value = file.headRevisionId ?? file.sha256Checksum ?? file.version;
-    if (!value) { throw new Error("Google Drive did not return the file revision."); }
+    if (!value) {
+        throw new Error("Google Drive did not return the file revision.");
+    }
     return value;
 }
 
 const conflict = () => new Error("The Drive file changed. Download the local draft or reload the Drive version.");
 
 function unique(files: DriveFile[]) {
-    if (files.length > 1) { throw new Error("Multiple matching Meldrift files were found in Google Drive."); }
+    if (files.length > 1) {
+        throw new Error("Multiple matching Meldrift files were found in Google Drive.");
+    }
     return files[0];
 }
 
-const directoryQuery = `mimeType = '${driveFolderMimeType}'`;
+async function recoverCreate(client: DriveClient, id: string, create: () => Promise<DriveFile>) {
+    try {
+        return await create();
+    } catch (error) {
+        if (error instanceof DriveError && error.status < 500 && error.status !== 409) {
+            throw error;
+        }
+        const existing = await client.get(id).catch(() => null);
+        if (!existing || existing.trashed) {
+            throw error;
+        }
+        return existing;
+    }
+}
 
 async function findDirectory(client: DriveClient, parent: string, role: string) {
-    return unique(await client.list(`${directoryQuery} and ${driveParent(parent)} and ${driveProperty("meldriftRole", role)}`));
+    const query = `${directoryQuery} and ${driveParent(parent)} and ${driveProperty("meldriftRole", role)}`;
+    return unique(await client.list(query));
 }
 
 async function directory(client: DriveClient, name: string, parent: string, role: string) {
     const existing = await findDirectory(client, parent, role);
-    if (existing) { return existing; }
+    if (existing) {
+        return existing;
+    }
+
     const id = await client.newId();
     return recoverCreate(client, id, () => client.metadata(null, {
-        id, name, parents: [parent], mimeType: driveFolderMimeType, appProperties: { meldriftRole: role },
+        id,
+        name,
+        parents: [parent],
+        mimeType: driveFolderMimeType,
+        appProperties: { meldriftRole: role },
     }));
 }
 
@@ -60,69 +96,103 @@ export async function openDriveWorkspace(client: DriveClient): Promise<DriveWork
     return { root, canvases };
 }
 
+export function sortDriveFiles(files: DriveFile[]) {
+    return files.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+}
+
 export async function listDriveChildren(client: DriveClient, parent: string) {
-    return (await client.list(driveParent(parent)))
-        .filter((file) => (file.mimeType === driveFolderMimeType && !file.appProperties?.meldriftRole) || isDriveMarkdown(file))
-        .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+    const files = await client.list(driveParent(parent));
+    const visible = files.filter((file) => {
+        const userFolder = file.mimeType === driveFolderMimeType && !file.appProperties?.meldriftRole;
+        return userFolder || isDriveMarkdown(file);
+    });
+    return sortDriveFiles(visible);
 }
 
 async function canvasFor(client: DriveClient, workspace: DriveWorkspace, documentId: string) {
-    return unique(await client.list(`${driveParent(workspace.canvases.id)} and ${driveProperty("documentId", documentId)}`));
+    const query = `${driveParent(workspace.canvases.id)} and ${driveProperty("documentId", documentId)}`;
+    return unique(await client.list(query));
 }
 
 export async function restoreDriveCanvas(client: DriveClient, codec: Codec, document: DriveFile, canvas: DriveFile) {
     const snapshot = await codec.decode(await client.download(canvas, maxExplorerCanvasBytes), undefined, "references");
     const missing = snapshot.images.filter((image) => !image.data && image.assetId && image.mimeType);
-    if (!missing.length) { return snapshot; }
+    if (!missing.length) {
+        return snapshot;
+    }
+
     const parent = document.parents?.[0];
     const folder = parent && await findDirectory(client, parent, "images");
-    if (!folder) { throw new Error("The Drive image folder is missing."); }
+    if (!folder) {
+        throw new Error("The Drive image folder is missing.");
+    }
+
     const files = await client.list(driveParent(folder.id));
     const byId = new Map<string, Uint8Array<ArrayBuffer>>();
     for (const image of missing) {
-        if (byId.has(image.assetId)) { continue; }
+        if (byId.has(image.assetId)) {
+            continue;
+        }
         const file = unique(files.filter((item) => item.appProperties?.assetId === image.assetId));
-        if (!file || file.mimeType !== image.mimeType) { throw new Error("A Drive image is missing or has changed."); }
+        if (!file || file.mimeType !== image.mimeType) {
+            throw new Error("A Drive image is missing or has changed.");
+        }
         byId.set(image.assetId, new Uint8Array(await client.download(file, maxStoredImageBytes)));
     }
-    return parseBoardSnapshot({
-        ...snapshot, images: snapshot.images.map((image) => image.data ? image : { ...image, data: byId.get(image.assetId) ?? null }),
+
+    const images = snapshot.images.map((image) => {
+        return image.data ? image : { ...image, data: byId.get(image.assetId) ?? null };
     });
+    return parseBoardSnapshot({ ...snapshot, images });
 }
 
-export async function openDriveDocument(client: DriveClient, workspace: DriveWorkspace, codec: Codec, document: DriveFile): Promise<OpenDriveDocument> {
-    const [file, canvas] = await Promise.all([client.get(document.id), canvasFor(client, workspace, document.id)]);
-    if (file.trashed || !isDriveMarkdown(file)) { throw new Error("This Markdown file is no longer available."); }
+export async function openDriveDocument(
+    client: DriveClient,
+    workspace: DriveWorkspace,
+    codec: Codec,
+    document: DriveFile,
+): Promise<OpenDriveDocument> {
+    const [file, canvas] = await Promise.all([
+        client.get(document.id),
+        canvasFor(client, workspace, document.id),
+    ]);
+    if (file.trashed || !isDriveMarkdown(file)) {
+        throw new Error("This Markdown file is no longer available.");
+    }
+
     const markdownRevision = revision(file);
     const canvasRevision = canvas ? revision(canvas) : null;
     if (canvas?.appProperties?.markdownRevision === markdownRevision) {
         const snapshot = await restoreDriveCanvas(client, codec, file, canvas);
-        return { file, draft: { snapshot, markdownRevision, canvasRevision, incompleteImport: canvas.appProperties.incompleteImport === "true" } };
+        return {
+            file,
+            draft: {
+                snapshot,
+                markdownRevision,
+                canvasRevision,
+                incompleteImport: canvas.appProperties.incompleteImport === "true",
+            },
+        };
     }
+
     const markdown = new TextDecoder("utf-8", { fatal: true }).decode(await client.download(file, maxMarkdownImportBytes));
-    if (revision(await client.get(file.id)) !== markdownRevision) { throw conflict(); }
+    if (revision(await client.get(file.id)) !== markdownRevision) {
+        throw conflict();
+    }
+
     const empty = createEmptyBoardSnapshot();
     const board = { ...empty.board, title: file.name };
     const imported = markdown.trim() ? importMarkdownToBoard(markdown, board) : null;
     return {
-        file, previousCanvas: canvas,
+        file,
+        previousCanvas: canvas,
         draft: {
             snapshot: imported?.snapshot ?? { ...empty, board },
-            markdownRevision, canvasRevision,
+            markdownRevision,
+            canvasRevision,
             incompleteImport: Boolean(imported?.droppedSections),
         },
     };
-}
-
-async function recoverCreate(client: DriveClient, id: string, create: () => Promise<DriveFile>) {
-    try {
-        return await create();
-    } catch (error) {
-        if (error instanceof DriveError && error.status < 500 && error.status !== 409) { throw error; }
-        const existing = await client.get(id).catch(() => null);
-        if (!existing || existing.trashed) { throw error; }
-        return existing;
-    }
 }
 
 export function normalizeDriveName(value: string, markdown: boolean) {
@@ -136,18 +206,33 @@ export function normalizeDriveName(value: string, markdown: boolean) {
 
 export async function createDriveEntry(client: DriveClient, parent: string, name: string, markdown: boolean) {
     const id = await client.newId();
-    const details = { id, name: normalizeDriveName(name, markdown), parents: [parent], mimeType: markdown ? markdownMimeType : driveFolderMimeType };
-    return recoverCreate(client, id, () => markdown
-        ? client.upload(null, new Blob([], { type: markdownMimeType }), details)
-        : client.metadata(null, details));
+    const details = {
+        id,
+        name: normalizeDriveName(name, markdown),
+        parents: [parent],
+        mimeType: markdown ? markdownMimeType : driveFolderMimeType,
+    };
+    return recoverCreate(client, id, () => {
+        if (markdown) {
+            return client.upload(null, new Blob([], { type: markdownMimeType }), details);
+        }
+        return client.metadata(null, details);
+    });
 }
 
-async function copyDocumentImages(client: DriveClient, workspace: DriveWorkspace, codec: Codec, file: DriveFile, destination: string) {
+async function copyDocumentImages(
+    client: DriveClient,
+    workspace: DriveWorkspace,
+    codec: Codec,
+    file: DriveFile,
+    destination: string,
+) {
     const [canvas, markdown] = await Promise.all([
-        canvasFor(client, workspace, file.id), client.download(file, maxMarkdownImportBytes),
+        canvasFor(client, workspace, file.id),
+        client.download(file, maxMarkdownImportBytes),
     ]);
-    const imageNames = new Set(Array.from(new TextDecoder().decode(markdown)
-        .matchAll(/\]\(\.\/image\/(image-[a-zA-Z0-9_-]{1,96}\.(?:jpg|png|webp))\)/g), ([, name]) => name));
+    const linkedImages = new TextDecoder().decode(markdown).matchAll(linkedImagePattern);
+    const imageNames = new Set(Array.from(linkedImages, ([, name]) => name));
     if (canvas) {
         const snapshot = await codec.decode(await client.download(canvas, maxExplorerCanvasBytes), undefined, "references");
         for (const { assetId, mimeType } of snapshot.images) {
@@ -156,39 +241,69 @@ async function copyDocumentImages(client: DriveClient, workspace: DriveWorkspace
             }
         }
     }
-    if (!imageNames.size) { return; }
+    if (!imageNames.size) {
+        return;
+    }
 
     const source = file.parents?.[0] && await findDirectory(client, file.parents[0], "images");
-    if (!source) { throw new Error("The Drive image folder is missing."); }
+    if (!source) {
+        throw new Error("The Drive image folder is missing.");
+    }
     const fromFiles = await client.list(driveParent(source.id));
     const target = await directory(client, "image", destination, "images");
-    if (target.name !== "image") { throw new Error("The destination image folder must be named image."); }
+    if (target.name !== "image") {
+        throw new Error("The destination image folder must be named image.");
+    }
     const toFiles = await client.list(driveParent(target.id));
+
     for (const name of imageNames) {
         const original = unique(fromFiles.filter((image) => image.name === name));
         const assetId = original?.appProperties?.assetId;
-        if (!original || !assetId) { throw new Error("An attached image could not be found on Drive."); }
+        if (!original || !assetId) {
+            throw new Error("An attached image could not be found on Drive.");
+        }
+
         const existing = unique(toFiles.filter((image) => image.name === name || image.appProperties?.assetId === assetId));
         if (!existing) {
             await client.copy(original.id, { name, parents: [target.id], appProperties: { assetId } });
             continue;
         }
-        const checksum = async (image: DriveFile) => image.sha256Checksum ?? await digest(await client.download(image, maxStoredImageBytes));
-        if (existing.name !== name || existing.appProperties?.assetId !== assetId || existing.mimeType !== original.mimeType
-            || await checksum(existing) !== await checksum(original)) { throw new Error("An image in the destination conflicts with this document."); }
+
+        const conflicting = existing.name !== name
+            || existing.appProperties?.assetId !== assetId
+            || existing.mimeType !== original.mimeType
+            || await storedDigest(client, existing, maxStoredImageBytes) !== await storedDigest(client, original, maxStoredImageBytes);
+        if (conflicting) {
+            throw new Error("An image in the destination conflicts with this document.");
+        }
     }
 }
 
-export async function moveDriveEntry(client: DriveClient, workspace: DriveWorkspace, codec: Codec, id: string, parentId: string) {
+export async function moveDriveEntry(
+    client: DriveClient,
+    workspace: DriveWorkspace,
+    codec: Codec,
+    id: string,
+    parentId: string,
+) {
     const [file, destination] = await Promise.all([client.get(id), client.get(parentId)]);
     const root = workspace.root.id;
     const folder = file.mimeType === driveFolderMimeType;
-    if (id === root || file.trashed || file.appProperties?.meldriftRole || file.capabilities?.canMoveItemWithinDrive !== true
-        || (!folder && !isDriveMarkdown(file)) || destination.trashed || destination.mimeType !== driveFolderMimeType
-        || destination.capabilities?.canAddChildren !== true || (parentId !== root && destination.appProperties?.meldriftRole)) {
+    const movable = id !== root
+        && !file.trashed
+        && !file.appProperties?.meldriftRole
+        && file.capabilities?.canMoveItemWithinDrive === true
+        && (folder || isDriveMarkdown(file));
+    const acceptsChildren = !destination.trashed
+        && destination.mimeType === driveFolderMimeType
+        && destination.capabilities?.canAddChildren === true
+        && (parentId === root || !destination.appProperties?.meldriftRole);
+    if (!movable || !acceptsChildren) {
         throw new Error("This item cannot be moved to the selected folder.");
     }
-    if (file.parents?.includes(parentId)) { return file; }
+    if (file.parents?.includes(parentId)) {
+        return file;
+    }
 
     const visited = new Set([id]);
     let ancestor = destination;
@@ -198,25 +313,35 @@ export async function moveDriveEntry(client: DriveClient, workspace: DriveWorksp
             throw new Error("Choose another folder within Meldrift.");
         }
         visited.add(ancestor.id);
-        if (parent === root) { break; }
+        if (parent === root) {
+            break;
+        }
         ancestor = await client.get(parent);
     }
-    if (folder) { return client.move(file, parentId); }
+    if (folder) {
+        return client.move(file, parentId);
+    }
 
     await copyDocumentImages(client, workspace, codec, file, parentId);
     const latest = await client.get(id);
-    if (latest.trashed || latest.parents?.[0] !== file.parents?.[0] || revision(latest) !== revision(file)) { throw conflict(); }
+    if (latest.trashed || latest.parents?.[0] !== file.parents?.[0] || revision(latest) !== revision(file)) {
+        throw conflict();
+    }
     return client.move(latest, parentId);
 }
 
 async function pushImages(client: DriveClient, parentId: string, snapshot: BoardSnapshot) {
     const paths = new Map<string, string>();
     const binary = snapshot.images.filter((image) => image.data);
-    if (!binary.length) { return paths; }
+    if (!binary.length) {
+        return paths;
+    }
+
     const folder = await directory(client, "image", parentId, "images");
     if (folder.name !== "image") {
         throw new Error("The Drive image folder was renamed. Restore its name to image before saving.");
     }
+
     const files = await client.list(driveParent(folder.id));
     for (const image of binary) {
         const { assetId, mimeType } = image;
@@ -224,6 +349,7 @@ async function pushImages(client: DriveClient, parentId: string, snapshot: Board
             || !image.data?.byteLength || image.data.byteLength > maxStoredImageBytes) {
             throw new Error("An image cannot be saved to Drive.");
         }
+
         const name = `image-${assetId}.${extensions[mimeType]}`;
         const bytes = new Uint8Array(image.data).buffer;
         const checksum = await digest(bytes);
@@ -231,12 +357,18 @@ async function pushImages(client: DriveClient, parentId: string, snapshot: Board
         if (!file) {
             const id = await client.newId();
             file = await recoverCreate(client, id, () => client.upload(null, new Blob([bytes], { type: mimeType }), {
-                id, name, mimeType, parents: [folder.id], appProperties: { assetId },
+                id,
+                name,
+                mimeType,
+                parents: [folder.id],
+                appProperties: { assetId },
             }));
             files.push(file);
         }
-        const storedDigest = file.sha256Checksum ?? await digest(await client.download(file, maxStoredImageBytes));
-        if (storedDigest !== checksum || file.name !== name) { throw new Error("An image changed on Drive."); }
+
+        if (await storedDigest(client, file, maxStoredImageBytes) !== checksum || file.name !== name) {
+            throw new Error("An image changed on Drive.");
+        }
         paths.set(`./images/image-${image.imageId}.png`, `./image/${name}`);
     }
     return paths;
@@ -249,42 +381,72 @@ export class PendingDriveCanvasError extends Error {
 }
 
 export async function saveDriveDocument(
-    client: DriveClient, workspace: DriveWorkspace, codec: Codec, document: DriveFile, draft: DriveDraft,
-    checkpoint: (draft: DriveDraft) => Promise<unknown>, canvasOnly = false,
+    client: DriveClient,
+    workspace: DriveWorkspace,
+    codec: Codec,
+    document: DriveFile,
+    draft: DriveDraft,
+    checkpoint: (draft: DriveDraft) => Promise<unknown>,
+    canvasOnly = false,
 ) {
-    if (draft.incompleteImport && !canvasOnly) { throw new Error("Some Markdown could not be imported. The original was not overwritten."); }
+    if (draft.incompleteImport && !canvasOnly) {
+        throw new Error("Some Markdown could not be imported. The original was not overwritten.");
+    }
+
+    const imageReferences = draft.snapshot.images.map((image) => ({ ...image, data: null }));
     const [file, canvas, bytes] = await Promise.all([
-        client.get(document.id), canvasFor(client, workspace, document.id),
-        codec.encode({ ...draft.snapshot, images: draft.snapshot.images.map((image) => ({ ...image, data: null })) }, "references"),
+        client.get(document.id),
+        canvasFor(client, workspace, document.id),
+        codec.encode({ ...draft.snapshot, images: imageReferences }, "references"),
     ]);
+
     const fileRevision = revision(file);
-    const recoveredMarkdown = fileRevision !== draft.markdownRevision && draft.attempt?.markdownDigest
-        && (file.sha256Checksum ?? await digest(await client.download(file, maxMarkdownImportBytes))) === draft.attempt.markdownDigest;
-    if (file.trashed || !isDriveMarkdown(file) || (fileRevision !== draft.markdownRevision && !recoveredMarkdown)) { throw conflict(); }
-    const canvasRevision = canvas ? revision(canvas) : null;
-    if (canvasRevision !== draft.canvasRevision && (!canvas || !draft.attempt?.canvasDigest
-        || (canvas.sha256Checksum ?? await digest(await client.download(canvas, maxExplorerCanvasBytes))) !== draft.attempt.canvasDigest)) {
+    const recoveredMarkdown = fileRevision !== draft.markdownRevision
+        && draft.attempt?.markdownDigest
+        && await storedDigest(client, file, maxMarkdownImportBytes) === draft.attempt.markdownDigest;
+    if (file.trashed || !isDriveMarkdown(file) || (fileRevision !== draft.markdownRevision && !recoveredMarkdown)) {
         throw conflict();
     }
-    if (bytes.byteLength > maxExplorerCanvasBytes) { throw new Error("The canvas file must be 50 MiB or smaller."); }
+
+    const canvasRevision = canvas ? revision(canvas) : null;
+    if (canvasRevision !== draft.canvasRevision) {
+        const recoveredCanvas = canvas
+            && draft.attempt?.canvasDigest
+            && await storedDigest(client, canvas, maxExplorerCanvasBytes) === draft.attempt.canvasDigest;
+        if (!recoveredCanvas) {
+            throw conflict();
+        }
+    }
+
+    if (bytes.byteLength > maxExplorerCanvasBytes) {
+        throw new Error("The canvas file must be 50 MiB or smaller.");
+    }
     const parent = file.parents?.[0];
-    if (!parent || parent !== document.parents?.[0]) { throw conflict(); }
-    if (!canvasOnly && file.capabilities?.canModifyContent !== true) { throw new Error("This Markdown file is read-only."); }
+    if (!parent || parent !== document.parents?.[0]) {
+        throw conflict();
+    }
+    if (!canvasOnly && file.capabilities?.canModifyContent !== true) {
+        throw new Error("This Markdown file is read-only.");
+    }
+
     const paths = await pushImages(client, parent, draft.snapshot);
     const latest = await client.get(file.id);
     if (latest.trashed || latest.parents?.[0] !== parent || revision(latest) !== fileRevision) {
         throw conflict();
     }
+
     let current = { ...draft, markdownRevision: fileRevision, canvasRevision };
     let markdownWritten = false;
     if (!canvasOnly) {
         const { sections } = buildBoardDocumentSections(draft.snapshot);
         const markdown = renderBoardMarkdownSections(sections, paths);
         const body = new TextEncoder().encode(markdown ? `${markdown}\n` : "").buffer;
-        if (body.byteLength > maxMarkdownImportBytes) { throw new Error("The Markdown file must be 2 MiB or smaller."); }
+        if (body.byteLength > maxMarkdownImportBytes) {
+            throw new Error("The Markdown file must be 2 MiB or smaller.");
+        }
+
         const markdownDigest = await digest(body);
-        const storedDigest = latest.sha256Checksum ?? await digest(await client.download(latest, maxMarkdownImportBytes));
-        if (markdownDigest !== storedDigest) {
+        if (markdownDigest !== await storedDigest(client, latest, maxMarkdownImportBytes)) {
             current = { ...current, attempt: { markdownDigest } };
             await checkpoint(current);
             const updated = await client.upload(file.id, new Blob([body], { type: markdownMimeType }));
@@ -292,28 +454,44 @@ export async function saveDriveDocument(
             markdownWritten = true;
         }
     }
+
     try {
-        if (canvas && revision(await client.get(canvas.id)) !== canvasRevision) { throw conflict(); }
+        if (canvas && revision(await client.get(canvas.id)) !== canvasRevision) {
+            throw conflict();
+        }
+
         const canvasDigest = await digest(bytes);
         if (canvas?.sha256Checksum === canvasDigest && canvas.appProperties?.markdownRevision === current.markdownRevision) {
             return { ...current, attempt: undefined };
         }
+
         current = { ...current, attempt: { markdownDigest: current.attempt?.markdownDigest ?? "", canvasDigest } };
         await checkpoint(current);
         const body = new Blob([bytes], { type: sqliteMimeType });
-        const appProperties = { documentId: file.id, markdownRevision: current.markdownRevision, incompleteImport: String(Boolean(draft.incompleteImport)) };
+        const appProperties = {
+            documentId: file.id,
+            markdownRevision: current.markdownRevision,
+            incompleteImport: String(Boolean(draft.incompleteImport)),
+        };
+
         let updated;
         if (canvas) {
             updated = await client.upload(canvas.id, body, { appProperties });
         } else {
             const id = await client.newId();
             updated = await recoverCreate(client, id, () => client.upload(null, body, {
-                id, name: `${file.id}.sqlite`, parents: [workspace.canvases.id], mimeType: sqliteMimeType, appProperties,
+                id,
+                name: `${file.id}.sqlite`,
+                parents: [workspace.canvases.id],
+                mimeType: sqliteMimeType,
+                appProperties,
             }));
         }
         return { ...current, canvasRevision: revision(updated), attempt: undefined };
     } catch (error) {
-        if (markdownWritten && !(error instanceof DriveError && error.status === 401)) { throw new PendingDriveCanvasError(); }
+        if (markdownWritten && !(error instanceof DriveError && error.status === 401)) {
+            throw new PendingDriveCanvasError();
+        }
         throw error;
     }
 }

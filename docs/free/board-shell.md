@@ -10,7 +10,7 @@
 
 ## `BoardMenu`
 
-`packages/ui/src/features/board/BoardMenu.tsx`를 `features/board/BoardMenu.tsx`가 감싸 브랜드만 더한다. Plus도 같은 공통 메뉴를 쓰고 인증 영역을 더한다. 보드 생성·이름 변경·삭제는 Plus 목록 화면의 별도 책임이다.
+`packages/ui/src/features/board/BoardMenu.tsx`를 `features/board/BoardMenu.tsx`가 감싸 브랜드와 `Connect Google Drive` 항목을 더한다. Plus도 같은 공통 메뉴를 쓰고 인증 영역을 더한다. 보드 생성·이름 변경·삭제는 Plus 목록 화면의 별도 책임이다.
 
 공유 BoardClient의 `renderMenu`가 넘기는 `BoardMenuControls`를 그대로 펼쳐 넣는다. 제목 `Free Board`는 `menuTitle`로 공유 BoardClient가 넘긴다.
 
@@ -31,11 +31,14 @@
 | Import (`.sqlite` 불러오기) | `importDisabled` |
 | Markdown 컴파일 | 없음 |
 | Reset (현재 보드 내용 비우기) | `resetDisabled` |
+| Connect Google Drive (`/explorer`로 이동) | 없음 |
 | About | 없음 |
 
 `runAndClose(action)`은 메뉴를 먼저 닫고 동작을 실행한다. 모든 항목이 이 경로를 쓴다.
 
 `exportPaused`일 때만 메뉴 아래에 `Finish editing before exporting.`를 덧붙인다. 버튼이 왜 잠겼는지 알려 주는 자리다.
+
+`Connect Google Drive`는 Free 래퍼가 `showExplorer`일 때 `authControls` 자리에 넣는 링크다. Free `features/board/BoardClient.tsx`의 `renderMenu`가 `showExplorer`를 켜서 넘기며, [Drive Explorer](../shared/drive-explorer.md)로 이동한다.
 
 About은 구분선 아래에 따로 둔다.
 

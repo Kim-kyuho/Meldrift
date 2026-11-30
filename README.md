@@ -1,4 +1,4 @@
-# Meldrift v2.0
+# Meldrift Beta 3.0
 
 Meldrift is a personal project for organizing ideas on a visual board and compiling them into Markdown documents.
 
@@ -11,6 +11,7 @@ Ideas do not always begin in a clear order. Meldrift allows memos, images, table
 
 ## Features
 
+- [New] **Google Drive Integration**: Open Markdown files from your own Google Drive as canvases and save them back, from the Free board menu or the Plus board list. Meldrift requests only the `drive.file` permission, keeps each document's images in an `image` folder beside it, saves only when you choose to, preserves unsaved changes as local drafts, detects changes made elsewhere in Drive, and can reconnect automatically.
 - [New] **Live Collaboration Board**: Collaborate in real time with live presence, cursors, card locks, and drag previews over peer-to-peer WebRTC — available in both Free (invite link, host approval, up to 8 participants) and Plus (shared collaborative boards with automatic host election).
 - [New] **Markdown Import**: Import `.md` / `.markdown` files directly from the unified Import menu, automatically splitting `#`–`######` headings into memo cards and extracting tables and Mermaid diagrams into corner-linked Table and Mermaid cards.
 - Create and manage multiple boards in Plus, or use a single local board in Free.
@@ -44,8 +45,9 @@ Meldrift is an npm workspace monorepo.
 - `packages/ui`: React components and hooks shared by both editions
 - `packages/board-data`: board data, browser SQLite and IndexedDB storage, image processing, change tracking, remote patching, and Markdown compilation & import
 - `packages/ai`: the assistant body shared by both editions
+- `packages/drive-auth`: server-side Google Drive OAuth, token refresh, and encrypted session cookies shared by both editions
 
-Both editions use the same board editor and local storage flow. Free keeps its board in browser storage without requiring an account. Plus adds board management, role-based permissions, and Neon-based authentication, then synchronizes changed fields, board previews, and new image assets after local saves. Both editions also support peer-to-peer WebRTC live collaboration.
+Both editions use the same board editor and local storage flow. Free keeps its board in browser storage without requiring an account. Plus adds board management, role-based permissions, and Neon-based authentication, then synchronizes changed fields, board previews, and new image assets after local saves. Both editions also support peer-to-peer WebRTC live collaboration and can open and save Markdown documents in Google Drive.
 
 Undo/Redo history is kept in memory for the latest 50 operations and resets when the page is reloaded. Plus file export requires login, while Import and Reset also require editing permission.
 
