@@ -31,7 +31,7 @@ export default function AboutModal({ onClose }: AboutModalProps) {
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="about-title"
-                className="w-full max-w-md rounded-xl bg-white p-5 text-neutral-900 shadow-xl"
+                className="max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-xl bg-white p-5 text-neutral-900 shadow-xl"
                 onClick={(event) => event.stopPropagation()}
             >
                 <header className="mb-5 flex items-center justify-between">
@@ -72,6 +72,24 @@ export default function AboutModal({ onClose }: AboutModalProps) {
                         <span><strong>Blog:</strong> kyulog.vercel.app</span>
                     </a>
                 </div>
+                <nav aria-label="Legal" className="mt-4 flex flex-wrap justify-end gap-x-3 gap-y-1 border-t border-neutral-200 pt-2 text-xs font-medium">
+                    <a
+                        href="/privacy"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex min-h-8 items-center rounded-md px-1.5 py-1 text-sky-800 hover:bg-sky-50"
+                    >
+                        Privacy Policy
+                    </a>
+                    <a
+                        href="/terms"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex min-h-8 items-center rounded-md px-1.5 py-1 text-sky-800 hover:bg-sky-50"
+                    >
+                        Terms of Service
+                    </a>
+                </nav>
             </section>
         </div>,
         document.body
