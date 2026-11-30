@@ -4,7 +4,7 @@
 
 ## 역할
 
-보드의 메모를 순서대로 한 줄씩 세우고, 손잡이를 끌어 그 순서를 바꾼다. 여기서 정한 순서는 `BoardNavigator`의 연번, `BoardSearchPanel`의 결과 순회 차례, 그리고 Markdown 문서 순서에 쓰인다. 문서 순서를 바꾸는 곳은 여기뿐이다 — 카드를 보드에서 옮기거나 AI가 재배치해도 바뀌지 않는다.
+보드의 메모를 순서대로 한 줄씩 세우고, 손잡이를 끌어 그 순서를 바꾼다. 여기서 정한 순서는 `BoardNavigator`의 연번, `BoardSearchPanel`의 결과 순회 차례, 그리고 Markdown 문서 순서에 쓰인다. 문서 순서를 바꾸는 곳은 여기와 [Markdown Editor](./markdown-export.md#선형-편집과-적용)의 섹션 재정렬뿐이다 — 카드를 보드에서 옮기거나 AI가 재배치해도 바뀌지 않는다. 두 곳 모두 카드 좌표는 건드리지 않는다.
 
 `BoardMenu`의 `Reorder Memos` 항목으로 열고 닫는다.
 

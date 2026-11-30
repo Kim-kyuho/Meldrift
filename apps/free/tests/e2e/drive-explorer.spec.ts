@@ -221,6 +221,10 @@ test("Drive 문서에서 명시적 저장 시에만 이미지 파일을 올리�
     await expect(image).toBeVisible();
     await explorer.getByRole("button", { name: "Save canvas", exact: true }).click();
     await expect(page.getByText("Canvas saved to Google Drive", { exact: true })).toBeVisible();
+    await page.getByLabel("Upload image").setInputFiles({ name: "fixture.png", mimeType: "image/png", buffer: pixel });
+    await expect(explorer.getByText("Local changes", { exact: true })).toBeVisible();
+    await page.mouse.click(area.x + area.width - 95, area.y + area.height - 115);
+    await reloadDriveVersion();
 
     await page.getByRole("button", { name: "New folder", exact: true }).click();
     await page.getByRole("textbox", { name: "Name" }).fill("Subfolder");

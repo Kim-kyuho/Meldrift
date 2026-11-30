@@ -169,12 +169,13 @@ Markdown은 썼는데 캔버스 쓰기가 401이 아닌 이유로 실패하면 `
 | `storage` | 없음 | 저장은 Drive와 로컬 초안이 맡는다 |
 | `assistantEnabled` | 거짓 | Drive 내용을 AI로 보내지 않는다 |
 | `interactionLocked` / `inert` | 작업 중·대화상자 열림 | 저장 중 편집을 막는다 |
-| `onWorkspaceState` | `setWorkspace` | 현재 스냅샷과 편집 중 여부를 훅으로 올린다 |
+| `onWorkspaceState` | `updateWorkspace` | 현재 스냅샷과 편집 중 여부를 훅으로 올린다. 내용이 바뀌면 지난 작업 알림을 지운다 |
 | `BoardMenu.fileActions` | 거짓 | Export·Import·Reset을 숨긴다 |
 | `BoardMenu.driveSave` | 저장 버튼 상태 | `Save to Google Drive` 항목을 추가한다 |
 
 - `Ctrl/⌘ + S`는 IME 조합 중, 키 반복, 모달이 열린 상태에서는 무시한다.
 - 문서를 열면 사이드바를 숨길 수 있다. 숨기면 왼쪽 위 브랜드 자리에 문서 이름 버튼(`Show Explorer`)이 나타난다. 좁은 화면에서는 사이드바가 캔버스 위에 겹친다.
+- footer 상태 문구는 작업 중 `Working...`, 그다음 지난 작업 알림, 없으면 `Local changes` 순이다. 알림은 다음 Drive 작업이나 캔버스 내용 변경 때 지워지므로, 저장 뒤 다시 편집하면 `Local changes`로 돌아간다. 문서를 새로 열 때의 첫 보고는 변경으로 보지 않는다.
 - 사이드바가 열려 있으면 알림과 오류는 하단 footer에 남는다. 숨긴 상태에서는 캔버스 위쪽에 띄우고 3.5초 뒤 `dismissMessage`로 지운다(보드의 `BoardMessage`와 같은 시간).
 - `Download canvas copy`는 이미지 바이트까지 포함한 `{파일 이름}.sqlite`를 내려받는다.
 
