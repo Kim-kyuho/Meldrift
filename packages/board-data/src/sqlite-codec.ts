@@ -1,5 +1,5 @@
 import type { Database, SqlValue } from "@sqlite.org/sqlite-wasm";
-import { fallbackSyncId, parseBoardSnapshot, schemaVersion, type BoardSnapshot } from "./board-state";
+import { fallbackSyncId, parseBoardSnapshot, schemaVersion, type BoardSnapshot, type SnapshotImageMode } from "./board-state";
 import { rankMemoOrders } from "@meldrift/core/memo-order";
 
 export const schemaSql = `
@@ -187,7 +187,7 @@ function bytesValue(value: SqlValue) {
     return new Uint8Array(value);
 }
 
-export function readSnapshot(db: Database, boardId = 1): BoardSnapshot {
+export function readSnapshot(db: Database, boardId = 1, imageMode?: SnapshotImageMode): BoardSnapshot {
     const boardRow = db.selectObject(
         "SELECT board_id, title, width, height FROM boards WHERE board_id = ?",
         [boardId],
@@ -300,11 +300,11 @@ export function readSnapshot(db: Database, boardId = 1): BoardSnapshot {
         mermaids,
         tables,
         strokes: drawingRow ? JSON.parse(stringValue(drawingRow.source)) : [],
-    });
+    }, imageMode);
 }
 
-export function replaceSnapshot(db: Database, value: BoardSnapshot) {
-    const snapshot = parseBoardSnapshot(value);
+export function replaceSnapshot(db: Database, value: BoardSnapshot, imageMode?: SnapshotImageMode) {
+    const snapshot = parseBoardSnapshot(value, imageMode);
     db.transaction(() => {
         exec(db, "DELETE FROM boards");
         exec(db, "INSERT INTO boards (board_id, title, width, height) VALUES (?, ?, ?, ?)", [

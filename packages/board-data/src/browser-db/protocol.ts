@@ -1,4 +1,4 @@
-import type { BoardInfo, BoardSnapshot } from "../board-state";
+import type { BoardInfo, BoardSnapshot, SnapshotImageMode } from "../board-state";
 import type { BoardOperation } from "../board-delta";
 import type { RemotePatch } from "../remote-patch";
 
@@ -22,8 +22,8 @@ export type BrowserDbPayload =
     | { type: "flush" }
     | { type: "replace"; snapshot: BoardSnapshot; dirty?: boolean; remoteSeq?: number; deferredKeys?: string[] }
     | { type: "export" }
-    | { type: "encode"; snapshot: BoardSnapshot }
-    | { type: "decode"; bytes: ArrayBuffer; expectedBoardId?: number }
+    | { type: "encode"; snapshot: BoardSnapshot; imageMode?: SnapshotImageMode }
+    | { type: "decode"; bytes: ArrayBuffer; expectedBoardId?: number; imageMode?: SnapshotImageMode }
     | { type: "import"; bytes: ArrayBuffer; revision?: number }
     | { type: "record" }
     | { type: "acknowledge"; generation: number; revision: number }

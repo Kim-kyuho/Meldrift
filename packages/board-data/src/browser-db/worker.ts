@@ -9,6 +9,7 @@ import {
     defaultBoard,
     type BoardInfo,
     type BoardSnapshot,
+    type SnapshotImageMode,
 } from "@meldrift/board-data/board-state";
 import type {
     BrowserDbRequest, BrowserDbResponse, SyncMetadata, StoredAsset, StoredBoard, OutboxBatch, OutboxState, RemoteApplied,
@@ -287,12 +288,12 @@ async function ensureInitialized(readOnly: boolean) {
     return initialization;
 }
 
-async function encodeDatabase(snapshot: BoardSnapshot) {
+async function encodeDatabase(snapshot: BoardSnapshot, imageMode?: SnapshotImageMode) {
     await initializeSqlite();
     const exported = new sqlite3.oo1.DB(":memory:");
     try {
         exported.exec(schemaSql);
-        replaceSnapshot(exported, snapshot);
+        replaceSnapshot(exported, snapshot, imageMode);
         const bytes = exportDatabase(exported);
         return bytes.slice().buffer as ArrayBuffer;
     } finally {
@@ -300,7 +301,7 @@ async function encodeDatabase(snapshot: BoardSnapshot) {
     }
 }
 
-function decodeDatabase(bytes: ArrayBuffer, expectedBoardId?: number) {
+function decodeDatabase(bytes: ArrayBuffer, expectedBoardId?: number, imageMode?: SnapshotImageMode) {
     if (bytes.byteLength > 50 * 1024 * 1024) {
         throw new Error("The SQLite save file must be 50 MiB or smaller.");
     }
@@ -343,7 +344,7 @@ function decodeDatabase(bytes: ArrayBuffer, expectedBoardId?: number) {
             }
         }
 
-        return readSnapshot(imported, boardId);
+        return readSnapshot(imported, boardId, imageMode);
     } finally {
         imported.close();
     }
@@ -372,11 +373,11 @@ async function handleRequest(request: BrowserDbRequest): Promise<BoardDbResult> 
     }
     // Save file conversions do not need to open or write the persistent board.
     if (request.type === "encode") {
-        return encodeDatabase(request.snapshot);
+        return encodeDatabase(request.snapshot, request.imageMode);
     }
     if (request.type === "decode") {
         await initializeSqlite();
-        return decodeDatabase(request.bytes, request.expectedBoardId);
+        return decodeDatabase(request.bytes, request.expectedBoardId, request.imageMode);
     }
     if (!initialization) {
         browserDatabaseName = request.storageName;

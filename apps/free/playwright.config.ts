@@ -75,6 +75,7 @@ export default defineConfig({
             env: {
                 AI_PASSWORD: aiTestPassword,
                 AI_API_KEY: "e2e-dummy-ai-key",
+                NEXT_PUBLIC_GOOGLE_DRIVE_CLIENT_ID: "e2e-drive-client.apps.googleusercontent.com",
             },
         },
 });

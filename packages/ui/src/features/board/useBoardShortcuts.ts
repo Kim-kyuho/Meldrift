@@ -9,7 +9,7 @@ type Options = {
     actions: Partial<Record<BoardShortcut, () => void>>;
 };
 
-const inputSelector = 'input, textarea, select, [contenteditable]:not([contenteditable="false"]), .cm-editor';
+const inputSelector = 'input, textarea, select, [contenteditable]:not([contenteditable="false"]), .cm-editor, [data-board-shortcuts="off"]';
 
 function isInput(target: EventTarget | null) {
     return target instanceof Element && Boolean(target.closest(inputSelector));
