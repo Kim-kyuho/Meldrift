@@ -2,20 +2,25 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 import type { BoardSnapshot } from "@meldrift/board-data/board-state";
 import type { BoardDatabaseClient } from "@meldrift/board-data/browser-db/client";
 import type { BoardWorkspaceState } from "../board/BoardWorkspace";
-import { createDriveClient, DriveError, type DriveClient, type DriveFile } from "./drive-api";
+import { createDriveClient, DriveError, driveFolderMimeType, type DriveClient, type DriveFile } from "./drive-api";
 import { loadDriveIdentity, requestDriveToken } from "./drive-auth";
+import { disconnectDriveSession, resumeDriveClient, startDriveSession } from "./drive-session";
 import { clearDriveDraft, readDriveDraft, writeDriveDraft, type DriveDraft } from "./drive-drafts";
 import {
-    createDriveEntry, listDriveChildren, normalizeDriveName, openDriveDocument, openDriveWorkspace,
+    createDriveEntry, listDriveChildren, moveDriveEntry, normalizeDriveName, openDriveDocument, openDriveWorkspace,
     restoreDriveCanvas, saveDriveDocument, type DriveWorkspace, type OpenDriveDocument,
 } from "./drive-project";
-import { sameSnapshot } from "./useExplorerProject";
 
 type Codec = Pick<BoardDatabaseClient, "encode" | "decode">;
 type Session = { id: string; name?: string; client: DriveClient; storage: DriveWorkspace };
 type Active = OpenDriveDocument & { initial: BoardSnapshot; checkpoint: BoardSnapshot | null };
 
-export function useDriveProject(clientId: string | undefined, codec: Codec) {
+function sameSnapshot(left: BoardSnapshot, right: BoardSnapshot) {
+    return left.board === right.board && left.memos === right.memos && left.images === right.images
+        && left.tables === right.tables && left.mermaids === right.mermaids && left.strokes === right.strokes;
+}
+
+export function useDriveProject(clientId: string | undefined, codec: Codec, sessionEndpoint?: string) {
     const [identityReady, setIdentityReady] = useState(false);
     const [session, setSession] = useState<Session | null>(null);
     const [expired, setExpired] = useState(false);
@@ -31,19 +36,20 @@ export function useDriveProject(clientId: string | undefined, codec: Codec) {
     const loadingFolders = useRef(new Set<string>());
     const sessionRef = useRef<Session | null>(null);
     const accountEpoch = useRef(0);
+    const leavingForDrive = useRef(false);
     const draftTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
     const snapshot = workspace?.snapshot ?? active?.initial;
     const dirty = Boolean(active && snapshot && (!active.checkpoint || !sameSnapshot(snapshot, active.checkpoint)));
     const blocked = workspace?.blocked ?? false;
 
     useEffect(() => {
-        if (!clientId) { return; }
+        if (!clientId || sessionEndpoint) { return; }
         let live = true;
         void loadDriveIdentity().then(() => { if (live) { setIdentityReady(true); } }).catch((cause: Error) => {
             if (live) { setError(cause.message); }
         });
         return () => { live = false; };
-    }, [clientId]);
+    }, [clientId, sessionEndpoint]);
 
     const preserve = useEffectEvent(async () => {
         if (session && active && snapshot && dirty && !blocked && !running.current) {
@@ -61,6 +67,7 @@ export function useDriveProject(clientId: string | undefined, codec: Codec) {
     useEffect(() => {
         if (!dirty && !busy && !blocked) { return; }
         const warn = (event: BeforeUnloadEvent) => {
+            if (leavingForDrive.current) { return; }
             event.preventDefault();
             event.returnValue = "";
         };
@@ -113,35 +120,68 @@ export function useDriveProject(clientId: string | undefined, codec: Codec) {
         if (sessionRef.current === current) { setChildren((previous) => new Map(previous).set(id, files)); }
     }
 
-    function connect() {
-        if (!clientId || !identityReady) { return; }
+    async function attach(client: DriveClient) {
+        const account = await client.account();
+        const sameAccount = session?.id === account.permissionId;
+        const storage = sameAccount ? session.storage : await openDriveWorkspace(client);
+        const next = { id: account.permissionId, name: account.displayName, client, storage };
+        const rootFiles = await listDriveChildren(client, storage.root.id);
+        accountEpoch.current += 1;
+        sessionRef.current = next;
+        setSession(next);
+        setExpired(false);
+        if (!sameAccount) {
+            activate(null);
+            setChildren(new Map([[storage.root.id, rootFiles]]));
+            setFolderId(storage.root.id);
+        } else {
+            setChildren((previous) => new Map(previous).set(storage.root.id, rootFiles));
+        }
+    }
+
+    const resumeOnLoad = useEffectEvent((endpoint: string) => {
+        const url = new URL(window.location.href);
+        const result = url.searchParams.get("drive");
+        if (result) {
+            url.searchParams.delete("drive");
+            window.history.replaceState(window.history.state, "", url);
+        }
         void run(async () => {
-            ensureCommitted();
-            const pendingToken = requestDriveToken(clientId);
-            const [token] = await Promise.all([pendingToken, keepDraft()]);
-            const client = createDriveClient(token);
-            const account = await client.account();
-            const sameAccount = session?.id === account.permissionId;
-            const storage = sameAccount ? session.storage : await openDriveWorkspace(client);
-            const next = { id: account.permissionId, name: account.displayName, client, storage };
-            const rootFiles = await listDriveChildren(client, storage.root.id);
-            accountEpoch.current += 1;
-            sessionRef.current = next;
-            setSession(next);
-            setExpired(false);
-            if (!sameAccount) {
-                activate(null);
-                setChildren(new Map([[storage.root.id, rootFiles]]));
-                setFolderId(storage.root.id);
-            } else {
-                setChildren((previous) => new Map(previous).set(storage.root.id, rootFiles));
+            const client = await resumeDriveClient(endpoint);
+            if (client) { await attach(client); }
+            if (result) {
+                setError(result === "denied" ? "Google Drive connection cancelled."
+                    : "Google Drive could not be connected. Try connecting again.");
             }
         });
+    });
+    useEffect(() => {
+        if (sessionEndpoint) { resumeOnLoad(sessionEndpoint); }
+    }, [sessionEndpoint]);
+
+    function connect() {
+        if (sessionEndpoint) {
+            void run(async () => {
+                await keepDraft();
+                const url = await startDriveSession(sessionEndpoint);
+                leavingForDrive.current = true;
+                try { window.location.assign(url); }
+                catch (error) { leavingForDrive.current = false; throw error; }
+            });
+        } else if (clientId && identityReady) {
+            void run(async () => {
+                ensureCommitted();
+                const pendingToken = requestDriveToken(clientId);
+                const [token] = await Promise.all([pendingToken, keepDraft()]);
+                await attach(createDriveClient(token));
+            });
+        }
     }
 
     function disconnect() {
         return run(async () => {
             await keepDraft();
+            if (sessionEndpoint) { await disconnectDriveSession(sessionEndpoint); }
             accountEpoch.current += 1;
             sessionRef.current = null;
             setSession(null);
@@ -195,22 +235,25 @@ export function useDriveProject(clientId: string | undefined, codec: Codec) {
         });
     }
 
-    function rename(name: string) {
+    function rename(id: string, name: string) {
         return run(async () => {
-            if (!active) { return; }
             await keepDraft();
             const current = requireSession();
-            const fresh = await current.client.get(active.file.id);
-            if (fresh.trashed || fresh.capabilities?.canRename !== true) { throw new Error("This file cannot be renamed."); }
-            const renamed = await current.client.metadata(fresh.id, { name: normalizeDriveName(name, true) });
-            setActive({ ...active, file: renamed });
+            const fresh = await current.client.get(id);
+            const isFolder = fresh.mimeType === driveFolderMimeType;
+            if (id === current.storage.root.id || fresh.appProperties?.meldriftRole || fresh.trashed || fresh.capabilities?.canRename !== true
+                || (!isFolder && active?.file.id !== id)) { throw new Error("This item cannot be renamed."); }
+            const nextName = normalizeDriveName(name, !isFolder);
+            if (nextName === fresh.name) { return; }
+            const renamed = await current.client.metadata(id, { name: nextName });
+            if (active?.file.id === id) { setActive({ ...active, file: renamed }); }
             if (renamed.parents?.[0]) { await readFolder(current, renamed.parents[0]); }
         });
     }
 
-    function trash() {
+    function trash(id: string) {
         return run(async () => {
-            if (!active) { return; }
+            if (active?.file.id !== id) { return; }
             ensureCommitted();
             const current = requireSession();
             const fresh = await current.client.get(active.file.id);
@@ -219,6 +262,49 @@ export function useDriveProject(clientId: string | undefined, codec: Codec) {
             activate(null);
             setChildren((previous) => new Map([...previous].map(([id, files]) => [id, files.filter((file) => file.id !== fresh.id)])));
             await clearDriveDraft(current.id, fresh.id);
+            setNotice("Moved to Google Drive Trash");
+        });
+    }
+
+    function move(id: string, parentId: string) {
+        return run(async () => {
+            await keepDraft();
+            const current = requireSession();
+            const moved = await moveDriveEntry(current.client, current.storage, codec, id, parentId);
+            if (active?.file.id === id) { setActive({ ...active, file: moved }); }
+
+            setChildren((previous) => {
+                const updated = new Map([...previous].map(([parent, files]) => [parent, files.filter((file) => file.id !== id)]));
+                const siblings = updated.get(parentId) ?? [];
+                updated.set(parentId, [...siblings, moved].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })));
+                return updated;
+            });
+            await readFolder(current, parentId);
+        });
+    }
+
+    function trashFolder(id: string) {
+        return run(async () => {
+            await keepDraft();
+            const current = requireSession();
+            const root = current.storage.root.id;
+            const fresh = await current.client.get(id);
+            if (id === root || fresh.mimeType !== driveFolderMimeType || fresh.appProperties?.meldriftRole
+                || fresh.capabilities?.canTrash !== true) { throw new Error("This folder cannot be moved to Trash."); }
+            if (!fresh.trashed) { await current.client.metadata(id, { trashed: true }); }
+
+            const removed = new Set([id]);
+            for (const parent of removed) {
+                for (const file of children.get(parent) ?? []) { removed.add(file.id); }
+            }
+            if (active && (removed.has(active.file.id) || active.file.parents?.some((parent) => removed.has(parent)))) {
+                activate(null);
+            }
+            setChildren((previous) => new Map([...previous]
+                .filter(([parent]) => !removed.has(parent))
+                .map(([parent, files]) => [parent, files.filter((file) => !removed.has(file.id))])));
+            const parent = fresh.parents?.[0];
+            setFolderId(parent && children.has(parent) && !removed.has(parent) ? parent : root);
             setNotice("Moved to Google Drive Trash");
         });
     }
@@ -275,7 +361,7 @@ export function useDriveProject(clientId: string | undefined, codec: Codec) {
 
     return {
         session, children, folderId, setFolderId, expandFolder, active, canvasKey, setWorkspace, blocked, busy, error, notice,
-        dirty, expired, identityReady, connect, disconnect, refresh, openDocument, create, rename, trash, save,
+        dirty, expired, identityReady, connect, disconnect, refresh, openDocument, create, rename, move, trash, trashFolder, save,
         restorePreviousCanvas, download,
     };
 }

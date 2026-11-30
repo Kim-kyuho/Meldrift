@@ -236,12 +236,12 @@ describe("Meldrift Interactive Tutorial", () => {
         expect(screen.getByText("50px Link Zone")).toBeInTheDocument();
         expect(screen.getByText(/Active links:/)).toBeInTheDocument();
 
-        // Step 5: Compile to Markdown + Download guidance banner above modal
+        // Step 5: Markdown Editor download guidance
         fireEvent.click(screen.getByRole("button", { name: /Step/ }));
-        expect(screen.getByText("Compile to Markdown & Download")).toBeInTheDocument();
+        expect(screen.getByText("Markdown Editor & Download")).toBeInTheDocument();
 
         fireEvent.click(screen.getByRole("button", { name: "Open board menu" }));
-        fireEvent.click(screen.getByRole("button", { name: "Compile to Markdown" }));
+        fireEvent.click(screen.getByRole("button", { name: "Markdown Editor" }));
 
         const previewGuide = await screen.findByLabelText("Tutorial Markdown preview guide");
         expect(previewGuide.parentElement).toBe(document.body);

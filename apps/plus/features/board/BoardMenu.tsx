@@ -3,7 +3,7 @@
 import { useRef, useState, type Dispatch, type SetStateAction } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import SharedBoardMenu, { type BoardMenuControls } from "@meldrift/ui/BoardMenu";
+import SharedBoardMenu, { boardMenuItemClass, type BoardMenuControls } from "@meldrift/ui/BoardMenu";
 import PressableButton from "@meldrift/ui/PressableButton";
 import type { CurrentUser } from "@/features/auth/useBoardAuth";
 import MyPageModal from "@/features/members/MyPageModal";
@@ -43,24 +43,24 @@ export default function BoardMenu({
                         <p className="px-3 py-2 text-sm font-semibold text-neutral-800 break-all">
                             [{currentUser.role}]<br />{currentUser.email}
                         </p>
-                        <PressableButton variant="menu" onClick={() => { menu.setMenuOpen(false); setMyPageOpen(true); }}>
+                        <PressableButton variant="menu" className={boardMenuItemClass} onClick={() => { menu.setMenuOpen(false); setMyPageOpen(true); }}>
                             My Page
                         </PressableButton>
                         {currentUser.role === "admin" && onManageMembers && (
-                            <PressableButton variant="menu" onClick={() => { menu.setMenuOpen(false); onManageMembers(); }}>
+                            <PressableButton variant="menu" className={boardMenuItemClass} onClick={() => { menu.setMenuOpen(false); onManageMembers(); }}>
                                 Manage Members
                             </PressableButton>
                         )}
-                        <PressableButton variant="menu" className="font-semibold text-red-500"
+                        <PressableButton variant="menu" className={boardMenuItemClass}
                             onClick={() => { menu.setMenuOpen(false); onSignOut(); }}>
                             Sign-out
                         </PressableButton>
                     </> : <>
-                        <PressableButton variant="menu" className="font-semibold text-sky-600"
+                        <PressableButton variant="menu" className={boardMenuItemClass}
                             onClick={() => { menu.setMenuOpen(false); setSignInOpen(true); }}>
                             Sign-in
                         </PressableButton>
-                        <PressableButton variant="menu" className="font-semibold text-indigo-500"
+                        <PressableButton variant="menu" className={boardMenuItemClass}
                             onClick={() => { menu.setMenuOpen(false); setSignUpOpen(true); }}>
                             Sign-up
                         </PressableButton>

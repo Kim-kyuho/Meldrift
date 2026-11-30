@@ -283,14 +283,14 @@ export default function BoardMarkdownEditor({
                 onChange={handleSectionImageChange}
             />
             <section
-                aria-label="Compiled Markdown document"
+                aria-label="Markdown Editor"
                 onKeyDownCapture={handleEditorKeyDownCapture}
                 className="flex h-full w-full flex-col overflow-hidden bg-white text-neutral-900"
             >
                 <header className="flex shrink-0 items-center justify-between gap-2 border-b border-neutral-200 px-4 py-2.5 sm:px-5">
                     <div className="flex min-w-0 items-center gap-2">
                         <h2 className="truncate text-base font-bold text-neutral-900">
-                            Compiled Markdown
+                            Markdown Editor
                         </h2>
                         {!canEdit ? (
                             <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-[11px] font-medium text-neutral-500">

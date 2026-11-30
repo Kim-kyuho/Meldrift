@@ -68,7 +68,7 @@ describe("보드 메뉴와 앱 정보 링크", () => {
         expect(screen.getByText("Meldrift", { exact: true })).toBeVisible();
         expect(screen.getByRole("separator")).toBeVisible();
         expect(screen.queryByText("Board List", { exact: true })).not.toBeInTheDocument();
-        expect(screen.getByRole("button", { name: "Compile to Markdown" }).querySelector(".lucide-file-text")).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Markdown Editor" }).querySelector(".lucide-file-text")).toBeInTheDocument();
         const about = screen.getByRole("link", { name: "About" });
         expect(about).toHaveAttribute("href", "/about");
         expect(about.querySelector(".lucide-info")).toBeInTheDocument();

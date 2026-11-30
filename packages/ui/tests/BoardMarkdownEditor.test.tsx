@@ -228,13 +228,13 @@ describe("BoardMarkdownEditor 선형 편집 및 Apply 흐름", () => {
         // Keep Editing → 창 닫고 편집 유지
         fireEvent.click(screen.getByRole("button", { name: "Keep Editing" }));
         expect(screen.queryByRole("dialog", { name: "Apply Markdown changes?" })).toBeNull();
-        expect(screen.getByLabelText("Compiled Markdown document")).toBeInTheDocument();
+        expect(screen.getByLabelText("Markdown Editor")).toBeInTheDocument();
 
         // 다시 닫기 → Discard & Close → 원복 + 커밋 안 됨
         fireEvent.click(screen.getByRole("button", { name: "Close Markdown view" }));
         fireEvent.click(screen.getByRole("button", { name: "Discard & Close" }));
 
-        expect(screen.queryByLabelText("Compiled Markdown document")).toBeNull();
+        expect(screen.queryByLabelText("Markdown Editor")).toBeNull();
         expect(onCommitSpy).not.toHaveBeenCalled();
         expect(screen.getByTestId("canvas-preview-first-memo")).toHaveTextContent("<h1>Alpha</h1><p>Body</p>");
     });
@@ -254,7 +254,7 @@ describe("BoardMarkdownEditor 선형 편집 및 Apply 흐름", () => {
         });
 
         await waitFor(() => expect(onCommitSpy).toHaveBeenCalledOnce());
-        expect(screen.queryByLabelText("Compiled Markdown document")).toBeNull();
+        expect(screen.queryByLabelText("Markdown Editor")).toBeNull();
         expect(screen.getByTestId("committed-first-memo")).toHaveTextContent("<h1>Saved On Close</h1>");
     });
 

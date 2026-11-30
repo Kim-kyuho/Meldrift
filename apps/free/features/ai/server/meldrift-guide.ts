@@ -79,7 +79,7 @@ export const meldriftGuide = [
     "- 오른쪽 아래 확대 버튼으로 배율을 바꾼다. 확대해도 카드의 저장 좌표는 그대로다.",
     "",
     "## Markdown으로 내보내기",
-    "- 오른쪽 위 메뉴에서 Compile to Markdown을 고른다.",
+    "- 오른쪽 위 메뉴에서 Markdown Editor를 고른다.",
     "- 미리보기를 확인하고 zip으로 내려받을 수 있다. 안에는 `board-<번호>.md`와 이미지 폴더가 들어 있다.",
     "",
     "## Export와 Import",

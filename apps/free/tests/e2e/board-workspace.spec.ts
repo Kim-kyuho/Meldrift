@@ -53,11 +53,11 @@ test.describe("보드 작업 화면", () => {
 
     test("Markdown 컴파일 모달을 열고 닫는다", async ({ page }) => {
         await getBoardMenuButton(page).click();
-        await page.getByRole("button", { name: "Compile to Markdown" }).click();
+        await page.getByRole("button", { name: "Markdown Editor" }).click();
 
-        const markdownView = page.getByLabel("Compiled Markdown document");
+        const markdownView = page.getByLabel("Markdown Editor");
         await expect(markdownView).toBeVisible();
-        await expect(page.getByRole("heading", { name: "Compiled Markdown" })).toBeVisible();
+        await expect(page.getByRole("heading", { name: "Markdown Editor" })).toBeVisible();
 
         await page.getByRole("button", { name: "Close Markdown view" }).click();
         await expect(markdownView).toBeHidden();
@@ -65,8 +65,8 @@ test.describe("보드 작업 화면", () => {
 
     test("Markdown 편집기에서 이미지 캡션을 편집하고 적용한 뒤 새로고침해도 유지한다", async ({ page }) => {
         await getBoardMenuButton(page).click();
-        await page.getByRole("button", { name: "Compile to Markdown" }).click();
-        const editor = page.getByLabel("Compiled Markdown document");
+        await page.getByRole("button", { name: "Markdown Editor" }).click();
+        const editor = page.getByLabel("Markdown Editor");
         await editor.getByRole("button", { name: "Add first section" }).click();
 
         const chooserPromise = page.waitForEvent("filechooser");

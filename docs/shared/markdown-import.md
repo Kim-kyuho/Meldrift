@@ -4,7 +4,7 @@
 
 ## 목적
 
-기존 `Compile to Markdown`([markdown-export.md](./markdown-export.md))의 역방향으로, `.md` / `.markdown` 파일을 불러와 ATX 헤딩(`#`~`######`) 단위 메모 카드와 표(Table)·Mermaid 카드로 자동 변환·배치한다.
+기존 `Markdown Editor`([markdown-export.md](./markdown-export.md))의 역방향으로, `.md` / `.markdown` 파일을 불러와 ATX 헤딩(`#`~`######`) 단위 메모 카드와 표(Table)·Mermaid 카드로 자동 변환·배치한다.
 
 ## 관심사의 분리
 

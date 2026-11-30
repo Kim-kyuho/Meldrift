@@ -2,7 +2,7 @@ const api = "https://www.googleapis.com/drive/v3";
 const uploads = "https://www.googleapis.com/upload/drive/v3";
 export const driveScope = "https://www.googleapis.com/auth/drive.file";
 export const driveFolderMimeType = "application/vnd.google-apps.folder";
-const fields = "id,name,mimeType,parents,trashed,size,version,headRevisionId,sha256Checksum,appProperties,capabilities(canModifyContent,canRename,canTrash,canAddChildren)";
+const fields = "id,name,mimeType,parents,trashed,size,version,headRevisionId,sha256Checksum,appProperties,capabilities(canModifyContent,canRename,canTrash,canAddChildren,canMoveItemWithinDrive)";
 
 export type DriveFile = {
     id: string;
@@ -15,7 +15,7 @@ export type DriveFile = {
     headRevisionId?: string;
     sha256Checksum?: string;
     appProperties?: Record<string, string>;
-    capabilities?: { canModifyContent?: boolean; canRename?: boolean; canTrash?: boolean; canAddChildren?: boolean };
+    capabilities?: { canModifyContent?: boolean; canRename?: boolean; canTrash?: boolean; canAddChildren?: boolean; canMoveItemWithinDrive?: boolean };
 };
 
 type Metadata = Pick<Partial<DriveFile>, "id" | "name" | "mimeType" | "parents" | "appProperties" | "trashed">;
@@ -34,9 +34,10 @@ export class DriveError extends Error {
     }
 }
 
-export function createDriveClient(token: string) {
+export function createDriveClient(accessToken: string | (() => Promise<string>)) {
     async function request(url: string, init: RequestInit = {}) {
         const headers = new Headers(init.headers);
+        const token = typeof accessToken === "string" ? accessToken : await accessToken();
         headers.set("Authorization", `Bearer ${token}`);
         const response = await fetch(url, { ...init, headers, cache: "no-store", redirect: "error" });
         if (!response.ok) { throw new DriveError(response.status); }
@@ -114,6 +115,18 @@ export function createDriveClient(token: string) {
 
     return {
         get, list, metadata, upload,
+        move(file: DriveFile, parentId: string) {
+            const params = new URLSearchParams({ fields, addParents: parentId });
+            if (file.parents?.length) { params.set("removeParents", file.parents.join(",")); }
+            return json<DriveFile>(`${fileUrl(file.id)}?${params}`, {
+                method: "PATCH", headers: { "Content-Type": "application/json" }, body: "{}",
+            });
+        },
+        copy(id: string, body: Metadata) {
+            return json<DriveFile>(`${fileUrl(id)}/copy?fields=${encodeURIComponent(fields)}`, {
+                method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+            });
+        },
         async account() {
             const result = await json<{ user: { permissionId: string; displayName?: string } }>(`${api}/about?fields=user(permissionId,displayName)`);
             if (!result.user?.permissionId) { throw new Error("Google Drive did not identify the connected account."); }

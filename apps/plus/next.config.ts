@@ -2,7 +2,7 @@ import type { NextConfig } from "next";
 import path from "node:path";
 
 const nextConfig: NextConfig = {
-    transpilePackages: ["@meldrift/ai", "@meldrift/core", "@meldrift/ui", "@meldrift/board-data"],
+    transpilePackages: ["@meldrift/ai", "@meldrift/core", "@meldrift/ui", "@meldrift/board-data", "@meldrift/drive-auth"],
     serverExternalPackages: ["sql.js", "redis"],
     basePath: process.env.PLUS_STANDALONE === "true" ? undefined : "/plus",
     turbopack: {

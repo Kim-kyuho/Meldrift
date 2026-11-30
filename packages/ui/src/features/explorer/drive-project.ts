@@ -5,12 +5,12 @@ import type { BoardDatabaseClient } from "@meldrift/board-data/browser-db/client
 import { isSupportedImageMimeType, maxStoredImageBytes, type SupportedImageMimeType } from "@meldrift/board-data/image-file";
 import { DriveError, driveFolderMimeType, driveParent, driveProperty, type DriveClient, type DriveFile } from "./drive-api";
 import type { DriveDraft } from "./drive-drafts";
-import { maxExplorerCanvasBytes } from "./explorer-files";
 
 export const markdownMimeType = "text/markdown";
 export const isDriveMarkdown = (file: DriveFile) => /\.(md|markdown)$/i.test(file.name)
     && !file.mimeType.startsWith("application/vnd.google-apps.");
 const sqliteMimeType = "application/vnd.sqlite3";
+const maxExplorerCanvasBytes = 50 * 1024 * 1024;
 const extensions: Record<SupportedImageMimeType, string> = {
     "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp",
 };
@@ -63,8 +63,7 @@ export async function openDriveWorkspace(client: DriveClient): Promise<DriveWork
 export async function listDriveChildren(client: DriveClient, parent: string) {
     return (await client.list(driveParent(parent)))
         .filter((file) => (file.mimeType === driveFolderMimeType && !file.appProperties?.meldriftRole) || isDriveMarkdown(file))
-        .sort((a, b) => Number(b.mimeType === driveFolderMimeType) - Number(a.mimeType === driveFolderMimeType)
-            || a.name.localeCompare(b.name, undefined, { numeric: true }));
+        .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
 }
 
 async function canvasFor(client: DriveClient, workspace: DriveWorkspace, documentId: string) {
@@ -141,6 +140,73 @@ export async function createDriveEntry(client: DriveClient, parent: string, name
     return recoverCreate(client, id, () => markdown
         ? client.upload(null, new Blob([], { type: markdownMimeType }), details)
         : client.metadata(null, details));
+}
+
+async function copyDocumentImages(client: DriveClient, workspace: DriveWorkspace, codec: Codec, file: DriveFile, destination: string) {
+    const [canvas, markdown] = await Promise.all([
+        canvasFor(client, workspace, file.id), client.download(file, maxMarkdownImportBytes),
+    ]);
+    const imageNames = new Set(Array.from(new TextDecoder().decode(markdown)
+        .matchAll(/\]\(\.\/image\/(image-[a-zA-Z0-9_-]{1,96}\.(?:jpg|png|webp))\)/g), ([, name]) => name));
+    if (canvas) {
+        const snapshot = await codec.decode(await client.download(canvas, maxExplorerCanvasBytes), undefined, "references");
+        for (const { assetId, mimeType } of snapshot.images) {
+            if (assetId && mimeType && isSupportedImageMimeType(mimeType)) {
+                imageNames.add(`image-${assetId}.${extensions[mimeType]}`);
+            }
+        }
+    }
+    if (!imageNames.size) { return; }
+
+    const source = file.parents?.[0] && await findDirectory(client, file.parents[0], "images");
+    if (!source) { throw new Error("The Drive image folder is missing."); }
+    const fromFiles = await client.list(driveParent(source.id));
+    const target = await directory(client, "image", destination, "images");
+    if (target.name !== "image") { throw new Error("The destination image folder must be named image."); }
+    const toFiles = await client.list(driveParent(target.id));
+    for (const name of imageNames) {
+        const original = unique(fromFiles.filter((image) => image.name === name));
+        const assetId = original?.appProperties?.assetId;
+        if (!original || !assetId) { throw new Error("An attached image could not be found on Drive."); }
+        const existing = unique(toFiles.filter((image) => image.name === name || image.appProperties?.assetId === assetId));
+        if (!existing) {
+            await client.copy(original.id, { name, parents: [target.id], appProperties: { assetId } });
+            continue;
+        }
+        const checksum = async (image: DriveFile) => image.sha256Checksum ?? await digest(await client.download(image, maxStoredImageBytes));
+        if (existing.name !== name || existing.appProperties?.assetId !== assetId || existing.mimeType !== original.mimeType
+            || await checksum(existing) !== await checksum(original)) { throw new Error("An image in the destination conflicts with this document."); }
+    }
+}
+
+export async function moveDriveEntry(client: DriveClient, workspace: DriveWorkspace, codec: Codec, id: string, parentId: string) {
+    const [file, destination] = await Promise.all([client.get(id), client.get(parentId)]);
+    const root = workspace.root.id;
+    const folder = file.mimeType === driveFolderMimeType;
+    if (id === root || file.trashed || file.appProperties?.meldriftRole || file.capabilities?.canMoveItemWithinDrive !== true
+        || (!folder && !isDriveMarkdown(file)) || destination.trashed || destination.mimeType !== driveFolderMimeType
+        || destination.capabilities?.canAddChildren !== true || (parentId !== root && destination.appProperties?.meldriftRole)) {
+        throw new Error("This item cannot be moved to the selected folder.");
+    }
+    if (file.parents?.includes(parentId)) { return file; }
+
+    const visited = new Set([id]);
+    let ancestor = destination;
+    while (ancestor.id !== root) {
+        const parent = ancestor.parents?.[0];
+        if (ancestor.trashed || !parent || visited.has(ancestor.id)) {
+            throw new Error("Choose another folder within Meldrift.");
+        }
+        visited.add(ancestor.id);
+        if (parent === root) { break; }
+        ancestor = await client.get(parent);
+    }
+    if (folder) { return client.move(file, parentId); }
+
+    await copyDocumentImages(client, workspace, codec, file, parentId);
+    const latest = await client.get(id);
+    if (latest.trashed || latest.parents?.[0] !== file.parents?.[0] || revision(latest) !== revision(file)) { throw conflict(); }
+    return client.move(latest, parentId);
 }
 
 async function pushImages(client: DriveClient, parentId: string, snapshot: BoardSnapshot) {

@@ -2,7 +2,10 @@
 
 import PressableButton from "@meldrift/ui/PressableButton";
 import type { Dispatch, ReactNode, SetStateAction } from "react";
-import { Download, EllipsisIcon, FileText, FolderOpen, Info, ListOrdered, Save, Shredder } from "lucide-react";
+import { Download, EllipsisIcon, FileText, FolderOpen, Info, ListOrdered, Save, Shredder, UsersRound } from "lucide-react";
+
+const boardMenuItemLayout = "flex items-center gap-2 text-sm font-bold";
+export const boardMenuItemClass = `${boardMenuItemLayout} text-black`;
 
 export type BoardMenuActions = {
     reorderOpen: boolean;
@@ -53,9 +56,11 @@ export default function BoardMenu({
 
     return (
         <>
-            <div className="fixed left-5 top-5 z-50000 rounded-xl bg-white/75 px-3 py-1.5 shadow-md">
-                {brand}
-            </div>
+            {brand && (
+                <div className="fixed left-5 top-5 z-50000 rounded-xl bg-white/75 px-3 py-1.5 shadow-md">
+                    {brand}
+                </div>
+            )}
             <PressableButton
                 aria-label="Open board menu"
                 data-tutorial="board-menu-trigger"
@@ -78,7 +83,7 @@ export default function BoardMenu({
                             variant="menu"
                             aria-keyshortcuts="Control+S Meta+S"
                             disabled={driveSave.disabled}
-                            className="flex items-center gap-2 font-bold text-sky-700 disabled:opacity-40"
+                            className={`${boardMenuItemClass} disabled:opacity-40`}
                             onClick={() => runAndClose(driveSave.onSave)}
                         >
                             <Save aria-hidden="true" className="size-4 shrink-0" />
@@ -90,12 +95,13 @@ export default function BoardMenu({
                             <PressableButton
                                 variant="menu"
                                 disabled={boardActions.collaboration.disabled}
-                                className="mb-1 cursor-pointer border border-sky-200 bg-sky-50 font-semibold text-sky-800 hover:bg-sky-100 disabled:cursor-not-allowed disabled:opacity-50"
+                                className="mb-1 flex cursor-pointer items-center gap-2 border border-sky-200 bg-sky-50 text-sm font-semibold text-sky-800 hover:bg-sky-100 disabled:cursor-not-allowed disabled:opacity-50"
                                 onClick={() => {
                                     setMenuOpen(false);
                                     boardActions.collaboration?.onOpen();
                                 }}
                             >
+                                <UsersRound aria-hidden="true" className="size-4 shrink-0" />
                                 {boardActions.collaboration.label}
                             </PressableButton>
                         )}
@@ -103,7 +109,7 @@ export default function BoardMenu({
                             variant="menu"
                             data-tutorial="reorder-memos"
                             title="Change the order memos are numbered in"
-                            className="flex items-center gap-2 font-bold text-emerald-600"
+                            className={boardMenuItemClass}
                             aria-pressed={boardActions.reorderOpen}
                             onClick={() => runAndClose(boardActions.onReorder)}
                         >
@@ -117,7 +123,7 @@ export default function BoardMenu({
                             title={boardActions.exportPaused
                                 ? "Finish the current card, drawing, or assistant changes before exporting."
                                 : "Export SQLite save file"}
-                            className="flex items-center gap-2 font-bold text-sky-600 disabled:cursor-not-allowed disabled:opacity-35"
+                            className={`${boardMenuItemClass} disabled:cursor-not-allowed disabled:opacity-35`}
                             onClick={() => runAndClose(boardActions.onExport)}
                         >
                             <Download aria-hidden="true" className="h-4 w-4 shrink-0" />
@@ -126,7 +132,7 @@ export default function BoardMenu({
                         <PressableButton
                             variant="menu"
                             disabled={boardActions.importDisabled}
-                            className="flex items-center gap-2 font-bold text-indigo-600 disabled:cursor-not-allowed disabled:opacity-35"
+                            className={`${boardMenuItemClass} disabled:cursor-not-allowed disabled:opacity-35`}
                             onClick={() => runAndClose(boardActions.onImport)}
                         >
                             <FolderOpen aria-hidden="true" className="h-4 w-4 shrink-0" />
@@ -136,17 +142,17 @@ export default function BoardMenu({
                         <PressableButton
                             variant="menu"
                             data-tutorial="compile-markdown"
-                            className="flex items-center gap-2 font-bold text-pink-500"
+                            className={boardMenuItemClass}
                             onClick={() => runAndClose(boardActions.onCompileMarkdown)}
                         >
                             <FileText aria-hidden="true" className="h-4 w-4 shrink-0" />
-                            Compile to Markdown
+                            Markdown Editor
                         </PressableButton>
                         {fileActions && <PressableButton
                             variant="menu"
                             disabled={boardActions.resetDisabled}
                             title="Clear the contents of this board"
-                            className="flex items-center gap-2 font-bold text-rose-600 disabled:cursor-not-allowed disabled:opacity-35"
+                            className={`${boardMenuItemLayout} text-rose-600 disabled:cursor-not-allowed disabled:opacity-35`}
                             onClick={() => runAndClose(boardActions.onReset)}
                         >
                             <Shredder aria-hidden="true" className="h-4 w-4 shrink-0" />
@@ -164,7 +170,7 @@ export default function BoardMenu({
                             href="/about"
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="ui-button-menu flex items-center gap-2 font-bold text-neutral-700"
+                            className={`ui-button-menu ${boardMenuItemClass}`}
                             onClick={() => setMenuOpen(false)}
                         >
                             <Info aria-hidden="true" className="h-4 w-4 shrink-0" />

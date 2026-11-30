@@ -1,18 +1,18 @@
-import { PanelLeft, PanelLeftClose } from "lucide-react";
+import { PanelLeft } from "lucide-react";
 import type { BoardSnapshot } from "@meldrift/board-data/board-state";
 import BoardMenu, { type BoardMenuProps } from "../board/BoardMenu";
 import BoardWorkspace, { type BoardWorkspaceState } from "../board/BoardWorkspace";
+import { explorerActionTone } from "./explorer-action-style";
 
-export default function ExplorerWorkspace({ active, canvasKey, locked, sidebarOpen, onToggleSidebar, onWorkspaceState, driveSave }: {
-    active: { name: string; initial: BoardSnapshot; title?: string } | null;
+export default function ExplorerWorkspace({ active, canvasKey, locked, sidebarHidden, onShowSidebar, onWorkspaceState, driveSave }: {
+    active: { name: string; initial: BoardSnapshot } | null;
     canvasKey: number;
     locked: boolean;
-    sidebarOpen: boolean;
-    onToggleSidebar: () => void;
+    sidebarHidden: boolean;
+    onShowSidebar: () => void;
     onWorkspaceState: (state: BoardWorkspaceState) => void;
     driveSave?: BoardMenuProps["driveSave"];
 }) {
-    const PanelIcon = sidebarOpen ? PanelLeftClose : PanelLeft;
     return (
         <div className="min-w-0 flex-1 [contain:layout]" inert={locked}>
             {active ? (
@@ -29,20 +29,20 @@ export default function ExplorerWorkspace({ active, canvasKey, locked, sidebarOp
                             {...menu}
                             fileActions={false}
                             driveSave={driveSave}
-                            brand={
+                            brand={sidebarHidden ? (
                                 <button
                                     type="button"
-                                    aria-label={sidebarOpen ? "Hide Explorer" : "Show Explorer"}
-                                    title={active.title ?? active.name}
-                                    aria-expanded={sidebarOpen}
+                                    aria-label="Show Explorer"
+                                    title="Show Explorer"
+                                    aria-expanded={false}
                                     aria-controls="meldrift-explorer"
-                                    onClick={onToggleSidebar}
-                                    className="flex min-h-8 max-w-[min(15rem,56vw)] items-center gap-2 rounded px-1.5 text-sm font-semibold hover:bg-neutral-100"
+                                    onClick={onShowSidebar}
+                                    className={`flex min-h-8 max-w-[min(15rem,56vw)] items-center gap-2 rounded-md px-1.5 text-sm font-semibold ${explorerActionTone.sky}`}
                                 >
-                                    <PanelIcon aria-hidden="true" className="size-4 shrink-0" />
-                                    <span className="truncate">{active.name}</span>
+                                    <PanelLeft aria-hidden="true" className="size-4 shrink-0" />
+                                    <span className="truncate text-black" title={active.name}>{active.name}</span>
                                 </button>
-                            }
+                            ) : null}
                         />
                     )}
                 />

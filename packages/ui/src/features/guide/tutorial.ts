@@ -50,16 +50,16 @@ export const TUTORIAL_STEPS: TutorialStepMeta[] = [
     },
     {
         id: 5,
-        title: "Compile to Markdown & Download",
+        title: "Markdown Editor & Download",
         subtitle: "Step 5 of 6 · Document Export",
-        summary: "Open the top-right board menu (...) and select Compile to Markdown. Review how linked cards merge into Markdown, and note the Download button inside the preview to export your document (or ZIP archive with images).",
+        summary: "Open the top-right board menu (...) and select Markdown Editor. Review how linked cards merge into Markdown, and note the Download button inside the preview to export your document (or ZIP archive with images).",
         highlightTargets: ["board-menu-trigger", "compile-markdown"],
     },
     {
         id: 6,
         title: "Reorder Memos & Re-Compile",
         subtitle: "Step 6 of 6 · Final Section Order",
-        summary: "Open the top-right menu (...) and click Reorder Memos. Drag a memo handle to swap section order, then run Compile to Markdown again to verify the updated output order.",
+        summary: "Open the top-right menu (...) and click Reorder Memos. Drag a memo handle to swap section order, then reopen Markdown Editor to verify the updated output order.",
         highlightTargets: ["board-menu-trigger", "reorder-memos", "compile-markdown"],
     },
 ];
@@ -134,7 +134,7 @@ export function buildTutorialShowcaseSnapshot(
                 "<h2>Order &amp; Export</h2>",
                 "<ol>",
                 "<li>Open <strong>Reorder Memos</strong> to change section order (#1, #2, ...).</li>",
-                "<li>Run <strong>Compile to Markdown</strong> to preview and download.</li>",
+                "<li>Open <strong>Markdown Editor</strong> to preview and download.</li>",
                 "</ol>",
             ].join(""),
             color: "#e0f2fe",
