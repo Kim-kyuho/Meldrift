@@ -1,8 +1,8 @@
 # Meldrift 기본설계서
 
-- **버전**: v2.0
-- **작성 기준**: 2026-11-25 현재 워크스페이스 구현 (`feature/live-board`)
-- **대상 범위**: Free Edition (`apps/free`), Plus Edition (`apps/plus`), 공유 패키지 4종 (`packages/core`, `packages/board-data`, `packages/ui`, `packages/ai`)
+- **버전**: Beta 3.0
+- **작성 기준**: 2026-12-01 현재 워크스페이스 구현 (`feature/touch-feedback`)
+- **대상 범위**: Free Edition (`apps/free`), Plus Edition (`apps/plus`), 공유 패키지 5종 (`packages/core`, `packages/board-data`, `packages/ui`, `packages/ai`, `packages/drive-auth`)
 
 ---
 
@@ -18,6 +18,7 @@ Meldrift는 **공간적 캔버스 편집**과 **선형 Markdown 문서 입출력
 | **캔버스 조작** | 패닝·줌·터치 핀치 줌, 다중 카드 선택(일괄 이동·삭제), Z-레이어 변경, 자유 드로잉(마우스·터치·Apple Pencil) 및 부분 지우개, 최근 50단계 Undo/Redo |
 | **문서화 (양방향)** | `50px` 코너 연결 시각화(`BoardCornerLinksLayer`), 메모 검색·연번 탐색·드래그 순서 변경(`Reorder Memos`), **Markdown 컴파일/미리보기/다운로드**, **단일 Import(SQLite / Markdown 자동 분기)** |
 | **실시간 협업 (v2.0)** | **P2P WebRTC DataChannel** 기반 실시간 협업 — 접속자·실시간 커서·카드 잠금·끌기 미리보기·원격 패치 (Free 초대형 최대 8명 / Plus 협업 보드 자동 입장·호스트 승계) |
+| **Google Drive (Beta 3.0)** | Drive Explorer — `drive.file` 권한으로 내 Drive의 Markdown을 캔버스로 열고 저장, 문서 폴더별 `image/`와 숨김 캔버스 SQLite, 로컬 초안·충돌 감지·중단된 저장 복구, 서버 OAuth 연결 유지(암호화 쿠키) |
 | **온보딩 · AI** | 2탭 Help 모달(`Introduce` · `Short-cut`), 격리 샌드박스 6단계 인터랙티브 튜토리얼, Gemini Function Calling 기반 보드 생성·수정·재배치·삭제 AI 어시스턴트 |
 | **Plus 멀티보드 · 권한** | 계정 로그인(단일 활성 세션), 관리자 승인(`permission_flg`), 보드 공개 범위(`private_flg`), 멤버 공유(`board_members`: `editor`/`viewer`), 델타 동기화, PostgreSQL 미리보기 |
 
@@ -34,12 +35,13 @@ Meldrift (npm workspace monorepo)
 ├─ packages/ui          공통 React 보드 화면, 4종 카드·드로잉·선택·뷰포트·이력·협업·Help·튜토리얼·Markdown 임포터
 ├─ packages/board-data  보드 스냅샷·검증, SQLite WASM Worker·IndexedDB, 델타·원격 패치, 이미지 처리, Markdown 컴파일·임포트
 ├─ packages/core        프레임워크 독립 도메인 규칙 (카드·50px 연결 기하·획·표·메모 순서·AI 배치 계획·WebRTC 직접 연결)
-└─ packages/ai          서버 Gemini 어시스턴트, Function Calling 도구 정의, 패스코드 해시·쓰로틀링
+├─ packages/ai          서버 Gemini 어시스턴트, Function Calling 도구 정의, 패스코드 해시·쓰로틀링
+└─ packages/drive-auth  Google Drive OAuth 코드 교환·토큰 갱신·암호화 세션 쿠키 (서버 전용, 두 Edition 공용 Route Handler)
 ```
 
 ### 의존 방향과 앱 경계
 
-- 공유 패키지 의존 방향은 **`ui → board-data → core`** 및 **`ai → core`**의 단방향을 유지한다.
+- 공유 패키지 의존 방향은 **`ui → board-data → core`** 및 **`ai → core`**의 단방향을 유지한다. `drive-auth`는 다른 공유 패키지에 기대지 않는다.
 - 두 Edition은 동일한 공통 `BoardClient`(`packages/ui/src/features/board/BoardClient.tsx`)를 사용한다.
 - `apps/free`와 `apps/plus`에는 초기 데이터 로드, 탭 소유권/인증·권한, 저장소 어댑터(`BoardStorage`), Live 시그널링 API·런타임, 메뉴 래퍼(`renderMenu`)만 남긴다.
 - 배포는 `apps/free`의 Next.js `rewrites`가 `/plus`와 `/plus/*`(및 `/plus` Referer의 `/api/*`)를 `apps/plus` 오리진으로 프록시하는 **단일 도메인 멀티존** 구성을 지원한다.
@@ -89,23 +91,23 @@ flowchart TD
 
 | 상태 / 책임 | 담당 모듈 | 위치 |
 | --- | --- | --- |
-| 카드 4종 컬렉션 · 현재 편집 ID | `useBoardMemos`, `useBoardImages`, `useBoardMermaids`, `useBoardTables` | `packages/ui/src/features/*` |
-| 카드별 편집 초안 · 좌표 · 삭제 확인 | `useMemoCard`, `useImageCard`, `useMermaidCard`, `useTableCard` | `packages/ui/src/features/*` |
+| 카드 4종 컬렉션 · 단일 활성 카드 상태(`activeCard`) | `useBoardMemos`, `useBoardImages`, `useBoardMermaids`, `useBoardTables`, `BoardWorkspace` | `packages/ui/src/features/*` |
+| 카드별 편집 초안 · 3단계 인터랙션 · 삭제 확인 | `useMemoCard`, `useImageCard`, `useMermaidCard`, `useTableCard`, `useCardPointerGesture` | `packages/ui/src/features/*`, `shared/` |
 | Z-레이어 정렬 · 맨 앞/맨 뒤 | `useCardLayer` | `packages/ui/src/features/board/` |
 | 드로잉 획 · 지우개 · 포인터 캡처 | `useBoardDrawing`, `useDrawingPointer` | `packages/ui/src/features/drawing/` |
 | 사각 다중 선택 · 그룹 이동/삭제 | `useBoardSelection`, `useSelectionPointer` | `packages/ui/src/features/selection/` |
-| 메모 검색 · 연번 탐색 · 순서 변경 | `useBoardSearch`, `useBoardMemoFocus`, `useMemoReorder` | `packages/ui/src/features/board/`, `memo/` |
+| 메모 검색 · 연번 탐색 · 순서 변경 | `useBoardSearch`, `useBoardMemoFocus`, `useMemoReorder` | `packages/ui/src/features/navigation/`, `memo/` |
 | 보드 줌 · 패닝 · 터치 핀치 | `useBoardZoom`, `useBoardScroll`, `useBoardPinchZoom` | `packages/ui/src/features/viewport/` |
-| 최근 50단계 객체 이력 | `useBoardHistory` | `packages/ui/src/features/board/` |
-| 물리 포인터 활성 추적 · 단축키 | `useBoardPointerActive`, `useBoardShortcuts` | `packages/ui/src/features/board/` |
-| 로컬 저장 예약 · 즉시 플러시 | `useBoardPersistence` | `packages/ui/src/features/board/` |
-| SQLite Export · Import · Reset | `useBoardFileTransfer` | `packages/ui/src/features/board/` |
-| 파일 포맷 분기 · Markdown 임포트 | `detectBoardImportKind`, `BoardMarkdownImporter` | `packages/ui/src/features/board/`, `markdown/` |
+| 최근 50단계 객체 이력 | `useBoardHistory`, `useBoardPointerActive` | `packages/ui/src/features/history/` |
+| 보드 단축키 | `useBoardShortcuts` | `packages/ui/src/features/board/` |
+| 로컬 저장 예약 · 즉시 플러시 | `useBoardPersistence` | `packages/ui/src/features/persistence/` |
+| SQLite Export · Import · Reset | `useBoardFileTransfer` | `packages/ui/src/features/persistence/` |
+| 파일 포맷 분기 · Markdown 임포트 | `detectBoardImportKind`, `BoardMarkdownImporter` | `packages/ui/src/features/persistence/`, `markdown/` |
 | 실시간 협업 커서 · 잠금 · 원격 패치 | `useBoardCollaboration`, `CollaborationLayer`, `PresenceBar` | `packages/ui/src/features/collaboration/` |
 | Help 모달 · 캔버스 런처 · 튜토리얼 | `HelpOverlay`, `HelpModal`, `HelpCanvasMenu`, `TutorialGuide` | `packages/ui/src/features/guide/` |
 | AI 어시스턴트 채팅 · 제안 미리보기 | `useAiAssistant`, `AiChatPanel`, `AiUnlockPanel` | `packages/ui/src/features/ai/` |
-| Plus 서버 델타/스냅샷 동기화 | `useBoardSync`, `ChangeSync`, `SnapshotSync` | `apps/plus/hooks/`, `lib/` |
-| Free 탭 쓰기 소유권 · P2P 호스트/게스트 | `useBoardLoad` (Web Locks), `useHostRoom`, `usePeerEditor`, `useRoomStorage` | `apps/free/hooks/` |
+| Plus 서버 델타/스냅샷 동기화 | `useBoardSync`, `ChangeSync`, `SnapshotSync` | `apps/plus/features/board-sync/` |
+| Free 탭 쓰기 소유권 · P2P 호스트/게스트 | `useBoardLoad` (Web Locks), `useHostRoom`, `usePeerEditor`, `useRoomStorage` | `apps/free/features/board/`, `apps/free/features/peer-live/` |
 
 ### `savePaused` 가드와 권한 통제
 
@@ -136,20 +138,24 @@ flowchart TD
 | **Mermaid** | 문법 문자열(`source`, 노드 좌표 `%% meldrift-layout` 포함) | `480 × 360` | `180 × 180` | `@meldrift/diagram-engine` 34종 다이어그램 템플릿, 문맥 자동완성, 손그림 스타일, 도형 팔레트, 시각적 노드 드래그/연결/이름·화살표 편집, SVG 자동 맞춤(`fitDiagramBounds`) + Rnd 배율 조절 |
 | **Table** | `TableSource` (`columns`, `rows`, 열 너비·행 높이) | `560 × 360` | 폭: 열 수 기반, 높이: `max(128, 94 + Σ 행높이)` | `@meldrift/table-engine` 셀 선택·범위 편집, 열 이름 편집, 행·열 추가/삭제/이동, 열 너비·행 높이 조절(하한 `37px`), Excel/Google Sheets TSV 복사·붙여넣기 |
 
-### 카드 공통 수명주기와 패널 배치
+### 카드 공통 수명주기와 인터랙션 · 패널 배치
 
-- Memo·Mermaid·Table은 생성 시 임시 음수 ID(`-Date.now()`)로 편집 모드에 진입하고, 빈 보드 클릭(포인터 시작·종료 모두 빈 보드) 또는 닫기 버튼으로 로컬 양수 ID를 부여해 확정한다. 서버 동기화·협업은 불변 UUID `syncId`로 식별한다.
+- **3단계 인터랙션(`idle → selected → editing`)**: 하단 드래그 바를 두지 않고, 1회 클릭/탭으로 `selected`(점선 테두리 `.card-selected` · 카드 전체 영역 드래그 이동 · 리사이즈 · 툴바)에 진입하며, 2회 클릭/더블탭으로 `editing`에 진입한다.
+  - **Memo · Table**: `editing` 진입 시 `.card-selected` 테두리와 이동·리사이즈를 끄고 본문/셀 편집에 집중한다. 빈 Memo가 `selected` 상태일 때는 비영속 안내 `"Double-tap to edit text"`를 표시한다.
+  - **Image**: 별도 텍스트 편집이 없으므로 2회 클릭해도 `selected` 상태를 유지한다.
+  - **Mermaid**: `editing` 진입 시 `MermaidEditorPanel`을 열면서 `.card-selected` 테두리·카드 이동(SVG 노드·핸들 제외)·리사이즈를 유지한다.
+- Memo·Mermaid·Table은 생성 시 임시 음수 ID(`-Date.now()`)로 `selected` 상태에 진입하고, 빈 보드 클릭(포인터 시작·종료 모두 빈 보드) 또는 닫기 버튼으로 로컬 양수 ID를 부여해 확정한다. 서버 동기화·협업은 불변 UUID `syncId`로 식별한다.
 - **Mermaid 편집 패널 반응형 배치**:
   - 데스크톱·태블릿(`>= 768px`): 좌측 고정 패널(에디터 + 도형 팔레트 + 최소화 토글; 최소화 시 엔진 인스턴스·커서 유지).
   - 모바일(`< 768px`): `document.body` 포탈 하단 고정 패널(최대 높이 `45%`, 팔레트 숨김, 우측 `80px`·하단 `80px` + safe-area 확보).
-- **레이어 변경**: 네 카드 종류 전체를 현재 `(z, cardTypeOrder, id)`로 정렬해 대상을 맨 앞(`front`) 또는 맨 뒤(`back`)로 옮기고 `z = 1..N`으로 재할당한다. 편집 중인 카드는 `ACTIVE_CARD_Z = 49999`로 최상단에 오른다.
+- **레이어 변경**: 네 카드 종류 전체를 현재 `(z, cardTypeOrder, id)`로 정렬해 대상을 맨 앞(`front`) 또는 맨 뒤(`back`)로 옮기고 `z = 1..N`으로 재할당한다. 활성(`selected`/`editing`) 카드는 `ACTIVE_CARD_Z = 49999`로 최상단에 오른다.
 
 ---
 
 ## 8. 선택 · 검색 · 탐색 · 메모 순서 · 드로잉
 
 - **다중 선택**: 모드 `1`에서 사각 드래그로 4종 카드를 복수 선택하고 보드 경계 내에서 일괄 이동·일괄 삭제한다. 일괄 작업은 Undo 이력 1건으로 기록된다.
-- **검색 · 연번 탐색**: 하단 중앙 동일 슬롯에서 상호 배타적으로 열린다. 검색은 메모 본문 대소문자 무시 부분 일치이며, 탐색 연번과 검색 순회는 `(sortOrder, id)` 순서를 따른다.
+- **검색 · 연번 탐색**: 하단 중앙 동일 슬롯에서 상호 배타적으로 열린다. 검색은 메모 본문 대소문자 무시 부분 일치이며, 탐색 연번과 검색 순회는 `(sortOrder, id)` 순서를 따르고 이동 시 별도 포커스 테두리 없이 해당 메모 위치로 스크롤한다.
 - **메모 순서(`Reorder Memos`)**: 좌상단 `MemoReorderPanel`에서 드래그 핸들로 순서를 재배치하면 탐색 연번과 Markdown 컴파일 순서가 즉시 갱신된다.
 - **드로잉**: 모드 `2`에서 보드 전체 SVG 레이어에 `draw` / `erase` 도구로 획을 그린다. Apple Pencil 접촉 시 비펜 터치를 무시하며, 지우개는 경로와 교차한 획을 한 번의 입력 단위로 묶어 삭제·이력 기록한다.
 
@@ -173,7 +179,7 @@ flowchart TD
 | 단축키 | 동작 | 비고 |
 | --- | --- | --- |
 | `Ctrl + Shift + P` (Win/Linux)<br>`Cmd + Shift + P` (macOS) | Help 모달 열기 | `window` 캡처 단계 리스너(`useHelpShortcut`). 메모 편집 중에도 동작 |
-| `Esc` | 활성 모달·메뉴·오버레이 닫기 | Help 모달, About 모달, Markdown 미리보기, `HelpCanvasMenu`, Mermaid 선택 해제 |
+| `Esc` | 활성 모달·메뉴·오버레이 닫기 | Help 모달, Markdown 미리보기, `HelpCanvasMenu`, Mermaid 선택 해제 |
 
 ### 10.2 캔버스 모드 및 카드 생성 (`useBoardShortcuts`)
 
@@ -273,6 +279,14 @@ Mermaid 카드 편집 중 다이어그램 캔버스에서 노드·화살표를 �
   - **Markdown** → 별도 전담 컴포넌트 `<BoardMarkdownImporter />` (최대 2 MiB, UTF-8 디코딩, `importMarkdownToBoard`, 기존 콘텐츠가 있으면 변환 요약 `ConfirmDialog`, 빈 보드는 즉시 적용, 교체 후 즉시 저장).
 - `Export`는 대기 중 저장을 먼저 플러시한 뒤 이미지 바이너리가 포함된 `.sqlite` 파일을 내려받는다. `Reset`은 `ConfirmDialog` 확인 후 보드 내용만 비운다. Import·Reset 모두 새로고침 없이 동작하며 단일 Undo 작업으로 기록된다.
 
+### 11.4 Google Drive Explorer
+
+- Free `/explorer`, Plus `/plus/explorer`에서 같은 `DriveExplorer`를 쓴다. Drive의 `.md` 파일이 원본이고, 캔버스는 `Meldrift/.meldrift/canvases/{fileId}.sqlite`(이미지 바이트 없는 참조), 이미지는 문서 폴더의 `image/image-{assetId}.{확장자}`에 둔다. 메인 워크스페이스 폴더는 `appProperties.meldriftRole = "workspace"`로 식별하므로 상단 툴바에서 더블클릭(터치 더블탭)으로 이름을 변경해도 동일 워크스페이스를 유지한다.
+- 열 때 캔버스의 `markdownRevision`이 Markdown 판과 같으면 캔버스를 복원하고, 다르면 Markdown을 `importMarkdownToBoard`로 다시 가져온다(이전 캔버스는 복원 선택지로 남김).
+- 저장은 사용자가 누를 때만 한다(`Save to Google Drive`, `Ctrl/⌘ + S`). 이미지 → Markdown → 캔버스 순서이며, 판 비교로 외부 변경을 감지하고 직전 시도의 해시(`attempt`)로 중단된 저장을 이어받는다. 저장 완료 후 이전 저장본에서 제거되고 같은 폴더의 다른 `.md`/캔버스가 참조하지 않는 이미지는 Google Drive 휴지통으로 자동 이동한다. 미저장 변경은 IndexedDB `meldrift-drive-explorer`에 150ms 뒤 초안으로 남긴다.
+- Explorer 트리는 `Name`/`Kind` 기준과 오름차순/내림차순 아이콘 토글로 정렬(`localStorage` 저장)하며, 모바일·태블릿에서 터치 드래그 핸들/롱프레스로 항목을 폴더 간 이동할 수 있다.
+- 연결은 서버 OAuth(refresh token을 AES-256-GCM 쿠키에 보관, 자동 재연결)와 팝업 토큰(메모리만) 두 방식이다. 상세는 [Drive Explorer](./shared/drive-explorer.md).
+
 ---
 
 ## 12. Markdown 컴파일(Export) 및 임포트(Import)
@@ -296,7 +310,7 @@ Mermaid 카드 편집 중 다이어그램 캔버스에서 노드·화살표를 �
    - 언어 태그가 `mermaid`인 닫힌 펜스 블록을 Mermaid 카드로 추출한다(일반 코드 블록은 메모 본문에 유지).
 2. **HTML 변환 및 XSS 방어**: 남은 메모 Markdown은 `@meldrift/markdown-engine`의 `compileMarkdown()`으로 변환해 모든 원시 HTML 태그를 이스케이프한다.
 3. **50px 코너 연결 자동 배치**:
-   - 한 섹션의 첨부(1~4개)를 `TR` / `TR·BR` / `TR·BL·BR` / `TL·TR·BL·BR` 슬롯에 `24px` 간격(`<= 50px`, 비겹침)으로 배치해 `Compile to Markdown` 라운드트립 시 **원본 순서를 100% 보존**한다.
+   - 한 섹션의 첨부(1~4개)를 `TR` / `TR·BR` / `TR·BL·BR` / `TL·TR·BL·BR` 슬롯에 `24px` 간격(`<= 50px`, 비겹침)으로 배치해 `Markdown Editor` 라운드트립 시 **원본 순서를 100% 보존**한다.
    - 첨부가 5개 이상인 섹션은 4개 단위로 연속 메모 카드(`<제목> (2)`)를 자동 생성해 모든 카드를 연결한다(전체 섹션 상한 100개).
    - 섹션 간 세로·열 간격은 `80px`(`> 50px`)을 보장해 인접 메모와의 오연결을 차단한다.
 
@@ -343,16 +357,18 @@ Mermaid 카드 편집 중 다이어그램 캔버스에서 노드·화살표를 �
 
 | 앱 | 라우트 그룹 | 주요 경로 |
 | --- | --- | --- |
-| **Free** | 페이지 | `/`, `/live/join/[roomId]` |
+| **Free** | 페이지 | `/`, `/live/join/[roomId]`, `/explorer`, `/about`, `/privacy`, `/terms` |
 | **Free** | P2P Live API | `/api/peer-live/rooms`, `/rooms/[roomId]`, `/rooms/[roomId]/join`, `/rooms/[roomId]/exchange` |
 | **Free** | AI API | `/api/ai/status`, `/api/ai/unlock`, `/api/ai/chat` |
-| **Plus** | 페이지 | `/`, `/boards/[boardId]` |
+| **Free** | Google Drive | `/api/drive/session` (OAuth 콜백 GET, `start`·`resume`·`disconnect` POST) |
+| **Plus** | 페이지 | `/`, `/boards/[boardId]`, `/explorer` |
 | **Plus** | 인증 · 멤버 | `/api/signup`, `/api/signin`, `/api/signout`, `/api/me`, `/api/members` |
 | **Plus** | 보드 · 동기화 | `/api/boards`, `/boards/[boardId]`, `/state`, `/changes`, `/transition`, `/snapshot`, `/snapshot/images/[imageId]`, `/preview`, `/markdown`, `/members` |
 | **Plus** | 자산 청크 업로드 | `/boards/[boardId]/uploads`, `/uploads/[uploadId]`, `/uploads/[uploadId]/chunks/[index]`, `/uploads/[uploadId]/complete`, `/assets/[assetId]`, `/assets/[assetId]/bytes`, `/assets/[assetId]/chunks/[index]` |
 | **Plus** | Live · AI · Cron | `/boards/[boardId]/live/token`, `/boards/[boardId]/live`, `/api/ai/*`, `/api/cron/sync-mutations` |
+| **Plus** | Google Drive | `/api/drive/session` (Free와 같은 핸들러, basePath `/plus`) |
 
----obsidian://open?vault=Meldrift&file=%EB%A7%81%ED%81%AC%EB%A5%BC%20%EB%A7%8C%EB%93%A4%EA%B1%B0%EB%82%98
+---
 
 ## 15. 온보딩 (Help · 튜토리얼) 및 AI 어시스턴트
 
@@ -380,11 +396,12 @@ Mermaid 카드 편집 중 다이어그램 캔버스에서 노드·화살표를 �
 | Free Live | `PEER_LIVE_REDIS_REST_URL`, `PEER_LIVE_REDIS_REST_TOKEN`, `PEER_LIVE_ENABLED`, `NEXT_PUBLIC_PEER_LIVE_STUN_URLS` | Upstash Redis REST 시그널링, 기능 토글, STUN 서버 목록 |
 | Plus DB · 인증 | `DATABASE_URL`, `SESSION_SECRET`, `CRON_SECRET` | Neon PostgreSQL 연결, 세션 서명, `sync_mutations` 정리 Cron 인증 |
 | Plus Live | `LIVE_ENABLED`, `REDIS_URL`, `LIVE_TOKEN_SECRET`, `LIVE_ALLOWED_ORIGINS` | 자동 P2P Live 활성화, 방/잠금 Redis, 서명 토큰 비밀값, 허용 출처 |
+| Google Drive | `NEXT_PUBLIC_GOOGLE_DRIVE_CLIENT_ID`, `GOOGLE_DRIVE_CLIENT_SECRET`, `GOOGLE_DRIVE_SESSION_KEY`, `GOOGLE_DRIVE_OAUTH_ORIGIN` | OAuth 클라이언트 ID(없으면 Explorer 비활성), 코드 교환 비밀값, 세션 쿠키 암호화 키(64자 hex), 리디렉션·출처 기준 `https` 오리진. 뒤의 셋이 모두 유효해야 서버 연결 유지, 아니면 팝업 토큰 |
 | 멀티존 · 레거시 | `PLUS_ORIGIN`, `CLOUDINARY_*` | Free→Plus 프록시 대상 오리진, 구 공개 보드 이미지/미리보기 호환 |
 
 ### 16.2 테스트 및 CI
 
-- **단위 테스트 (`npm test`)**: 6개 워크스페이스 Vitest 실행 (`meldrift-free`, `meldrift-plus`, `@meldrift/ui`, `@meldrift/core`, `@meldrift/ai`, `@meldrift/board-data`).
+- **단위 테스트 (`npm test`)**: 7개 워크스페이스 Vitest 실행 (`meldrift-free`, `meldrift-plus`, `@meldrift/ui`, `@meldrift/core`, `@meldrift/ai`, `@meldrift/board-data`, `@meldrift/drive-auth`).
 - **정적 검증 (`npm run typecheck`, `npm run lint`)**: Free·Plus 양쪽 `tsc --noEmit` 및 `eslint`.
 - **브라우저 E2E**:
   - Free/Plus 일반 E2E: Playwright로 `desktop-chromium`, `mobile-safari`(iPhone 15), `tablet-safari`(iPad Pro 11) 3개 프로젝트 검증.
@@ -392,7 +409,8 @@ Mermaid 카드 편집 중 다이어그램 캔버스에서 노드·화살표를 �
 
 ### 16.3 상세 설계 문서 색인
 
-- **공통 (`docs/shared/`)**: [BoardClient](./shared/board-client.md), [BoardControls](./shared/board-controls.md), [보드 이력](./shared/board-history.md), [단축키](./shared/board-shortcuts.md), [다중 선택](./shared/board-selection.md), [브라우저 DB](./shared/browser-database.md), [보드 상태](./shared/board-state.md), [Mermaid 카드](./shared/mermaid-card.md), [Table 카드](./shared/table-card.md), [Image 카드](./shared/image-card.md), [Markdown 컴파일](./shared/markdown-export.md), [Markdown 임포트](./shared/markdown-import.md), [Help 모달](./shared/help-modal.md), [인터랙티브 튜토리얼](./shared/interactive-tutorial.md), [AI 코어](./shared/assistant-core.md)
+- **공통 (`docs/shared/`)**: [BoardClient](./shared/board-client.md), [BoardControls](./shared/board-controls.md), [보드 이력](./shared/board-history.md), [단축키](./shared/board-shortcuts.md), [다중 선택](./shared/board-selection.md), [브라우저 DB](./shared/browser-database.md), [보드 상태](./shared/board-state.md), [Mermaid 카드](./shared/mermaid-card.md), [Table 카드](./shared/table-card.md), [Image 카드](./shared/image-card.md), [Markdown 컴파일](./shared/markdown-export.md), [Markdown 임포트](./shared/markdown-import.md), [Help 모달](./shared/help-modal.md), [인터랙티브 튜토리얼](./shared/interactive-tutorial.md), [AI 코어](./shared/assistant-core.md), [Google Drive Explorer](./shared/drive-explorer.md), [About 페이지](./shared/about-page.md)
 - **실시간 협업**: [P2P Live 설계 (Free & Plus)](./p2p-live-collaboration.md), [Plus Live 자동 P2P](./plus/live-collaboration.md)
+- **Free (`docs/free/`)**: [보드 껍데기](./free/board-shell.md), [정책 페이지](./free/legal-pages.md)
 - **Plus (`docs/plus/`)**: [변경분 동기화](./plus/change-sync.md), [호환 스냅샷](./plus/board-snapshot.md), [인증](./plus/authentication.md), [API 라우트](./plus/api-routes.md), [DB 스키마](./DB/schema.sql)
 - **테스트 가이드**: [playwright-testing.md](./playwright-testing.md)
