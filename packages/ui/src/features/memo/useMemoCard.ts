@@ -1,5 +1,8 @@
-import { PointerEvent as ReactPointerEvent, useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useOutsideCardPress } from "../../shared/useOutsideCardPress";
+import { useCardPointerGesture } from "../../shared/useCardPointerGesture";
+import { useCardKeyboard } from "../../shared/useCardKeyboard";
+import type { CardInteractionMode } from "../../shared/card-interaction";
 import { DraggableData, RndDragEvent, RndResizeCallback } from "react-rnd";
 import type { MemoCardData, SelectionRect } from "@meldrift/core/cards";
 import { noop } from "../../internal/noop";
@@ -9,12 +12,11 @@ export type { MemoCardData };
 type UseMemoCardOptions = {
     memo: MemoCardData;
     canEdit?: boolean;
-    isEditing: boolean;
-    isFocused: boolean;
+    mode?: CardInteractionMode;
+    onSelect?: () => void;
     onEditing: () => void;
     onEditingClear: () => void;
-    onFocus: () => void;
-    onFocusClear: () => void;
+    onFocus?: () => void;
     onPermissionDenied?: () => void;
     onInsert: (
         tempId: number,
@@ -44,22 +46,23 @@ type UseMemoCardOptions = {
 export function useMemoCard({
     memo,
     canEdit = true,
-    isEditing,
-    isFocused,
+    mode = "idle",
+    onSelect,
     onEditing,
     onEditingClear,
-    onFocus,
-    onFocusClear,
+    onFocus = noop,
     onPermissionDenied = noop,
     onInsert,
     onUpdate,
     onDelete,
     onGeometryChange,
 }: UseMemoCardOptions) {
+    const isSelected = mode === "selected";
+    const isContentEditing = mode === "editing";
+    const isActive = mode !== "idle";
+
     const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
-    const [dragHandlePressed, setDragHandlePressed] = useState(false);
     const memoFocusRef = useRef<HTMLDivElement | null>(null);
-    const lastMemoTapRef = useRef(0);
 
     const [memoState, setMemoState] = useState({
         x: memo.x,
@@ -81,7 +84,7 @@ export function useMemoCard({
     const nextMemoWidth = memo.width ?? 300;
     const nextMemoHeight = memo.height ?? 200;
     if (
-        !isEditing
+        !isActive
         && (
             syncedFrame.x !== memo.x
             || syncedFrame.y !== memo.y
@@ -102,7 +105,7 @@ export function useMemoCard({
     const [memoContent, setMemoContent] = useState(memo.content);
     const [memoColor, setMemoColor] = useState(memo.color);
     const [syncedContent, setSyncedContent] = useState({ content: memo.content, color: memo.color });
-    if (!isEditing && (syncedContent.content !== memo.content || syncedContent.color !== memo.color)) {
+    if (!isActive && (syncedContent.content !== memo.content || syncedContent.color !== memo.color)) {
         setSyncedContent({ content: memo.content, color: memo.color });
         setMemoContent(memo.content);
         setMemoColor(memo.color);
@@ -179,38 +182,41 @@ export function useMemoCard({
         }, 0);
     }, [canEdit, onEditing, onFocus, onPermissionDenied]);
 
-    const handleDoubleTap = (event: ReactPointerEvent<HTMLDivElement>) => {
-        if (event.pointerType !== "touch") {
-            return;
-        }
-
-        const currentTime = event.timeStamp;
-        const isDoubleTap =             
-            currentTime - lastMemoTapRef.current > 80 &&
-            currentTime - lastMemoTapRef.current < 300;
-        lastMemoTapRef.current = currentTime;
-
-        if (isDoubleTap) {
-            event.preventDefault();
-            editMemo();
-        }
-    };
-
-    useOutsideCardPress(isEditing || isFocused, `.memo-rnd-${memo.id}`, (startedOutside) => {
-        if (isEditing && startedOutside) {
+    useOutsideCardPress(isActive, `.memo-rnd-${memo.id}`, (startedOutside) => {
+        if (startedOutside) {
             saveMemo();
-            onFocusClear();
             onEditingClear();
-        } else if (isFocused) {
-            onFocusClear();
         }
     });
 
-    const handleMemoPress = () => {
-        onFocus();
-    };
+    useCardKeyboard({
+        enabled: isActive && !deleteDialogOpen,
+        onEscape: () => {
+            if (isContentEditing && onSelect) {
+                if (memo.id > 0) {
+                    saveMemo();
+                }
+                onSelect();
+                return;
+            }
+            saveMemo();
+            onEditingClear();
+        },
+        onEnter: isSelected ? editMemo : undefined,
+    });
+
+    const gesture = useCardPointerGesture({
+        mode,
+        canEdit,
+        onSelect: () => {
+            onFocus();
+            onSelect?.();
+        },
+        onEdit: editMemo,
+    });
 
     const handleDragStop = (_event: RndDragEvent, data: DraggableData) => {
+        gesture.trackDrag(data);
         const next = { ...memoStateRef.current, x: data.x, y: data.y };
         memoStateRef.current = next;
         setMemoState(next);
@@ -244,19 +250,18 @@ export function useMemoCard({
     };
 
     return {
+        isSelected,
+        isContentEditing,
+        isActive,
         memoColor,
         setMemoColor,
-        isEditing,
         memoFocusRef,
         memoState,
         memoContent,
         setMemoContent,
         deleteDialogOpen,
-        dragHandlePressed,
-        setDragHandlePressed,
         editMemo,
-        handleDoubleTap,
-        handleMemoPress,
+        gesture,
         handleDragStop,
         handleResizeStop,
         openDeleteDialog,

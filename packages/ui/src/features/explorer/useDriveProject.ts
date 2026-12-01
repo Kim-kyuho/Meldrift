@@ -8,7 +8,7 @@ import { disconnectDriveSession, resumeDriveClient, startDriveSession } from "./
 import { clearDriveDraft, readDriveDraft, writeDriveDraft, type DriveDraft } from "./drive-drafts";
 import {
     createDriveEntry, listDriveChildren, moveDriveEntry, normalizeDriveName, openDriveDocument, openDriveWorkspace,
-    restoreDriveCanvas, saveDriveDocument, sortDriveFiles, type DriveWorkspace, type OpenDriveDocument,
+    restoreDriveCanvas, saveDriveDocument, sortDriveFiles, uploadDriveMarkdown, type DriveWorkspace, type OpenDriveDocument,
 } from "./drive-project";
 
 type Codec = Pick<BoardDatabaseClient, "encode" | "decode">;
@@ -340,14 +340,51 @@ export function useDriveProject(clientId: string | undefined, codec: Codec, sess
         });
     }
 
+    function uploadMarkdownFiles(files: File[]) {
+        return run(async () => {
+            await keepDraft();
+            const current = requireSession();
+            const uploaded: DriveFile[] = [];
+            try {
+                for (const file of files) {
+                    uploaded.push(await uploadDriveMarkdown(current.client, folderId, file));
+                }
+            } finally {
+                if (uploaded.length > 0) {
+                    await readFolder(current, folderId).catch(() => {});
+                }
+            }
+
+            if (uploaded.length === 1) {
+                await openFile(current, uploaded[0], false);
+            } else if (uploaded.length > 1) {
+                setNotice(`Uploaded ${uploaded.length} Markdown files`);
+            }
+        });
+    }
+
+    // 다른 기기에서 바뀐 이름도 반영하도록 세션의 루트 폴더 정보를 교체한다.
+    function replaceRoot(current: Session, root: DriveFile) {
+        if (root.name === current.storage.root.name) {
+            return current;
+        }
+        const updated = { ...current, storage: { ...current.storage, root } };
+        sessionRef.current = updated;
+        setSession(updated);
+        return updated;
+    }
+
     function rename(id: string, name: string) {
         return run(async () => {
             await keepDraft();
             const current = requireSession();
             const fresh = await current.client.get(id);
+            const isRoot = id === current.storage.root.id;
             const isFolder = fresh.mimeType === driveFolderMimeType;
-            const renamable = id !== current.storage.root.id
-                && !fresh.appProperties?.meldriftRole
+            const allowedRole = isRoot
+                ? fresh.appProperties?.meldriftRole === "workspace"
+                : !fresh.appProperties?.meldriftRole;
+            const renamable = allowedRole
                 && !fresh.trashed
                 && fresh.capabilities?.canRename === true
                 && (isFolder || active?.file.id === id);
@@ -357,10 +394,17 @@ export function useDriveProject(clientId: string | undefined, codec: Codec, sess
 
             const nextName = normalizeDriveName(name, !isFolder);
             if (nextName === fresh.name) {
+                if (isRoot) {
+                    replaceRoot(current, fresh);
+                }
                 return;
             }
 
             const renamed = await current.client.metadata(id, { name: nextName });
+            if (isRoot) {
+                replaceRoot(current, renamed);
+                return;
+            }
             if (active?.file.id === id) {
                 setActive({ ...active, file: renamed });
             }
@@ -493,7 +537,13 @@ export function useDriveProject(clientId: string | undefined, codec: Codec, sess
 
     function refresh() {
         return run(async () => {
-            const current = requireSession();
+            let current = requireSession();
+            if (folderId === current.storage.root.id) {
+                const freshRoot = await current.client.get(current.storage.root.id);
+                if (!freshRoot.trashed) {
+                    current = replaceRoot(current, freshRoot);
+                }
+            }
             await readFolder(current, folderId);
         });
     }
@@ -537,6 +587,7 @@ export function useDriveProject(clientId: string | undefined, codec: Codec, sess
         refresh,
         openDocument,
         create,
+        uploadMarkdownFiles,
         rename,
         move,
         trash,

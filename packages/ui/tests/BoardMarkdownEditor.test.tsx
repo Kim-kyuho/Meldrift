@@ -149,7 +149,9 @@ function Harness({
                     onAddTableToSection={draft.addTableToSection}
                     onAddMermaidToSection={draft.addMermaidToSection}
                     onAddImageToSection={draft.addImageToSection}
+                    onDeleteAttachment={draft.deleteAttachment}
                     onReorderSection={draft.reorderSection}
+                    onReorderSectionAttachments={draft.reorderSectionAttachments}
                 />
             )}
         </div>
@@ -258,23 +260,31 @@ describe("BoardMarkdownEditor 선형 편집 및 Apply 흐름", () => {
         expect(screen.getByTestId("committed-first-memo")).toHaveTextContent("<h1>Saved On Close</h1>");
     });
 
-    it("섹션마다 표·Mermaid를 최대 4개까지 추가할 수 있고 4개에 도달하면 추가 버튼을 비활성화한다", async () => {
+    it("Table·Mermaid·Image 버튼은 메모 편집 모드 툴바에만 나타나며 최대 4개까지 추가할 수 있다", async () => {
         const onCommitSpy = vi.fn();
         render(<Harness initial={sampleSnapshot()} onCommitSpy={onCommitSpy} />);
 
-        // section 1은 이미 table 10 (1개) 보유 → 3개 더 추가해 4/4 도달
-        const addTableBtn = screen.getByRole("button", { name: "Add table to section 1" });
-        const addMermaidBtn = screen.getByRole("button", { name: "Add diagram to section 1" });
-        const addImageBtn = screen.getByRole("button", { name: "Add image to section 1" });
+        // 메모가 편집 모드가 아닐 때는 추가 버튼이 보이지 않는다.
+        expect(screen.queryByRole("button", { name: "Add table to section 1" })).toBeNull();
+        expect(screen.queryByRole("button", { name: "Add diagram to section 1" })).toBeNull();
+        expect(screen.queryByRole("button", { name: "Add image to section 1" })).toBeNull();
 
-        expect(addTableBtn).toBeEnabled();
-        fireEvent.click(addTableBtn);
-        fireEvent.click(addMermaidBtn);
-        fireEvent.click(addTableBtn);
+        // section 1은 이미 table 10 (1개) 보유 → 메모 편집 모드에서 3개 더 추가해 4/4 도달
+        fireEvent.click(screen.getByRole("button", { name: "Edit section 1" }));
+        expect(screen.getByRole("toolbar", { name: "Markdown formatting" }))
+            .toContainElement(screen.getByRole("button", { name: "Add table to section 1" }));
+        fireEvent.click(screen.getByRole("button", { name: "Add table to section 1" }));
 
-        expect(addTableBtn).toBeDisabled();
-        expect(addMermaidBtn).toBeDisabled();
-        expect(addImageBtn).toBeDisabled();
+        fireEvent.click(screen.getByRole("button", { name: "Edit section 1" }));
+        fireEvent.click(screen.getByRole("button", { name: "Add diagram to section 1" }));
+
+        fireEvent.click(screen.getByRole("button", { name: "Edit section 1" }));
+        fireEvent.click(screen.getByRole("button", { name: "Add table to section 1" }));
+
+        fireEvent.click(screen.getByRole("button", { name: "Edit section 1" }));
+        expect(screen.getByRole("button", { name: "Add table to section 1" })).toBeDisabled();
+        expect(screen.getByRole("button", { name: "Add diagram to section 1" })).toBeDisabled();
+        expect(screen.getByRole("button", { name: "Add image to section 1" })).toBeDisabled();
         expect(screen.getByText("4/4")).toBeInTheDocument();
 
         await act(async () => {
@@ -393,5 +403,111 @@ describe("BoardMarkdownEditor 선형 편집 및 Apply 흐름", () => {
         expect(screen.queryByRole("button", { name: "Apply Markdown changes" })).toBeNull();
         expect(screen.queryByRole("button", { name: "Add section" })).toBeNull();
         expect(screen.getByRole("button", { name: "Download Markdown" })).toBeEnabled();
+    });
+
+    it("이미지의 이름은 편집 모드가 아닐 때는 숨기고 편집 모드에서만 표시한다", () => {
+        const snapshot: BoardSnapshot = {
+            ...sampleSnapshot(),
+            images: [
+                {
+                    imageId: 30,
+                    syncId: "img30",
+                    boardId: 1,
+                    assetId: "asset-30",
+                    url: "https://example.com/chart.png",
+                    data: null,
+                    mimeType: null,
+                    label: "Secret Chart Name",
+                    x: 500,
+                    y: 280,
+                    z: 5,
+                    width: 220,
+                    height: 140,
+                },
+            ],
+        };
+
+        render(<Harness initial={snapshot} onCommitSpy={vi.fn()} />);
+
+        // 비편집 상태에서는 이미지 이름/캡션 입력창이 보이지 않는다.
+        expect(screen.queryByLabelText("Image caption 30")).toBeNull();
+        expect(screen.queryByText("Secret Chart Name")).toBeNull();
+
+        // 이미지를 클릭해 편집 모드 진입 시 캡션 입력창 표시
+        fireEvent.click(screen.getByAltText("Secret Chart Name"));
+        expect(screen.getByLabelText("Image caption 30")).toHaveValue("Secret Chart Name");
+
+        // Done 클릭 후 다시 숨김
+        fireEvent.click(screen.getByRole("button", { name: "Finish editing image" }));
+        expect(screen.queryByLabelText("Image caption 30")).toBeNull();
+        expect(screen.queryByText("Secret Chart Name")).toBeNull();
+    });
+
+    it("편집 모드에서 Table·Mermaid·Image를 삭제하고 섹션 내 첨부 카드 순서를 변경해 Apply할 수 있다", async () => {
+        const onCommitSpy = vi.fn();
+        const snapshot: BoardSnapshot = {
+            ...sampleSnapshot(),
+            images: [
+                {
+                    imageId: 30,
+                    syncId: "img30",
+                    boardId: 1,
+                    assetId: "asset-30",
+                    url: "https://example.com/chart.png",
+                    data: null,
+                    mimeType: null,
+                    label: "Chart",
+                    x: 500,
+                    y: 280,
+                    z: 5,
+                    width: 220,
+                    height: 140,
+                },
+            ],
+        };
+
+        const { container } = render(<Harness initial={snapshot} onCommitSpy={onCommitSpy} />);
+
+        // 초기 section 1 첨부 순서: table 10 → image 30
+        const section1 = container.querySelector('[data-linear-section="1"]')!;
+        const attachmentOrder = () => Array.from(
+            section1.querySelectorAll("[data-linear-table], [data-linear-table-editing], [data-linear-image], [data-linear-mermaid]"),
+        ).map((el) => el.getAttribute("data-linear-table")
+            ? `table:${el.getAttribute("data-linear-table")}`
+            : el.getAttribute("data-linear-table-editing")
+                ? `table:${el.getAttribute("data-linear-table-editing")}`
+                : el.getAttribute("data-linear-image")
+                    ? `image:${el.getAttribute("data-linear-image")}`
+                    : `mermaid:${el.getAttribute("data-linear-mermaid")}`);
+
+        expect(attachmentOrder()).toEqual(["table:10", "image:30"]);
+
+        // Image 30을 위로 이동 → [image:30, table:10]
+        fireEvent.click(screen.getByRole("button", { name: "Move image 30 up" }));
+        expect(attachmentOrder()).toEqual(["image:30", "table:10"]);
+
+        // Table 10을 편집 모드에서 삭제
+        fireEvent.click(screen.getByRole("button", { name: "Edit table 10" }));
+        fireEvent.click(screen.getByRole("button", { name: "Delete table 10" }));
+        expect(attachmentOrder()).toEqual(["image:30"]);
+
+        // Mermaid 20을 편집 모드에서 삭제
+        fireEvent.click(screen.getByRole("button", { name: "Edit diagram 20" }));
+        fireEvent.click(screen.getByRole("button", { name: "Delete diagram 20" }));
+
+        // Image 30을 편집 모드에서 삭제
+        fireEvent.click(screen.getByAltText("Chart"));
+        fireEvent.click(screen.getByRole("button", { name: "Delete image 30" }));
+        expect(attachmentOrder()).toEqual([]);
+
+        await act(async () => {
+            fireEvent.click(screen.getByRole("button", { name: "Apply Markdown changes" }));
+        });
+
+        await waitFor(() => expect(onCommitSpy).toHaveBeenCalledOnce());
+        const saved = onCommitSpy.mock.calls[0][0] as BoardSnapshot;
+        expect(saved.tables).toHaveLength(0);
+        expect(saved.mermaids).toHaveLength(0);
+        expect(saved.images).toHaveLength(0);
     });
 });

@@ -12,7 +12,10 @@ async function finishEditing(page: Page) {
 
 async function openNewTable(page: Page) {
     await page.keyboard.press("t");
-    await expect(tableCard(page)).toHaveAttribute("data-editing", "true");
+    const card = tableCard(page);
+    await expect(card).toHaveAttribute("data-card-mode", "selected");
+    await card.dblclick();
+    await expect(card).toHaveAttribute("data-editing", "true");
 }
 
 test.beforeEach(async ({ page }) => {
@@ -66,4 +69,61 @@ test("새로고침 후에도 변경한 행 높이를 유지한다", async ({ pag
     await page.waitForTimeout(400);
     await page.reload();
     await expect.poll(savedHeight).toBe(resizedHeight);
+});
+
+test("터치 드래그 시 보드 패닝 없이 여러 셀을 범위 선택한다", async ({ page }) => {
+    await openNewTable(page);
+    const cells = tableCard(page).locator("td.meldrift-table-cell");
+    const firstBox = (await cells.first().boundingBox())!;
+    const lastBox = (await cells.last().boundingBox())!;
+    const scrollBefore = await page.locator(".board-scroll-layer").evaluate((element) => ({
+        left: element.scrollLeft,
+        top: element.scrollTop,
+    }));
+
+    await tableCard(page).locator(".meldrift-table-scroll").evaluate((scroller, coords) => {
+        const start = document.elementFromPoint(coords.startX, coords.startY) ?? scroller;
+        start.dispatchEvent(new PointerEvent("pointerdown", {
+            bubbles: true,
+            cancelable: true,
+            pointerId: 11,
+            pointerType: "touch",
+            clientX: coords.startX,
+            clientY: coords.startY,
+        }));
+        const steps = 6;
+        for (let step = 1; step <= steps; step++) {
+            const clientX = coords.startX + ((coords.endX - coords.startX) * step) / steps;
+            const clientY = coords.startY + ((coords.endY - coords.startY) * step) / steps;
+            document.dispatchEvent(new PointerEvent("pointermove", {
+                bubbles: true,
+                cancelable: true,
+                pointerId: 11,
+                pointerType: "touch",
+                clientX,
+                clientY,
+            }));
+        }
+        document.dispatchEvent(new PointerEvent("pointerup", {
+            bubbles: true,
+            cancelable: true,
+            pointerId: 11,
+            pointerType: "touch",
+            clientX: coords.endX,
+            clientY: coords.endY,
+        }));
+    }, {
+        startX: firstBox.x + firstBox.width / 2,
+        startY: firstBox.y + firstBox.height / 2,
+        endX: lastBox.x + lastBox.width / 2,
+        endY: lastBox.y + lastBox.height / 2,
+    });
+
+    await expect(tableCard(page).locator(".meldrift-table")).toHaveClass(/has-range/);
+    expect(await tableCard(page).locator("td.meldrift-table-cell.is-selected").count()).toBeGreaterThan(1);
+    const scrollAfter = await page.locator(".board-scroll-layer").evaluate((element) => ({
+        left: element.scrollLeft,
+        top: element.scrollTop,
+    }));
+    expect(scrollAfter).toEqual(scrollBefore);
 });

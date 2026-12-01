@@ -105,6 +105,8 @@ const setMobile = (mobile: boolean) => {
 };
 
 type CardProps = {
+    id?: number;
+    mode?: "idle" | "selected" | "editing";
     isEditing?: boolean;
     x?: number;
     y?: number;
@@ -113,13 +115,13 @@ type CardProps = {
     onGeometryChange?: () => void;
 };
 
-const createCard = ({ isEditing = true, x = 0, y = 0, onUpdate, onEditingClear, onGeometryChange }: CardProps = {}) => {
+const createCard = ({ id = 1, mode, isEditing = true, x = 0, y = 0, onUpdate, onEditingClear, onGeometryChange }: CardProps = {}) => {
     const callback = vi.fn();
 
     return (
         <MermaidCard
             mermaid={{
-                id: 1,
+                id,
                 boardId: 1,
                 source: initialSource,
                 x,
@@ -129,7 +131,7 @@ const createCard = ({ isEditing = true, x = 0, y = 0, onUpdate, onEditingClear, 
                 height: 360,
             }}
             zoom={1}
-            isEditing={isEditing}
+            mode={mode ?? (isEditing ? "editing" : "idle")}
             onEditing={callback}
             onEditingClear={onEditingClear ?? callback}
             onInsert={callback}
@@ -394,5 +396,37 @@ describe("다이어그램 엔진을 사용하는 Mermaid 카드", () => {
         expect(keydown).toHaveBeenCalledWith(expect.objectContaining({ key: "Escape" }));
         expect(editor.destroy).toHaveBeenCalled();
         expect(renderer.palette.isConnected).toBe(false);
+    });
+
+    it("새로 만든 Mermaid 카드는 selected 상태에서 1:1 배율로 초기 크기를 맞춘다", async () => {
+        const onGeometryChange = vi.fn();
+        const { container, rerender } = render(createCard({ id: -1, mode: "selected", x: 100, y: 20, onGeometryChange }));
+        const [renderer] = engine.state.renderers;
+        const card = container.querySelector<HTMLElement>(".mermaid-rnd--1")!;
+        const holder = document.createElement("div");
+        holder.className = "meldrift-diagram-svg";
+        Object.defineProperties(holder, {
+            clientWidth: { get: () => Number.parseFloat(card.style.width) - 28 },
+            clientHeight: { get: () => Number.parseFloat(card.style.height) - 28 },
+        });
+        const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+        svg.setAttribute("viewBox", "0 0 220 60");
+        Object.defineProperty(svg, "getBBox", { value: () => ({ x: 0, y: 0, width: 220, height: 60 }) });
+        holder.append(svg);
+
+        act(() => renderer.canvas.append(holder));
+
+        // 기본 480x360 크기에 맞춰 배율이 부풀지 않고 1:1 크기(220+16+28=264, 최소 높이 180)로 줄어야 한다.
+        await waitFor(() => expect(onGeometryChange).toHaveBeenLastCalledWith({
+            x: 100,
+            y: 20,
+            width: 264,
+            height: 180,
+        }));
+
+        rerender(createCard({ id: -1, mode: "editing", x: 100, y: 20, onGeometryChange }));
+        await act(async () => { await new Promise(window.requestAnimationFrame); });
+        expect(card.style.width).toBe("264px");
+        expect(card.style.height).toBe("180px");
     });
 });

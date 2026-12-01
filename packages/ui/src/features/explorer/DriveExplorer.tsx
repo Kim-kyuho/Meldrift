@@ -1,7 +1,10 @@
 "use client";
 
-import { useEffect, useEffectEvent, useMemo, useState, type FormEvent } from "react";
-import { ArrowLeft, CloudOff, Database, Download, FilePlus2, Folder, FolderPlus, PanelLeftClose, Pencil, RefreshCw, Trash2 } from "lucide-react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import {
+    ArrowDownWideNarrow, ArrowLeft, ArrowUpNarrowWide, CloudOff, Database, Download, FilePlus2, FileUp, Folder,
+    FolderPlus, PanelLeftClose, Pencil, RefreshCw, Trash2,
+} from "lucide-react";
 import { defaultBoard } from "@meldrift/board-data/board-state";
 import { createBoardDatabase } from "@meldrift/board-data/browser-db/client";
 import ExplorerDialog from "./ExplorerDialog";
@@ -9,6 +12,7 @@ import ExplorerTree, { type ExplorerTreeEntry } from "./ExplorerTree";
 import ExplorerWorkspace from "./ExplorerWorkspace";
 import { explorerActionTone as tone, explorerIconButton } from "./explorer-action-style";
 import { driveFolderMimeType, type DriveFile } from "./drive-api";
+import { defaultDriveSort, sortDriveFiles, type DriveSort, type DriveSortBy, type DriveSortOrder } from "./drive-project";
 import { useDriveProject } from "./useDriveProject";
 
 type EditAction = "markdown" | "folder" | "reload" | "restore";
@@ -37,12 +41,48 @@ const prompts: Record<Prompt["action"], string> = {
     restore: "Restore previous canvas",
 };
 
-function makeTree(root: string, folders: Map<string, DriveFile[]>) {
+const sortStorageKey = "meldrift:drive-explorer-sort";
+const sortOptions: readonly [DriveSortBy, string][] = [
+    ["name", "Name"],
+    ["kind", "Kind"],
+];
+
+function readStoredSort(): DriveSort {
+    if (typeof window === "undefined") {
+        return defaultDriveSort;
+    }
+    try {
+        const raw = window.localStorage.getItem(sortStorageKey);
+        if (!raw) {
+            return defaultDriveSort;
+        }
+        const parsed = JSON.parse(raw) as Partial<DriveSort>;
+        const by: DriveSortBy = parsed.by === "kind" ? "kind" : "name";
+        const order: DriveSortOrder = parsed.order === "desc" ? "desc" : "asc";
+        return { by, order };
+    } catch {
+        return defaultDriveSort;
+    }
+}
+
+function writeStoredSort(sort: DriveSort) {
+    if (typeof window === "undefined") {
+        return;
+    }
+    try {
+        window.localStorage.setItem(sortStorageKey, JSON.stringify(sort));
+    } catch {
+        // Ignore storage quota / private mode failures.
+    }
+}
+
+function makeTree(root: string, rootName: string, folders: Map<string, DriveFile[]>, sort: DriveSort) {
     const entries = new Map<string, ExplorerTreeEntry>();
     for (const files of folders.values()) {
         for (const file of files) {
             if (file.mimeType === driveFolderMimeType) {
-                const children = folders.get(file.id)?.map((child) => child.id) ?? [];
+                const folderFiles = folders.get(file.id);
+                const children = folderFiles ? sortDriveFiles(folderFiles, sort).map((child) => child.id) : [];
                 entries.set(file.id, { name: file.name, path: file.id, kind: "directory", file, children });
             } else {
                 entries.set(file.id, { name: file.name, path: file.id, kind: "markdown", file });
@@ -50,8 +90,9 @@ function makeTree(root: string, folders: Map<string, DriveFile[]>) {
         }
     }
 
-    const rootChildren = folders.get(root)?.map((file) => file.id) ?? [];
-    entries.set("", { name: "Meldrift", path: "", kind: "directory", children: rootChildren });
+    const rootFiles = folders.get(root);
+    const rootChildren = rootFiles ? sortDriveFiles(rootFiles, sort).map((file) => file.id) : [];
+    entries.set("", { name: rootName, path: "", kind: "directory", children: rootChildren });
     return { entries };
 }
 
@@ -77,15 +118,25 @@ function confirmationText(action: Prompt["action"], target: DriveFile | undefine
 export default function DriveExplorer({ homeHref, clientId, sessionEndpoint }: DriveExplorerProps) {
     const [sidebarOpen, setSidebarOpen] = useState(true);
     const [folderSelected, setFolderSelected] = useState(true);
+    const [sort, setSort] = useState<DriveSort>(readStoredSort);
     const [prompt, setPrompt] = useState<Prompt | null>(null);
     const [name, setName] = useState("");
+    const lastRootTapRef = useRef(0);
+    const uploadInputRef = useRef<HTMLInputElement>(null);
     const [codec] = useState(() => createBoardDatabase("meldrift-drive-codec", defaultBoard));
     useEffect(() => () => codec.close(), [codec]);
 
     const project = useDriveProject(clientId, codec, sessionEndpoint);
     const active = project.active;
-    const root = project.session?.storage.root.id ?? "";
-    const tree = useMemo(() => makeTree(root, project.children), [root, project.children]);
+    const rootFile = project.session?.storage.root;
+    const root = rootFile?.id ?? "";
+    const rootName = rootFile?.name ?? "Meldrift";
+    const tree = useMemo(() => makeTree(root, rootName, project.children, sort), [root, rootName, project.children, sort]);
+
+    function updateSort(next: DriveSort) {
+        setSort(next);
+        writeStoredSort(next);
+    }
     const selectedEntry = tree.entries.get(project.folderId);
     const selectedFolder = project.folderId !== root && selectedEntry?.kind === "directory" ? selectedEntry.file : undefined;
     const selectedTarget = folderSelected ? selectedFolder : active?.file;
@@ -147,6 +198,29 @@ export default function DriveExplorer({ homeHref, clientId, sessionEndpoint }: D
         setPrompt({ action, target: selectedTarget });
     }
 
+    const canRenameRoot = Boolean(rootFile && !actionsBlocked && rootFile.capabilities?.canRename === true);
+
+    function openRootRename() {
+        if (!canRenameRoot || !rootFile) {
+            return;
+        }
+        setName(rootFile.name);
+        setPrompt({ action: "rename", target: rootFile });
+    }
+
+    function handleRootTouchUp(pointerType: string) {
+        if (pointerType === "mouse" || !canRenameRoot) {
+            return;
+        }
+        const now = Date.now();
+        if (now - lastRootTapRef.current <= 350) {
+            lastRootTapRef.current = 0;
+            openRootRename();
+        } else {
+            lastRootTapRef.current = now;
+        }
+    }
+
     function selectFolder(id: string) {
         setFolderSelected(true);
         project.setFolderId(id);
@@ -206,13 +280,26 @@ export default function DriveExplorer({ homeHref, clientId, sessionEndpoint }: D
         }
     }
 
+    async function handleMarkdownUpload(event: ChangeEvent<HTMLInputElement>) {
+        const files = Array.from(event.target.files ?? []);
+        event.target.value = "";
+        if (!files.length || actionsBlocked) {
+            return;
+        }
+        const uploaded = await project.uploadMarkdownFiles(files);
+        if (uploaded && files.length === 1) {
+            setFolderSelected(false);
+        }
+    }
+
     const namePrompt = action === "markdown" || action === "folder" || action === "rename";
-    const folderName = project.folderId === root ? "Meldrift" : selectedEntry?.name;
+    const folderName = project.folderId === root ? rootName : selectedEntry?.name;
     const connectLabel = project.expired ? "Reconnect Google Drive" : "Connect Google Drive";
     const connectDisabled = locked || project.blocked || !(sessionEndpoint || project.identityReady);
     const statusText = project.busy ? "Working..." : project.notice || (project.dirty ? "Local changes" : "");
     const folderActions = [
         ["New Markdown", FilePlus2, () => show("markdown"), tone.emerald],
+        ["Upload Markdown", FileUp, () => uploadInputRef.current?.click(), tone.sky],
         ["New folder", FolderPlus, () => show("folder"), tone.indigo],
         ["Refresh files", RefreshCw, project.refresh, tone.sky],
         ["Disconnect Google Drive", CloudOff, project.disconnect, tone.rose],
@@ -280,34 +367,107 @@ export default function DriveExplorer({ homeHref, clientId, sessionEndpoint }: D
                             void selectDocument(entry.file);
                         }}
                         renderToolbar={(rootDrop) => (
-                            <div className="flex items-center gap-1 border-b border-neutral-200 p-2.5">
-                                <button
-                                    {...rootDrop}
-                                    type="button"
-                                    className={`${iconButton} data-[drop-active]:ring-2 data-[drop-active]:ring-sky-500`}
-                                    aria-label="Select Meldrift folder"
-                                    title="Meldrift folder"
-                                    disabled={actionsBlocked}
-                                    onClick={() => selectFolder(root)}
-                                >
-                                    <Folder className="size-4" aria-hidden="true" />
-                                </button>
-                                <span className="min-w-0 flex-1 truncate text-xs font-medium text-black" title={folderName}>
-                                    {folderName}
-                                </span>
-                                {folderActions.map(([label, Icon, onAction, color]) => (
+                            <div className="border-b border-neutral-200">
+                                <input
+                                    ref={uploadInputRef}
+                                    type="file"
+                                    accept=".md,.markdown,text/markdown"
+                                    multiple
+                                    aria-label="Upload Markdown files"
+                                    className="hidden"
+                                    onChange={(event) => {
+                                        void handleMarkdownUpload(event);
+                                    }}
+                                />
+                                <div className="flex items-center gap-0.5 p-2">
                                     <button
-                                        key={label}
+                                        {...rootDrop}
                                         type="button"
-                                        className={`${explorerIconButton} ${color}`}
-                                        aria-label={label}
-                                        title={label}
+                                        className={`grid size-7 shrink-0 place-items-center rounded-md disabled:cursor-not-allowed disabled:opacity-40 ${tone.sky} data-[drop-active]:ring-2 data-[drop-active]:ring-sky-500`}
+                                        aria-label={`Select ${rootName} folder`}
+                                        title={canRenameRoot ? `${rootName} folder (double-click to rename)` : `${rootName} folder`}
                                         disabled={actionsBlocked}
-                                        onClick={onAction}
+                                        onClick={() => selectFolder(root)}
+                                        onDoubleClick={openRootRename}
+                                        onPointerUp={(event) => handleRootTouchUp(event.pointerType)}
                                     >
-                                        <Icon className="size-4" aria-hidden="true" />
+                                        <Folder className="size-4" aria-hidden="true" />
                                     </button>
-                                ))}
+                                    <span
+                                        className={`min-w-0 flex-1 select-none truncate px-0.5 text-xs font-medium text-black ${
+                                            project.folderId === root && canRenameRoot ? "cursor-pointer" : ""
+                                        }`}
+                                        title={project.folderId === root && canRenameRoot
+                                            ? `${folderName} (double-click to rename)`
+                                            : folderName}
+                                        onDoubleClick={() => {
+                                            if (project.folderId === root) {
+                                                openRootRename();
+                                            }
+                                        }}
+                                        onPointerUp={(event) => {
+                                            if (project.folderId === root) {
+                                                handleRootTouchUp(event.pointerType);
+                                            }
+                                        }}
+                                    >
+                                        {folderName}
+                                    </span>
+                                    {folderActions.map(([label, Icon, onAction, color]) => (
+                                        <button
+                                            key={label}
+                                            type="button"
+                                            className={`grid size-7 shrink-0 place-items-center rounded-md disabled:cursor-not-allowed disabled:opacity-40 ${color}`}
+                                            aria-label={label}
+                                            title={label}
+                                            disabled={actionsBlocked}
+                                            onClick={onAction}
+                                        >
+                                            <Icon className="size-4" aria-hidden="true" />
+                                        </button>
+                                    ))}
+                                </div>
+                                <div className="flex items-center justify-between gap-2 border-t border-neutral-100 bg-neutral-50/70 px-2.5 py-1.5">
+                                    <div
+                                        role="group"
+                                        aria-label="Sort by"
+                                        className="inline-flex items-center rounded-md border border-neutral-200 bg-neutral-100/80 p-0.5 text-xs"
+                                    >
+                                        {sortOptions.map(([value, label]) => {
+                                            const selected = sort.by === value;
+                                            return (
+                                                <button
+                                                    key={value}
+                                                    type="button"
+                                                    aria-pressed={selected}
+                                                    disabled={locked}
+                                                    onClick={() => updateSort({ ...sort, by: value })}
+                                                    className={`rounded px-2 py-0.5 transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
+                                                        selected
+                                                            ? "bg-white font-semibold text-sky-800 shadow-xs"
+                                                            : "font-medium text-neutral-600 hover:text-black"
+                                                    }`}
+                                                >
+                                                    {label}
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
+                                    <button
+                                        type="button"
+                                        disabled={locked}
+                                        aria-label={sort.order === "asc"
+                                            ? "Sort ascending, switch to descending"
+                                            : "Sort descending, switch to ascending"}
+                                        title={sort.order === "asc" ? "Ascending" : "Descending"}
+                                        onClick={() => updateSort({ ...sort, order: sort.order === "asc" ? "desc" : "asc" })}
+                                        className={`grid size-6 shrink-0 place-items-center rounded border border-neutral-200 bg-white ${tone.sky} disabled:cursor-not-allowed disabled:opacity-40`}
+                                    >
+                                        {sort.order === "asc"
+                                            ? <ArrowUpNarrowWide className="size-3.5" aria-hidden="true" />
+                                            : <ArrowDownWideNarrow className="size-3.5" aria-hidden="true" />}
+                                    </button>
+                                </div>
                             </div>
                         )}
                     />

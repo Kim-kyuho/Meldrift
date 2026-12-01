@@ -27,7 +27,6 @@ export function useBoardMermaids({
     getTopmostZ,
 }: UseBoardMermaidsOptions) {
     const [mermaids, setMermaids] = useState<BoardMermaid[]>(initialMermaids);
-    const [editingMermaidId, setEditingMermaidId] = useState<number | null>(null);
 
     const getMermaidAutoLocation = (): BoardPoint => {
         const locationElement = cardLocationRef.current;
@@ -57,7 +56,7 @@ export function useBoardMermaids({
         };
 
         setMermaids((prev) => [...prev, tempMermaid]);
-        setEditingMermaidId(tempMermaid.id);
+        return tempMermaid.id;
     };
 
     const handleInsertMermaid = async (
@@ -98,14 +97,11 @@ export function useBoardMermaids({
 
     const handleDeleteMermaid = async (id: number) => {
         setMermaids((prev) => prev.filter((mermaid) => mermaid.id !== id));
-        setEditingMermaidId((prev) => prev === id ? null : prev);
     };
 
     return {
         mermaids,
         setMermaids,
-        editingMermaidId,
-        setEditingMermaidId,
         handleCreateTempMermaid,
         handleInsertMermaid,
         handleUpdateMermaid,

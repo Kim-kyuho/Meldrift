@@ -27,6 +27,7 @@ import { CardToolButton, CardToolPortal } from "../../shared/CardToolPortal";
 import { useMemoToolBar } from "./useMemoToolBar";
 
 type MemoToolBarProps = {
+    showFormattingTools?: boolean;
     onChangeColor: (color: string) => void;
     onHeading: (level: 1 | 2 | 3 | 4 | 5 | 6) => void;
     onBold: () => void;
@@ -52,6 +53,7 @@ const headingIcons = {
 };
 
 export default function MemoToolBar({
+    showFormattingTools = true,
     onChangeColor,
     onHeading,
     onBold,
@@ -81,10 +83,12 @@ export default function MemoToolBar({
         openBlockTools,
     } = useMemoToolBar({ onChangeColor, onHeading });
 
+    const activeToolMode = showFormattingTools ? toolMode : "main";
+
     return (
         <CardToolPortal animate={false}>
-            <div key={toolMode} className="toolbar-reveal flex flex-col items-end gap-1">
-                {toolMode === "main" && (
+            <div key={activeToolMode} className="toolbar-reveal flex flex-col items-end gap-1">
+                {activeToolMode === "main" && (
                     <>
                         <div className="relative">
                             <CardToolButton label="Memo color" onClick={toggleColorMenu}>
@@ -106,12 +110,16 @@ export default function MemoToolBar({
                                 </div>
                             )}
                         </div>
-                        <CardToolButton label="Text formatting" onClick={openFormatTools}>
-                            <PencilLine />
-                        </CardToolButton>
-                        <CardToolButton label="Block formatting" onClick={openBlockTools}>
-                            <MessageSquareQuote />
-                        </CardToolButton>
+                        {showFormattingTools && (
+                            <>
+                                <CardToolButton label="Text formatting" onClick={openFormatTools}>
+                                    <PencilLine />
+                                </CardToolButton>
+                                <CardToolButton label="Block formatting" onClick={openBlockTools}>
+                                    <MessageSquareQuote />
+                                </CardToolButton>
+                            </>
+                        )}
                         <CardToolButton label="Bring memo to front" onClick={onBringToFront} disabled={layerDisabled}>
                             <BringToFront />
                         </CardToolButton>
@@ -124,7 +132,7 @@ export default function MemoToolBar({
                     </>
                 )}
 
-                {toolMode === "format" && (
+                {activeToolMode === "format" && (
                     <>
                         <CardToolButton label="Back to memo tools" onClick={openMainTools}>
                             <ArrowLeft />
@@ -166,7 +174,7 @@ export default function MemoToolBar({
                     </>
                 )}
 
-                {toolMode === "block" && (
+                {activeToolMode === "block" && (
                     <>
                         <CardToolButton label="Back to memo tools" onClick={openMainTools}>
                             <ArrowLeft />

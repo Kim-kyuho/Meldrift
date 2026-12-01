@@ -5,14 +5,17 @@ import ImageCardView from "./ImageCardView";
 import { ImageCardData, useImageCard } from "./useImageCard";
 import { imageBytesToBlob } from "@meldrift/board-data/image-file";
 import type { SelectionOffset, SelectionRect } from "@meldrift/core/cards";
+import type { CardInteractionMode } from "../../shared/card-interaction";
 
 type ImageCardProps = {
     image: ImageCardData;
     zoom: number;
-    isEditing: boolean;
+    canEdit?: boolean;
+    mode?: CardInteractionMode;
     groupOffset?: SelectionOffset;
-    onEditing: () => void;
+    onSelect?: () => void;
     onEditingClear: () => void;
+    onPermissionDenied?: () => void;
     onUpdate: (
         imageId: number,
         boardId: number,
@@ -30,10 +33,12 @@ type ImageCardProps = {
 export default function ImageCard({
     image,
     zoom,
-    isEditing,
+    canEdit = true,
+    mode,
     groupOffset,
-    onEditing,
+    onSelect,
     onEditingClear,
+    onPermissionDenied,
     onUpdate,
     onDelete,
     onGeometryChange,
@@ -41,11 +46,10 @@ export default function ImageCard({
     onSendToBack,
 }: ImageCardProps) {
     const {
+        isSelected,
         imageState,
         deleteDialogOpen,
-        editImage,
-        handleDoubleTap,
-        handleImagePress,
+        gesture,
         handleDragStop,
         handleResizeStop,
         openDeleteDialog,
@@ -53,9 +57,11 @@ export default function ImageCard({
         closeDeleteDialog,
     } = useImageCard({
         image,
-        isEditing,
-        onEditing,
+        canEdit,
+        mode,
+        onSelect,
         onEditingClear,
+        onPermissionDenied,
         onUpdate,
         onDelete,
         onGeometryChange,
@@ -78,14 +84,15 @@ export default function ImageCard({
             imageId={image.imageId}
             z={image.z}
             zoom={zoom}
-            isEditing={isEditing}
+            canEdit={canEdit}
+            isSelected={isSelected}
             groupOffset={groupOffset}
             imageState={imageState}
             deleteDialogOpen={deleteDialogOpen}
-            onPress={handleImagePress}
-            onEdit={editImage}
-            onDoubleTap={handleDoubleTap}
+            pointerHandlers={gesture.pointerHandlers}
+            onDragStart={gesture.handleDragStart}
             onDragStop={handleDragStop}
+            onResizeStart={gesture.markDragged}
             onResizeStop={handleResizeStop}
             onBringToFront={onBringToFront}
             onSendToBack={onSendToBack}

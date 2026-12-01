@@ -30,6 +30,13 @@ export type DraftAddedImage = {
     card: BoardImage;
 };
 
+export type DraftAttachmentKind = "table" | "mermaid" | "image";
+
+export type DraftAttachmentRef = {
+    kind: DraftAttachmentKind;
+    id: number;
+};
+
 export type LinearMarkdownDraft = {
     memoHtmlById: Record<number, string>;
     tableSourceById: Record<number, TableSource>;
@@ -39,7 +46,11 @@ export type LinearMarkdownDraft = {
     addedTables: DraftAddedTable[];
     addedMermaids: DraftAddedMermaid[];
     addedImages: DraftAddedImage[];
+    deletedTableIds: number[];
+    deletedMermaidIds: number[];
+    deletedImageIds: number[];
     orderedMemoIds: number[] | null;
+    orderedAttachmentsByMemo: Record<number, DraftAttachmentRef[]>;
     autoLayout: boolean;
 };
 
@@ -85,7 +96,11 @@ export function createEmptyLinearDraft(): LinearMarkdownDraft {
         addedTables: [],
         addedMermaids: [],
         addedImages: [],
+        deletedTableIds: [],
+        deletedMermaidIds: [],
+        deletedImageIds: [],
         orderedMemoIds: null,
+        orderedAttachmentsByMemo: {},
         autoLayout: false,
     };
 }
@@ -195,18 +210,108 @@ function maxZOf(snapshot: BoardSnapshot, draft: LinearMarkdownDraft): number {
     );
 }
 
+const attachmentRefKey = (ref: DraftAttachmentRef) => `${ref.kind}:${ref.id}`;
+
+function areAttachmentRefsEqual(left: DraftAttachmentRef[], right: DraftAttachmentRef[]): boolean {
+    if (left.length !== right.length) {
+        return false;
+    }
+    for (let index = 0; index < left.length; index += 1) {
+        if (left[index].kind !== right[index].kind || left[index].id !== right[index].id) {
+            return false;
+        }
+    }
+    return true;
+}
+
+function isAttachmentDeleted(draft: LinearMarkdownDraft, kind: DraftAttachmentKind, id: number): boolean {
+    if (kind === "table") {
+        return draft.deletedTableIds.includes(id);
+    }
+    if (kind === "mermaid") {
+        return draft.deletedMermaidIds.includes(id);
+    }
+    return draft.deletedImageIds.includes(id);
+}
+
+function getDefaultSectionAttachments(
+    snapshot: BoardSnapshot,
+    draft: LinearMarkdownDraft,
+    memoId: number,
+): DraftAttachmentRef[] {
+    const baseSections = buildBoardDocumentSections(snapshot).sections;
+    const existingRefs: DraftAttachmentRef[] = (baseSections.find((section) => section.memoId === memoId)?.attachments ?? [])
+        .filter((att) => !isAttachmentDeleted(draft, att.kind, att.id))
+        .map((att) => ({ kind: att.kind, id: att.id }));
+
+    const addedWithZ: Array<DraftAttachmentRef & { z: number }> = [
+        ...getPendingAddedTables(snapshot, draft)
+            .filter((item) => item.memoId === memoId)
+            .map((item) => ({ kind: "table" as const, id: item.card.id, z: item.card.z })),
+        ...getPendingAddedMermaids(snapshot, draft)
+            .filter((item) => item.memoId === memoId)
+            .map((item) => ({ kind: "mermaid" as const, id: item.card.id, z: item.card.z })),
+        ...getPendingAddedImages(snapshot, draft)
+            .filter((item) => item.memoId === memoId)
+            .map((item) => ({ kind: "image" as const, id: item.card.imageId, z: item.card.z })),
+    ].sort((a, b) => a.z - b.z);
+
+    return [
+        ...existingRefs,
+        ...addedWithZ.map(({ kind, id }) => ({ kind, id })),
+    ];
+}
+
+function getEffectiveSectionAttachments(
+    snapshot: BoardSnapshot,
+    draft: LinearMarkdownDraft,
+    memoId: number,
+): DraftAttachmentRef[] {
+    const defaultRefs = getDefaultSectionAttachments(snapshot, draft, memoId);
+    const customOrder = draft.orderedAttachmentsByMemo[memoId];
+    if (!customOrder || customOrder.length === 0) {
+        return defaultRefs;
+    }
+
+    const validByKey = new Map(defaultRefs.map((ref) => [attachmentRefKey(ref), ref]));
+    const result: DraftAttachmentRef[] = [];
+    const seen = new Set<string>();
+    for (const ref of customOrder) {
+        const key = attachmentRefKey(ref);
+        const valid = validByKey.get(key);
+        if (valid && !seen.has(key)) {
+            result.push(valid);
+            seen.add(key);
+        }
+    }
+    for (const ref of defaultRefs) {
+        const key = attachmentRefKey(ref);
+        if (!seen.has(key)) {
+            result.push(ref);
+            seen.add(key);
+        }
+    }
+    return result;
+}
+
+function hasReorderedSectionAttachments(snapshot: BoardSnapshot, draft: LinearMarkdownDraft): boolean {
+    for (const memoIdText of Object.keys(draft.orderedAttachmentsByMemo)) {
+        const memoId = Number(memoIdText);
+        const defaultRefs = getDefaultSectionAttachments(snapshot, draft, memoId);
+        const effectiveRefs = getEffectiveSectionAttachments(snapshot, draft, memoId);
+        if (!areAttachmentRefsEqual(defaultRefs, effectiveRefs)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 function countSectionAttachments(
     snapshot: BoardSnapshot,
     draft: LinearMarkdownDraft,
     memoId: number,
 ): number {
-    const baseSections = buildBoardDocumentSections(snapshot).sections;
-    const existingCount = baseSections.find((section) => section.memoId === memoId)?.attachments.length ?? 0;
-    const addedCount =
-        getPendingAddedTables(snapshot, draft).filter((item) => item.memoId === memoId).length
-        + getPendingAddedMermaids(snapshot, draft).filter((item) => item.memoId === memoId).length
-        + getPendingAddedImages(snapshot, draft).filter((item) => item.memoId === memoId).length;
-    return existingCount + addedCount;
+    return getEffectiveSectionAttachments(snapshot, draft, memoId).length;
 }
 
 function hasMemoInDraft(snapshot: BoardSnapshot, draft: LinearMarkdownDraft, memoId: number): boolean {
@@ -229,33 +334,10 @@ function relayoutDocumentSections(
     draft: LinearMarkdownDraft,
     effectiveOrder: number[],
 ): BoardSnapshot {
-    const baseSections = buildBoardDocumentSections(baseSnapshot).sections;
-    const existingAttachmentsByMemo = new Map<number, Array<{ kind: "table" | "mermaid" | "image"; id: number }>>();
-    for (const section of baseSections) {
-        existingAttachmentsByMemo.set(
-            section.memoId,
-            section.attachments.map((att) => ({ kind: att.kind, id: att.id })),
-        );
-    }
-
     const memoById = new Map(snapshot.memos.map((m) => [m.id, m]));
     const tableById = new Map(snapshot.tables.map((t) => [t.id, t]));
     const mermaidById = new Map(snapshot.mermaids.map((d) => [d.id, d]));
     const imageById = new Map(snapshot.images.map((i) => [i.imageId, i]));
-
-    const pendingTables = getPendingAddedTables(baseSnapshot, draft);
-    const pendingMermaids = getPendingAddedMermaids(baseSnapshot, draft);
-    const pendingImages = getPendingAddedImages(baseSnapshot, draft);
-
-    const addedAttachmentsByMemo = new Map<number, Array<{ kind: "table" | "mermaid" | "image"; id: number; z: number }>>();
-    const pushAdded = (memoId: number, item: { kind: "table" | "mermaid" | "image"; id: number; z: number }) => {
-        const list = addedAttachmentsByMemo.get(memoId) ?? [];
-        list.push(item);
-        addedAttachmentsByMemo.set(memoId, list);
-    };
-    pendingTables.forEach((item) => pushAdded(item.memoId, { kind: "table", id: item.card.id, z: item.card.z }));
-    pendingMermaids.forEach((item) => pushAdded(item.memoId, { kind: "mermaid", id: item.card.id, z: item.card.z }));
-    pendingImages.forEach((item) => pushAdded(item.memoId, { kind: "image", id: item.card.imageId, z: item.card.z }));
 
     const nextMemoGeometry = new Map<number, { x: number; y: number; height: number }>();
     const nextTablePosition = new Map<number, { x: number; y: number }>();
@@ -275,11 +357,10 @@ function relayoutDocumentSections(
             continue;
         }
 
-        const existingRefs = existingAttachmentsByMemo.get(memoId) ?? [];
-        const addedRefs = (addedAttachmentsByMemo.get(memoId) ?? []).sort((a, b) => a.z - b.z);
+        const effectiveRefs = getEffectiveSectionAttachments(baseSnapshot, draft, memoId);
         const combinedRefs: ReflowAttachmentRef[] = [];
 
-        for (const ref of [...existingRefs, ...addedRefs]) {
+        for (const ref of effectiveRefs) {
             if (combinedRefs.length >= maxAttachmentsPerMemo) {
                 break;
             }
@@ -403,6 +484,18 @@ export function isLinearDraftDirty(snapshot: BoardSnapshot, draft: LinearMarkdow
         return true;
     }
 
+    if (
+        draft.deletedTableIds.some((id) => snapshot.tables.some((table) => table.id === id))
+        || draft.deletedMermaidIds.some((id) => snapshot.mermaids.some((mermaid) => mermaid.id === id))
+        || draft.deletedImageIds.some((id) => snapshot.images.some((image) => image.imageId === id))
+    ) {
+        return true;
+    }
+
+    if (hasReorderedSectionAttachments(snapshot, draft)) {
+        return true;
+    }
+
     const baseMemoOrder = sortMemosByOrder(snapshot.memos).map((memo) => memo.id);
     if (draft.orderedMemoIds) {
         const effectiveOrder = getEffectiveMemoOrder(snapshot, draft);
@@ -421,6 +514,9 @@ export function isLinearDraftDirty(snapshot: BoardSnapshot, draft: LinearMarkdow
 
     for (const [idText, source] of Object.entries(draft.tableSourceById)) {
         const id = Number(idText);
+        if (draft.deletedTableIds.includes(id)) {
+            continue;
+        }
         const existing = snapshot.tables.find((table) => table.id === id);
         if (existing && JSON.stringify(existing.source) !== JSON.stringify(source)) {
             return true;
@@ -429,6 +525,9 @@ export function isLinearDraftDirty(snapshot: BoardSnapshot, draft: LinearMarkdow
 
     for (const [idText, source] of Object.entries(draft.mermaidSourceById)) {
         const id = Number(idText);
+        if (draft.deletedMermaidIds.includes(id)) {
+            continue;
+        }
         const existing = snapshot.mermaids.find((mermaid) => mermaid.id === id);
         if (existing && existing.source !== source) {
             return true;
@@ -437,6 +536,9 @@ export function isLinearDraftDirty(snapshot: BoardSnapshot, draft: LinearMarkdow
 
     for (const [idText, label] of Object.entries(draft.imageLabelById)) {
         const id = Number(idText);
+        if (draft.deletedImageIds.includes(id)) {
+            continue;
+        }
         const existing = snapshot.images.find((image) => image.imageId === id);
         if (existing && (existing.label ?? null) !== (label ?? null)) {
             return true;
@@ -777,6 +879,119 @@ export function reorderDraftMemoSections(
     };
 }
 
+function omitDraftEntry<T>(record: Record<number, T>, id: number): Record<number, T> {
+    const next = { ...record };
+    delete next[id];
+    return next;
+}
+
+function removeDraftAttachment(
+    snapshot: BoardSnapshot,
+    draft: LinearMarkdownDraft,
+    kind: DraftAttachmentKind,
+    id: number,
+): LinearMarkdownDraft {
+    if (kind === "table") {
+        if (draft.addedTables.some((item) => item.card.id === id)) {
+            return { ...draft, addedTables: draft.addedTables.filter((item) => item.card.id !== id) };
+        }
+        if (!snapshot.tables.some((table) => table.id === id) || draft.deletedTableIds.includes(id)) {
+            return draft;
+        }
+        return {
+            ...draft,
+            tableSourceById: omitDraftEntry(draft.tableSourceById, id),
+            deletedTableIds: [...draft.deletedTableIds, id],
+        };
+    }
+
+    if (kind === "mermaid") {
+        if (draft.addedMermaids.some((item) => item.card.id === id)) {
+            return { ...draft, addedMermaids: draft.addedMermaids.filter((item) => item.card.id !== id) };
+        }
+        if (!snapshot.mermaids.some((mermaid) => mermaid.id === id) || draft.deletedMermaidIds.includes(id)) {
+            return draft;
+        }
+        return {
+            ...draft,
+            mermaidSourceById: omitDraftEntry(draft.mermaidSourceById, id),
+            deletedMermaidIds: [...draft.deletedMermaidIds, id],
+        };
+    }
+
+    if (draft.addedImages.some((item) => item.card.imageId === id)) {
+        return { ...draft, addedImages: draft.addedImages.filter((item) => item.card.imageId !== id) };
+    }
+    if (!snapshot.images.some((image) => image.imageId === id) || draft.deletedImageIds.includes(id)) {
+        return draft;
+    }
+    return {
+        ...draft,
+        imageLabelById: omitDraftEntry(draft.imageLabelById, id),
+        deletedImageIds: [...draft.deletedImageIds, id],
+    };
+}
+
+export function deleteDraftAttachment(
+    snapshot: BoardSnapshot,
+    draft: LinearMarkdownDraft,
+    kind: DraftAttachmentKind,
+    id: number,
+): LinearMarkdownDraft {
+    const nextDraft = removeDraftAttachment(snapshot, draft, kind, id);
+    if (nextDraft === draft) {
+        return draft;
+    }
+
+    // 삭제한 첨부를 사용자 지정 순서에서 빼고, 기본 순서와 같아진 섹션은 지정 순서를 지운다.
+    const orderedAttachmentsByMemo: Record<number, DraftAttachmentRef[]> = {};
+    for (const [memoIdText, refs] of Object.entries(nextDraft.orderedAttachmentsByMemo)) {
+        const memoId = Number(memoIdText);
+        const remaining = refs.filter((ref) => ref.kind !== kind || ref.id !== id);
+        const defaultRefs = getDefaultSectionAttachments(snapshot, nextDraft, memoId);
+        if (remaining.length > 0 && !areAttachmentRefsEqual(defaultRefs, remaining)) {
+            orderedAttachmentsByMemo[memoId] = remaining;
+        }
+    }
+    return { ...nextDraft, orderedAttachmentsByMemo };
+}
+
+export function reorderDraftSectionAttachments(
+    snapshot: BoardSnapshot,
+    draft: LinearMarkdownDraft,
+    memoId: number,
+    fromIndex: number,
+    toIndex: number,
+): LinearMarkdownDraft {
+    const currentOrder = getEffectiveSectionAttachments(snapshot, draft, memoId);
+    if (
+        fromIndex < 0
+        || toIndex < 0
+        || fromIndex >= currentOrder.length
+        || toIndex >= currentOrder.length
+        || fromIndex === toIndex
+    ) {
+        return draft;
+    }
+
+    const nextOrder = [...currentOrder];
+    const [moved] = nextOrder.splice(fromIndex, 1);
+    nextOrder.splice(toIndex, 0, moved);
+
+    const defaultOrder = getDefaultSectionAttachments(snapshot, draft, memoId);
+    const nextOrderedByMemo = { ...draft.orderedAttachmentsByMemo };
+    if (areAttachmentRefsEqual(defaultOrder, nextOrder)) {
+        delete nextOrderedByMemo[memoId];
+    } else {
+        nextOrderedByMemo[memoId] = nextOrder;
+    }
+
+    return {
+        ...draft,
+        orderedAttachmentsByMemo: nextOrderedByMemo,
+    };
+}
+
 export function applyLinearDraftToSnapshot(
     snapshot: BoardSnapshot,
     draft: LinearMarkdownDraft,
@@ -789,6 +1004,9 @@ export function applyLinearDraftToSnapshot(
     const finalizeIds = options.finalizeIds ?? false;
     const effectiveOrder = getEffectiveMemoOrder(snapshot, draft);
     const orderById = new Map(effectiveOrder.map((id, index) => [id, index + 1]));
+    const deletedTableIds = new Set(draft.deletedTableIds);
+    const deletedMermaidIds = new Set(draft.deletedMermaidIds);
+    const deletedImageIds = new Set(draft.deletedImageIds);
 
     const existingMemos = snapshot.memos.map((memo) => {
         const nextContent = Object.prototype.hasOwnProperty.call(draft.memoHtmlById, memo.id)
@@ -810,43 +1028,49 @@ export function applyLinearDraftToSnapshot(
         sortOrder: orderById.get(memo.id) ?? memo.sortOrder,
     }));
 
-    const existingTables = snapshot.tables.map((table) => {
-        if (!Object.prototype.hasOwnProperty.call(draft.tableSourceById, table.id)) {
-            return table;
-        }
-        const source = draft.tableSourceById[table.id];
-        return {
-            ...table,
-            source,
-            width: Math.max(table.width, getTableMinWidth(source)),
-            height: Math.max(table.height, getTableMinHeight(source)),
-        };
-    });
+    const existingTables = snapshot.tables
+        .filter((table) => !deletedTableIds.has(table.id))
+        .map((table) => {
+            if (!Object.prototype.hasOwnProperty.call(draft.tableSourceById, table.id)) {
+                return table;
+            }
+            const source = draft.tableSourceById[table.id];
+            return {
+                ...table,
+                source,
+                width: Math.max(table.width, getTableMinWidth(source)),
+                height: Math.max(table.height, getTableMinHeight(source)),
+            };
+        });
 
     const pendingTables = getPendingAddedTables(snapshot, draft).map((item) => item.card);
 
-    const existingMermaids = snapshot.mermaids.map((mermaid) => {
-        if (!Object.prototype.hasOwnProperty.call(draft.mermaidSourceById, mermaid.id)) {
-            return mermaid;
-        }
-        return {
-            ...mermaid,
-            source: draft.mermaidSourceById[mermaid.id],
-        };
-    });
+    const existingMermaids = snapshot.mermaids
+        .filter((mermaid) => !deletedMermaidIds.has(mermaid.id))
+        .map((mermaid) => {
+            if (!Object.prototype.hasOwnProperty.call(draft.mermaidSourceById, mermaid.id)) {
+                return mermaid;
+            }
+            return {
+                ...mermaid,
+                source: draft.mermaidSourceById[mermaid.id],
+            };
+        });
 
     const pendingMermaids = getPendingAddedMermaids(snapshot, draft).map((item) => item.card);
 
-    const existingImages = snapshot.images.map((image) => {
-        if (!Object.prototype.hasOwnProperty.call(draft.imageLabelById, image.imageId)) {
-            return image;
-        }
-        const label = draft.imageLabelById[image.imageId];
-        return {
-            ...image,
-            label: finalizeIds ? label?.trim() || null : label,
-        };
-    });
+    const existingImages = snapshot.images
+        .filter((image) => !deletedImageIds.has(image.imageId))
+        .map((image) => {
+            if (!Object.prototype.hasOwnProperty.call(draft.imageLabelById, image.imageId)) {
+                return image;
+            }
+            const label = draft.imageLabelById[image.imageId];
+            return {
+                ...image,
+                label: finalizeIds ? label?.trim() || null : label,
+            };
+        });
 
     const pendingImages = getPendingAddedImages(snapshot, draft).map(({ card }) =>
         finalizeIds ? { ...card, label: card.label?.trim() || null } : card,
@@ -860,7 +1084,14 @@ export function applyLinearDraftToSnapshot(
         images: [...existingImages, ...pendingImages],
     };
 
-    if (draft.autoLayout) {
+    const hasPendingAdded =
+        pendingMemos.length > 0
+        || pendingTables.length > 0
+        || pendingMermaids.length > 0
+        || pendingImages.length > 0;
+    const needsRelayout = (draft.autoLayout && hasPendingAdded) || hasReorderedSectionAttachments(snapshot, draft);
+
+    if (needsRelayout) {
         merged = relayoutDocumentSections(merged, snapshot, draft, effectiveOrder);
     }
 

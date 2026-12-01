@@ -120,10 +120,12 @@ describe("보드 카드 컬렉션 훅", () => {
 
     it("압축된 로컬 바이트로 이미지 카드를 생성한다", async () => {
         const setMessage = vi.fn();
+        const onImageCreated = vi.fn();
         const { result } = renderHook(() => useBoardImages({
             initialImages: [], boardId: 5, boardZoom: 2,
             cardLocationRef: locationRef,
             setMessage,
+            onImageCreated,
         }));
 
         await act(async () => {
@@ -144,7 +146,7 @@ describe("보드 카드 컬렉션 훅", () => {
             y: 100,
             z: 1,
         }]);
-        expect(result.current.editingImageId).toBe(1);
+        expect(onImageCreated).toHaveBeenCalledWith(1);
         expect(setMessage).toHaveBeenCalledWith("");
     });
 

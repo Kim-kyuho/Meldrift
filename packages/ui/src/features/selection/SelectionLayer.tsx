@@ -19,7 +19,7 @@ export default function SelectionLayer({
             {selectionBounds && (
                 <div
                     data-selection-box="true"
-                    className="card-editing pointer-events-none absolute"
+                    className="card-selected pointer-events-none absolute"
                     style={{
                         left: selectionBounds.x + selectionOffset.x,
                         top: selectionBounds.y + selectionOffset.y,

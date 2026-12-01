@@ -2,17 +2,30 @@ import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useExplorerTouchDrag } from "../src/features/explorer/useExplorerTouchDrag";
 
-function Harness({ onDrop }: { onDrop: (id: string, targetId: string) => void }) {
+function Harness({
+    onDrop,
+    onSelect,
+}: {
+    onDrop: (id: string, targetId: string) => void;
+    onSelect?: (id: string) => void;
+}) {
     const drag = useExplorerTouchDrag({
         canDrag: (id) => id !== "locked",
         canDrop: (_id, targetId) => targetId === "folder",
         onDrop,
     });
+    const handleClick = (id: string) => () => {
+        if (drag.shouldSuppressClick()) {
+            return;
+        }
+        onSelect?.(id);
+    };
     return <>
-        <button data-drop-target="doc" onTouchStart={(event) => drag.start(event, "doc")}>doc</button>
-        <button data-drop-target="locked" onTouchStart={(event) => drag.start(event, "locked")}>locked</button>
-        <button data-drop-target="folder">folder</button>
-        <button data-drop-target="other">other</button>
+        <button data-drop-target="doc" draggable onTouchStart={(event) => drag.start(event, "doc")} onClick={handleClick("doc")}>doc</button>
+        <button data-drop-target="grip" draggable onTouchStart={(event) => drag.start(event, "grip", true)} onClick={handleClick("grip")}>grip</button>
+        <button data-drop-target="locked" onTouchStart={(event) => drag.start(event, "locked")} onClick={handleClick("locked")}>locked</button>
+        <button data-drop-target="folder" onClick={handleClick("folder")}>folder</button>
+        <button data-drop-target="other" onClick={handleClick("other")}>other</button>
         <output>{`${drag.draggingId ?? ""}|${drag.targetId ?? ""}`}</output>
     </>;
 }
@@ -97,5 +110,62 @@ describe("useExplorerTouchDrag 동작", () => {
         act(() => vi.advanceTimersByTime(400));
         expect(dragState()).toBe("|");
         expect(onDrop).not.toHaveBeenCalled();
+    });
+
+    it("터치 시작 시 네이티브 HTML5 draggable을 잠시 끄고, 즉시 핸들 끌기와 contextmenu 차단이 동작한다", () => {
+        const onDrop = setup();
+        const grip = screen.getByText("grip") as HTMLButtonElement;
+        expect(grip.draggable).toBe(true);
+
+        touch(grip, "touchstart", [[10, 10]]);
+        expect(grip.draggable).toBe(false);
+        expect(dragState()).toBe("grip|");
+
+        const menuEvent = new MouseEvent("contextmenu", { bubbles: true, cancelable: true });
+        act(() => {
+            window.dispatchEvent(menuEvent);
+        });
+        expect(menuEvent.defaultPrevented).toBe(true);
+
+        pointTarget = "folder";
+        const move = touch(window, "touchmove", [[10, 60]]);
+        expect(move.defaultPrevented).toBe(true);
+        expect(dragState()).toBe("grip|folder");
+
+        touch(window, "touchend", []);
+        expect(onDrop).toHaveBeenCalledWith("grip", "folder");
+        expect(grip.draggable).toBe(true);
+    });
+
+    it("드롭 직후의 합성 click은 막지만, 새 포인터 입력으로 시작된 클릭은 정상 전달한다", () => {
+        const onDrop = vi.fn();
+        const onSelect = vi.fn();
+        render(<Harness onDrop={onDrop} onSelect={onSelect} />);
+
+        touch(screen.getByText("doc"), "touchstart", [[10, 10]]);
+        act(() => vi.advanceTimersByTime(400));
+        pointTarget = "folder";
+        touch(window, "touchmove", [[10, 60]]);
+        touch(window, "touchend", []);
+        expect(onDrop).toHaveBeenCalledWith("doc", "folder");
+
+        // pointerdown 없이 뒤따르는 합성 click은 차단된다.
+        act(() => {
+            screen.getByText("doc").dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+        });
+        expect(onSelect).not.toHaveBeenCalled();
+
+        // 다시 드롭한 직후 350ms 이내라도 새 pointerdown으로 시작한 클릭은 허용된다.
+        touch(screen.getByText("doc"), "touchstart", [[10, 10]]);
+        act(() => vi.advanceTimersByTime(400));
+        touch(window, "touchmove", [[10, 60]]);
+        touch(window, "touchend", []);
+
+        act(() => {
+            vi.advanceTimersByTime(50);
+            screen.getByText("doc").dispatchEvent(new Event("pointerdown", { bubbles: true }));
+            screen.getByText("doc").dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+        });
+        expect(onSelect).toHaveBeenCalledWith("doc");
     });
 });

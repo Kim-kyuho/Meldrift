@@ -5,7 +5,7 @@ export type DriveDraft = {
     markdownRevision: string;
     canvasRevision: string | null;
     incompleteImport?: boolean;
-    attempt?: { markdownDigest: string; canvasDigest?: string };
+    attempt?: { markdownDigest: string; canvasDigest?: string; removedAssetIds?: string[] };
 };
 
 let database: Promise<IDBDatabase> | undefined;

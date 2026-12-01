@@ -11,6 +11,7 @@ type UseBoardImagesOptions = {
     cardLocationRef: RefObject<HTMLDivElement | null>;
     setMessage: (message: string) => void;
     getTopmostZ?: () => number;
+    onImageCreated?: (imageId: number) => void;
 };
 
 export function useBoardImages({
@@ -20,11 +21,11 @@ export function useBoardImages({
     cardLocationRef,
     setMessage,
     getTopmostZ,
+    onImageCreated,
 }: UseBoardImagesOptions) {
     const imageInputRef = useRef<HTMLInputElement | null>(null);
     const [images, setImages] = useState(initialImages);
     const nextImageIdRef = useRef(nextPositiveId(initialImages.map((image) => image.imageId)));
-    const [editingImageId, setEditingImageId] = useState<number | null>(null);
     const [uploadingImage, setUploadingImage] = useState(false);
 
     const handleImageUploadClick = () => {
@@ -78,7 +79,7 @@ export function useBoardImages({
             };
 
             setImages((previous) => [...previous, image]);
-            setEditingImageId(imageId);
+            onImageCreated?.(imageId);
         } catch (error) {
             setMessage(error instanceof Error ? error.message : "The image could not be added.");
         } finally {
@@ -116,15 +117,12 @@ export function useBoardImages({
 
     const handleDeleteImage = async (imageId: number) => {
         setImages((previous) => previous.filter((image) => image.imageId !== imageId));
-        setEditingImageId(null);
     };
 
     return {
         imageInputRef,
         images,
         setImages,
-        editingImageId,
-        setEditingImageId,
         uploadingImage,
         handleImageUploadClick,
         handleUploadImage,

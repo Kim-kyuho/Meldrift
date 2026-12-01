@@ -1,16 +1,20 @@
-import { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent, useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useOutsideCardPress } from "../../shared/useOutsideCardPress";
 import { DraggableData, RndDragEvent, RndResizeCallback } from "react-rnd";
 import { noop } from "../../internal/noop";
 import type { TableCardData as BoardTable, SelectionRect } from "@meldrift/core/cards";
 import { TableSource } from "@meldrift/core/table-card";
 import { getTableCardMinHeight, getTableCardMinWidth } from "./table-layout";
+import type { CardInteractionMode } from "../../shared/card-interaction";
+import { useCardPointerGesture } from "../../shared/useCardPointerGesture";
+import { useCardKeyboard } from "../../shared/useCardKeyboard";
 
 type UseTableCardOptions<T extends BoardTable> = {
     table: T;
     /** 권한 개념이 없는 앱은 기본값을 그대로 쓴다. */
     canEdit?: boolean;
-    isEditing: boolean;
+    mode?: CardInteractionMode;
+    onSelect?: () => void;
     onEditing: () => void;
     onEditingClear: () => void;
     onPermissionDenied?: () => void;
@@ -23,7 +27,8 @@ type UseTableCardOptions<T extends BoardTable> = {
 export function useTableCard<T extends BoardTable>({
     table,
     canEdit = true,
-    isEditing,
+    mode = "idle",
+    onSelect,
     onEditing,
     onEditingClear,
     onPermissionDenied = noop,
@@ -32,6 +37,10 @@ export function useTableCard<T extends BoardTable>({
     onDelete,
     onGeometryChange,
 }: UseTableCardOptions<T>) {
+    const isSelected = mode === "selected";
+    const isContentEditing = mode === "editing";
+    const isActive = mode !== "idle";
+
     const [source, setSource] = useState<TableSource>(table.source);
     const [cardState, setCardState] = useState({
         x: table.x,
@@ -47,7 +56,7 @@ export function useTableCard<T extends BoardTable>({
         source: table.source,
     });
     if (
-        !isEditing
+        !isActive
         && (
             syncedPosition.x !== table.x
             || syncedPosition.y !== table.y
@@ -71,12 +80,9 @@ export function useTableCard<T extends BoardTable>({
         });
         setSource(table.source);
     }
-    const [dragHandlePressed, setDragHandlePressed] = useState(false);
     const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
     const sourceRef = useRef(source);
     const cardStateRef = useRef(cardState);
-    const lastTapRef = useRef(0);
-    // 카드 내부에서 드래그하여 카드 외부에서 Pointer up 이벤트가 발생한 경우 내용 저장을 방지하기 위한 Ref
 
     useEffect(() => {
         sourceRef.current = source;
@@ -113,33 +119,40 @@ export function useTableCard<T extends BoardTable>({
         onEditing();
     };
 
-    const handleDoubleTap = (event: ReactPointerEvent<HTMLDivElement>) => {
-        if (event.pointerType !== "touch") {
-            return;
-        }
-        
-        const currentTime = event.timeStamp;
-        const isDoubleTap = 
-            currentTime - lastTapRef.current > 80 && 
-            currentTime - lastTapRef.current < 300;
-        lastTapRef.current = currentTime;
-        if (isDoubleTap) {
-            editTable();
-        }
-    };
-
-    useOutsideCardPress(isEditing, `.table-rnd-${table.id}`, (startedOutside) => {
+    useOutsideCardPress(isActive, `.table-rnd-${table.id}`, (startedOutside) => {
         if (startedOutside) {
             saveTable();
             onEditingClear();
         }
     });
 
-    const handleTablePress = (event: ReactMouseEvent<HTMLDivElement>) => {
-        event.stopPropagation();
-    };
+    useCardKeyboard({
+        enabled: isActive && !deleteDialogOpen,
+        onEscape: () => {
+            if (isContentEditing && onSelect) {
+                if (table.id > 0) {
+                    saveTable();
+                }
+                onSelect();
+                return;
+            }
+            saveTable();
+            onEditingClear();
+        },
+        onEnter: isSelected ? editTable : undefined,
+        // 셀 편집 중 Escape는 먼저 테이블 엔진의 셀 취소로 넘긴다.
+        escapeIgnoreSelector: isContentEditing ? "input, textarea" : undefined,
+    });
+
+    const gesture = useCardPointerGesture({
+        mode,
+        canEdit,
+        onSelect: () => onSelect?.(),
+        onEdit: editTable,
+    });
 
     const handleDragStop = (_event: RndDragEvent, data: DraggableData) => {
+        gesture.trackDrag(data);
         const next = { ...cardStateRef.current, x: data.x, y: data.y };
         cardStateRef.current = next;
         setCardState(next);
@@ -165,15 +178,15 @@ export function useTableCard<T extends BoardTable>({
     };
 
     return {
+        isSelected,
+        isContentEditing,
+        isActive,
         source,
         setSource,
         cardState,
-        dragHandlePressed,
-        setDragHandlePressed,
         deleteDialogOpen,
         editTable,
-        handleDoubleTap,
-        handleTablePress,
+        gesture,
         handleDragStop,
         handleResizeStop,
         openDeleteDialog: () => {

@@ -3,6 +3,7 @@
 import { Rnd } from "react-rnd";
 import { noop } from "../../internal/noop";
 import type { TableCardData as BoardTable } from "@meldrift/core/cards";
+import type { CardInteractionMode } from "../../shared/card-interaction";
 import { useTableCard } from "./useTableCard";
 import { ACTIVE_CARD_Z, type SelectionOffset, type SelectionRect } from "@meldrift/core/cards";
 import ConfirmDialog from "../../shared/ConfirmDialog";
@@ -15,8 +16,9 @@ type TableCardProps<T extends BoardTable> = {
     zoom: number;
     /** 권한 개념이 없는 앱은 기본값을 그대로 쓴다. */
     canEdit?: boolean;
-    isEditing: boolean;
+    mode?: CardInteractionMode;
     groupOffset?: SelectionOffset;
+    onSelect?: () => void;
     onEditing: () => void;
     onEditingClear: () => void;
     onPermissionDenied?: () => void;
@@ -32,8 +34,9 @@ export default function TableCard<T extends BoardTable>({
     table,
     zoom,
     canEdit = true,
-    isEditing,
+    mode = "idle",
     groupOffset,
+    onSelect,
     onEditing,
     onEditingClear,
     onPermissionDenied = noop,
@@ -45,15 +48,14 @@ export default function TableCard<T extends BoardTable>({
     onSendToBack,
 }: TableCardProps<T>) {
     const {
+        isSelected,
+        isContentEditing,
+        isActive,
         source,
         setSource,
         cardState,
-        dragHandlePressed,
-        setDragHandlePressed,
         deleteDialogOpen,
-        editTable,
-        handleDoubleTap,
-        handleTablePress,
+        gesture,
         handleDragStop,
         handleResizeStop,
         openDeleteDialog,
@@ -62,7 +64,8 @@ export default function TableCard<T extends BoardTable>({
     } = useTableCard({
         table,
         canEdit,
-        isEditing,
+        mode,
+        onSelect,
         onEditing,
         onEditingClear,
         onPermissionDenied,
@@ -73,54 +76,48 @@ export default function TableCard<T extends BoardTable>({
     });
     const minWidth = getTableCardMinWidth(source.columns.length);
     const minHeight = getTableCardMinHeight(source.rows);
+    const canDrag = isSelected && canEdit;
+
     return (
         <>
             <Rnd
-                data-editing={isEditing}
-                className={`table-rnd-${table.id} select-none rounded-xl ${isEditing ? "card-editing" : ""}`}
+                data-card-mode={mode}
+                data-card-active={isActive}
+                data-card-draggable={canDrag}
+                data-editing={isContentEditing}
+                className={`table-rnd-${table.id} select-none rounded-xl ${isSelected ? "card-selected" : ""}`}
                 style={{
-                    zIndex: isEditing ? ACTIVE_CARD_Z : table.z,
+                    zIndex: isActive ? ACTIVE_CARD_Z : table.z,
                     translate: groupOffset ? `${groupOffset.x}px ${groupOffset.y}px` : undefined,
                 }}
                 position={{ x: cardState.x, y: cardState.y }}
                 size={{ width: Math.max(cardState.width, minWidth), height: Math.max(cardState.height, minHeight) }}
                 bounds="parent"
                 scale={zoom}
-                dragHandleClassName="table-drag-handle"
-                disableDragging={!isEditing || !canEdit}
-                enableResizing={isEditing}
+                disableDragging={!canDrag}
+                enableResizing={canDrag}
                 minWidth={minWidth}
                 minHeight={minHeight}
+                onDragStart={gesture.handleDragStart}
                 onDrag={handleDragStop}
                 onDragStop={handleDragStop}
+                onResizeStart={gesture.markDragged}
                 onResize={handleResizeStop}
                 onResizeStop={handleResizeStop}
             >
                 <div
-                    className="relative h-full w-full overflow-hidden rounded-xl"
-                    onClick={handleTablePress}
-                    onDoubleClick={editTable}
-                    onPointerDown={handleDoubleTap}
+                    className={`relative h-full w-full overflow-hidden rounded-xl ${isContentEditing ? "shadow-xl" : ""}`}
+                    {...(isContentEditing ? {} : gesture.pointerHandlers)}
                 >
-                    <TableGrid source={source} isEditing={isEditing} onChange={setSource} />
-
-                    {isEditing && (
-                        <div
-                            className="table-drag-handle absolute bottom-2 left-1/2 z-20 flex h-5 w-24 -translate-x-1/2 cursor-grab items-center justify-center rounded-full active:cursor-grabbing"
-                            onPointerDown={() => setDragHandlePressed(true)}
-                            onPointerUp={() => setDragHandlePressed(false)}
-                            onPointerCancel={() => setDragHandlePressed(false)}
-                            onPointerLeave={() => setDragHandlePressed(false)}
-                        >
-                            <div className={`h-1.5 w-24 rounded-full transition ${dragHandlePressed ? "bg-black/70" : "bg-black/25"}`} />
-                        </div>
-                    )}
-
+                    <div inert={!isContentEditing} className="h-full w-full">
+                        <TableGrid source={source} isEditing={isContentEditing} onChange={setSource} />
+                    </div>
                 </div>
             </Rnd>
 
-            {isEditing && (
+            {isActive && (
                 <TableToolBar
+                    layerDisabled={table.id < 0}
                     onBringToFront={onBringToFront}
                     onSendToBack={onSendToBack}
                     onDelete={openDeleteDialog}

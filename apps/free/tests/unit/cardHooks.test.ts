@@ -38,9 +38,9 @@ describe("카드 훅", () => {
 
     it("모든 카드 종류의 드래그·리사이즈 종료 시 위치와 크기를 별도로 전달한다", () => {
         const onGeometryChange = { memo: vi.fn(), image: vi.fn(), mermaid: vi.fn(), table: vi.fn() };
-        const common = { isEditing: true, onEditing: vi.fn(), onEditingClear: vi.fn(), onUpdate: vi.fn(), onInsert: vi.fn(), onDelete: vi.fn() };
+        const common = { mode: "editing" as const, onEditing: vi.fn(), onEditingClear: vi.fn(), onUpdate: vi.fn(), onInsert: vi.fn(), onDelete: vi.fn() };
         const { result } = renderHook(() => ({
-            memo: useMemoCard({ memo, isFocused: true, onFocus: vi.fn(), onFocusClear: vi.fn(), ...common, onGeometryChange: onGeometryChange.memo }),
+            memo: useMemoCard({ memo, onFocus: vi.fn(), ...common, onGeometryChange: onGeometryChange.memo }),
             image: useImageCard({ image, ...common, onGeometryChange: onGeometryChange.image }),
             mermaid: useMermaidCard({ mermaid, ...common, onGeometryChange: onGeometryChange.mermaid }),
             table: useTableCard({ table, ...common, onGeometryChange: onGeometryChange.table }),
@@ -59,11 +59,11 @@ describe("카드 훅", () => {
     describe("useMemoCard 동작", () => {
         const setup = (overrides: Partial<Parameters<typeof useMemoCard>[0]> = {}) => {
             const callbacks = {
-                onEditing: vi.fn(), onEditingClear: vi.fn(), onFocus: vi.fn(), onFocusClear: vi.fn(),
+                onEditing: vi.fn(), onEditingClear: vi.fn(), onFocus: vi.fn(),
                 onInsert: vi.fn(), onUpdate: vi.fn(), onDelete: vi.fn(),
             };
             const hook = renderHook(() => useMemoCard({
-                memo, isEditing: true, isFocused: true, ...callbacks, ...overrides,
+                memo, mode: "editing" as const, ...callbacks, ...overrides,
             }));
             return { ...hook, ...callbacks };
         };
@@ -110,12 +110,14 @@ describe("카드 훅", () => {
             const onUpdate = vi.fn();
             const onEditingClear = vi.fn();
             const { result } = renderHook(() => useImageCard({
-                image, isEditing: true, onEditing: vi.fn(), onEditingClear,
+                image, mode: "selected" as const, onSelect: vi.fn(), onEditingClear,
                 onUpdate, onDelete: vi.fn(),
             }));
             act(() => result.current.handleDragStop({} as never, { x: 50.6, y: 60.4 } as never));
-            act(() => dispatchBoardPress("pointerup"));
-            act(() => vi.runAllTimers());
+            act(() => {
+                dispatchBoardPress("pointerdown");
+                dispatchBoardPress("pointerup");
+            });
             expect(onUpdate).toHaveBeenCalledWith(2, 5, 51, 60, 400, 300);
             expect(onEditingClear).toHaveBeenCalledOnce();
         });
@@ -123,7 +125,7 @@ describe("카드 훅", () => {
         it("식별자로 이미지를 삭제한다", () => {
             const onDelete = vi.fn();
             const { result } = renderHook(() => useImageCard({
-                image, isEditing: true, onEditing: vi.fn(), onEditingClear: vi.fn(),
+                image, mode: "selected" as const, onSelect: vi.fn(), onEditingClear: vi.fn(),
                 onUpdate: vi.fn(), onDelete,
             }));
             act(() => result.current.confirmDelete());
@@ -136,7 +138,7 @@ describe("카드 훅", () => {
             const onInsert = vi.fn();
             const onEditingClear = vi.fn();
             const { result } = renderHook(() => useMermaidCard({
-                mermaid: { ...mermaid, id: -3 }, isEditing: true,
+                mermaid: { ...mermaid, id: -3 }, mode: "editing" as const,
                 onEditing: vi.fn(), onEditingClear,
                 onInsert, onUpdate: vi.fn(), onDelete: vi.fn(),
             }));
@@ -153,7 +155,7 @@ describe("카드 훅", () => {
         it("누르기가 카드 안에서 시작되면 저장하지 않는다", () => {
             const onUpdate = vi.fn();
             renderHook(() => useMermaidCard({
-                mermaid, isEditing: true, onEditing: vi.fn(), onEditingClear: vi.fn(),
+                mermaid, mode: "editing" as const, onEditing: vi.fn(), onEditingClear: vi.fn(),
                 onInsert: vi.fn(), onUpdate, onDelete: vi.fn(),
             }));
             const card = document.createElement("div");
@@ -169,7 +171,7 @@ describe("카드 훅", () => {
         it("추가된 행에 필요한 최소 높이보다 작게 줄이거나 저장하지 않는다", () => {
             const onUpdate = vi.fn();
             const { result } = renderHook(() => useTableCard({
-                table, isEditing: true, onEditing: vi.fn(), onEditingClear: vi.fn(),
+                table, mode: "editing" as const, onEditing: vi.fn(), onEditingClear: vi.fn(),
                 onInsert: vi.fn(), onUpdate, onDelete: vi.fn(),
             }));
             const source = {
@@ -191,7 +193,7 @@ describe("카드 훅", () => {
         it("저장된 표를 최신 소스와 변경된 위치·크기로 갱신한다", () => {
             const onUpdate = vi.fn();
             const { result } = renderHook(() => useTableCard({
-                table, isEditing: true, onEditing: vi.fn(), onEditingClear: vi.fn(),
+                table, mode: "editing" as const, onEditing: vi.fn(), onEditingClear: vi.fn(),
                 onInsert: vi.fn(), onUpdate, onDelete: vi.fn(),
             }));
             const source = { columns: [{ id: "new", name: "New" }], rows: [] };
@@ -212,7 +214,7 @@ describe("카드 훅", () => {
             const onDelete = vi.fn();
             const onEditingClear = vi.fn();
             const { result } = renderHook(() => useTableCard({
-                table, isEditing: true, onEditing: vi.fn(), onEditingClear,
+                table, mode: "editing" as const, onEditing: vi.fn(), onEditingClear,
                 onInsert: vi.fn(), onUpdate, onDelete,
             }));
             const dialog = document.createElement("div");

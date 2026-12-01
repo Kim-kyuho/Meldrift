@@ -80,15 +80,38 @@ async function openBoard(page: Page) {
 }
 
 async function saveEditingCard(page: Page) {
-    const card = page.locator(".card-editing");
-    const box = (await card.boundingBox())!;
-    await page.mouse.click(box.x + box.width / 2, Math.max(5, box.y - 40));
+    const card = page.locator('[data-card-active="true"]');
+    await expect(card).toHaveCount(1);
+    // 가운데에 겹쳐 생성된 다른 카드(예: 메모 위의 이미지)를 클릭해 다시 선택하지 않도록 빈 보드 좌표를 찾는다.
+    const point = await page.evaluate(() => {
+        const scrollLayer = document.querySelector(".board-scroll-layer");
+        const rect = scrollLayer?.getBoundingClientRect();
+        if (!rect) {
+            return { x: 20, y: 80 };
+        }
+        const candidates = [
+            { x: rect.left + rect.width / 2, y: rect.top + 80 },
+            { x: rect.left + 80, y: rect.top + 80 },
+            { x: rect.right - 80, y: rect.top + 80 },
+            { x: rect.left + 80, y: rect.bottom - 80 },
+            { x: rect.right - 80, y: rect.bottom - 80 },
+        ];
+        for (const candidate of candidates) {
+            const target = document.elementFromPoint(candidate.x, candidate.y);
+            if (target?.closest(".board-scroll-layer") && !target.closest('[class*="-rnd-"], .board-toolbar, button')) {
+                return candidate;
+            }
+        }
+        return { x: rect.left + 20, y: rect.top + 80 };
+    });
+    await page.mouse.click(point.x, point.y);
     await expect(card).toHaveCount(0);
 }
 
 async function createMemo(page: Page, text: string) {
     await getBoardToolButton(page, "lucide-square-pen").click();
-    await page.locator('.card-editing [contenteditable="true"]').fill(text);
+    await page.locator('[data-card-mode="selected"]').dblclick();
+    await page.locator('[data-editing="true"] [contenteditable="true"]').fill(text);
     await saveEditingCard(page);
 }
 
@@ -106,7 +129,7 @@ test("로컬 저장 후 디바운스로 SQLite를 업로드하고 새로고침 �
         name: "snapshot.png", mimeType: "image/png",
         buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aX1kAAAAASUVORK5CYII=", "base64"),
     });
-    await expect(page.locator(".card-editing img")).toBeVisible();
+    await expect(page.locator(".card-selected img")).toBeVisible();
     await saveEditingCard(page);
     await expect.poll(() => server.uploads.length, { timeout: 10000 }).toBe(baseline + 2);
     await page.reload();
@@ -142,7 +165,7 @@ test("서버 리비전을 초기화하지 않고 현재 보드를 내보내고 �
     const chooser = await chooserPromise;
     page.once("dialog", (dialog) => dialog.accept());
     await chooser.setFiles(filePath);
-    await expect(page.getByText("Original imported memo", { exact: true })).toBeVisible();
+    await expect(page.getByText("Original imported memo", { exact: true })).toBeVisible({ timeout: 10000 });
     await expect(page.getByText("Replacement with the same ID", { exact: true })).toHaveCount(0);
     await expect(page.getByRole("status").filter({ hasText: /^Saved locally$/ })).toBeVisible();
     await expect(page.getByRole("status").filter({ hasText: /^Saved$/ })).toBeVisible({ timeout: 10000 });

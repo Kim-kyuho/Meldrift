@@ -51,6 +51,7 @@ import TutorialGuide, { TutorialLinkZones } from "../guide/TutorialGuide";
 import type { BoardHelpOptions, BoardTutorialOptions } from "../guide/board-guide";
 import { useIsMobile } from "../../shared/useIsMobile";
 import { useCompactViewport } from "../../shared/useCompactViewport";
+import type { ActiveCardState, CardInteractionMode } from "../../shared/card-interaction";
 import BoardSplitLayout from "../markdown/BoardSplitLayout";
 import { useLinearMarkdownDraft } from "../markdown/useLinearMarkdownDraft";
 import PresenceBar from "../collaboration/PresenceBar";
@@ -140,6 +141,8 @@ export default function BoardWorkspace({
     const [boardMessage, setBoardMessage] = useState("");
     const [contentVersion, setContentVersion] = useState(0);
     const [drawingInputActive, setDrawingInputActive] = useState(false);
+    const [activeCard, setActiveCard] = useState<ActiveCardState>(null);
+    const clearSelectionRef = useRef<() => void>(() => {});
     const showPermissionMessage = () => {
         setBoardMessage(permissionMessage);
     };
@@ -173,9 +176,7 @@ export default function BoardWorkspace({
         imageInputRef,
         images,
         setImages,
-        editingImageId,
         uploadingImage,
-        setEditingImageId,
         handleImageUploadClick,
         handleUploadImage,
         handleDropImageFiles,
@@ -188,13 +189,15 @@ export default function BoardWorkspace({
         cardLocationRef,
         getTopmostZ,
         setMessage: setBoardMessage,
+        onImageCreated: (imageId) => {
+            setActiveCard({ type: "image", id: imageId, mode: "selected" });
+            clearSelectionRef.current();
+        },
     });
 
     const {
         memos,
         setMemos,
-        editingMemoId,
-        setEditingMemoId,
         handleCreateTempMemo,
         handleInsertMemo,
         handleUpdateMemo,
@@ -210,7 +213,6 @@ export default function BoardWorkspace({
     const {
         memoMessage,
         setMemoMessage,
-        focusedMemoId,
         setFocusedMemoId,
         focusMemoById,
         focusMemoByOrder,
@@ -254,8 +256,6 @@ export default function BoardWorkspace({
     const {
         mermaids,
         setMermaids,
-        editingMermaidId,
-        setEditingMermaidId,
         handleCreateTempMermaid,
         handleInsertMermaid,
         handleUpdateMermaid,
@@ -271,8 +271,6 @@ export default function BoardWorkspace({
     const {
         tables,
         setTables,
-        editingTableId,
-        setEditingTableId,
         handleCreateTempTable,
         handleInsertTable,
         handleUpdateTable,
@@ -353,16 +351,15 @@ export default function BoardWorkspace({
         initialStrokes: mappedStrokes,
     });
 
-    const isEditing =
-        editingMemoId !== null ||
-        editingImageId !== null ||
-        editingMermaidId !== null ||
-        editingTableId !== null;
+    const isCardActive = activeCard !== null;
+    const isContentEditing = activeCard?.mode === "editing";
+    const cardModeOf = (type: CardType, id: number): CardInteractionMode =>
+        activeCard && activeCard.type === type && activeCard.id === id ? activeCard.mode : "idle";
 
     const isMobile = useIsMobile();
     const isCompactViewport = useCompactViewport();
     // 데스크톱 다이어그램 편집 패널은 메모 순서 패널과 같은 자리를 쓰므로, 편집하는 동안 메모 순서 패널을 가린다.
-    const mermaidEditorPanelOpen = editingMermaidId !== null && !isMobile;
+    const mermaidEditorPanelOpen = activeCard?.type === "mermaid" && activeCard.mode === "editing" && !isMobile;
 
     const {
         boardPanning,
@@ -370,7 +367,7 @@ export default function BoardWorkspace({
         handleBoardPanMove,
         handleBoardPanEnd,
     } = useBoardScroll({
-        cardEditing: isEditing,
+        cardEditing: isContentEditing,
         boardScrollRef: cardLocationRef,
     });
 
@@ -465,7 +462,11 @@ export default function BoardWorkspace({
     const displayMermaids = displaySnapshot.mermaids;
     const displayTables = displaySnapshot.tables;
 
-    const selectionActive = selectionMode && !isEditing && !hasPendingAiCards && !hasPendingMarkdownDraft;
+    useEffect(() => {
+        clearSelectionRef.current = handleClearSelection;
+    }, [handleClearSelection]);
+
+    const selectionActive = selectionMode && !isCardActive && !hasPendingAiCards && !hasPendingMarkdownDraft;
     const cardsSelected = selectionActive && selectedCards.length > 0;
     const groupOffset = selectionOffset ? clampSelectionOffset(selectionOffset) : null;
     const selectedCardKeys = useMemo(
@@ -530,7 +531,7 @@ export default function BoardWorkspace({
         ],
     ), [displayMemos, displayImages, displayMermaids, displayTables, groupOffsetOf]);
 
-    const savePaused = isEditing || drawingMode || hasPendingAiCards || hasPendingMarkdownDraft;
+    const savePaused = isCardActive || drawingMode || hasPendingAiCards || hasPendingMarkdownDraft;
     const pointerActive = useBoardPointerActive(cardLocationRef);
     const applyContent = useCallback((next: BoardContent) => {
         setMemos(next.memos);
@@ -539,10 +540,7 @@ export default function BoardWorkspace({
         setTables(next.tables);
         setStrokes(next.strokes);
         setContentVersion((version) => version + 1);
-        setEditingMemoId(null);
-        setEditingImageId(null);
-        setEditingMermaidId(null);
-        setEditingTableId(null);
+        setActiveCard(null);
         setFocusedMemoId(null);
         handleClearSelection();
     }, [
@@ -551,10 +549,6 @@ export default function BoardWorkspace({
         setMermaids,
         setTables,
         setStrokes,
-        setEditingMemoId,
-        setEditingImageId,
-        setEditingMermaidId,
-        setEditingTableId,
         setFocusedMemoId,
         handleClearSelection,
     ]);
@@ -577,7 +571,7 @@ export default function BoardWorkspace({
         }
     }, [initialSnapshot, resetHistory, applyContent]);
     const historyBlocked = !canEditCard
-        || isEditing
+        || isCardActive
         || pointerActive
         || drawingInputActive
         || draggingMemoId !== null
@@ -600,7 +594,12 @@ export default function BoardWorkspace({
         live,
         memos, images, mermaids, tables, strokes,
         setMemos, setImages, setMermaids, setTables, setStrokes,
-        editingIds: { memo: editingMemoId, image: editingImageId, mermaid: editingMermaidId, table: editingTableId },
+        editingIds: {
+            memo: activeCard?.type === "memo" ? activeCard.id : null,
+            image: activeCard?.type === "image" ? activeCard.id : null,
+            mermaid: activeCard?.type === "mermaid" ? activeCard.id : null,
+            table: activeCard?.type === "table" ? activeCard.id : null,
+        },
         selectedCards,
         groupOffset,
         draggingMemoId,
@@ -692,15 +691,53 @@ export default function BoardWorkspace({
 
     const handleOpenMarkdownView = () => {
         setMenuOpen(false);
-        setEditingMemoId(null);
-        setEditingImageId(null);
-        setEditingMermaidId(null);
-        setEditingTableId(null);
+        setActiveCard(null);
         handleClearSelection();
         if (drawingMode) {
             handleToggleDrawingMode();
         }
         setMarkdownViewOpen(true);
+    };
+
+    const activateCard = useCallback((type: CardType, id: number, mode: "selected" | "editing") => {
+        if (!canEditCanvas) {
+            if (mode === "editing") {
+                setBoardMessage(
+                    hasPendingMarkdownDraft
+                        ? "Apply or discard your Markdown changes first."
+                        : permissionMessage,
+                );
+            }
+            return;
+        }
+        if (activeCard?.type === type && activeCard.id === id) {
+            setActiveCard({ type, id, mode });
+            return;
+        }
+        collab.requestEdit(type, id, () => {
+            setActiveCard({ type, id, mode });
+            handleClearSelection();
+        });
+    }, [activeCard, canEditCanvas, collab, handleClearSelection, hasPendingMarkdownDraft, permissionMessage]);
+
+    const clearActiveCard = useCallback((type: CardType, id: number) => {
+        setActiveCard((prev) => (prev && prev.type === type && prev.id === id ? null : prev));
+    }, []);
+
+    const createTempMemo = () => {
+        const tempId = handleCreateTempMemo();
+        setActiveCard({ type: "memo", id: tempId, mode: "selected" });
+        handleClearSelection();
+    };
+    const createTempTable = () => {
+        const tempId = handleCreateTempTable();
+        setActiveCard({ type: "table", id: tempId, mode: "selected" });
+        handleClearSelection();
+    };
+    const createTempMermaid = () => {
+        const tempId = handleCreateTempMermaid();
+        setActiveCard({ type: "mermaid", id: tempId, mode: "selected" });
+        handleClearSelection();
     };
 
     const closeModePanels = () => {
@@ -728,15 +765,15 @@ export default function BoardWorkspace({
     });
 
     useBoardShortcuts({
-        enabled: !interactionLocked && !isEditing && !menuOpen && !markdownViewOpen && !reorderOpen && !aiPanelOpen,
+        enabled: !interactionLocked && !isCardActive && !menuOpen && !markdownViewOpen && !reorderOpen && !aiPanelOpen,
         actions: {
             "1": toggleSelection,
             "2": toggleDrawing,
             ...(!drawingMode && !cardsSelected ? {
-                m: withPermission(handleCreateTempMemo),
+                m: withPermission(createTempMemo),
                 i: withPermission(handleImageUploadClick),
-                t: withPermission(handleCreateTempTable),
-                d: withPermission(handleCreateTempMermaid),
+                t: withPermission(createTempTable),
+                d: withPermission(createTempMermaid),
             } : {}),
         },
     });
@@ -793,7 +830,9 @@ export default function BoardWorkspace({
                         onAddTableToSection={linearMarkdown.addTableToSection}
                         onAddMermaidToSection={linearMarkdown.addMermaidToSection}
                         onAddImageToSection={linearMarkdown.addImageToSection}
+                        onDeleteAttachment={linearMarkdown.deleteAttachment}
                         onReorderSection={linearMarkdown.reorderSection}
+                        onReorderSectionAttachments={linearMarkdown.reorderSectionAttachments}
                         onFocusMemo={focusMemoById}
                     />
                 ) : null}
@@ -822,7 +861,7 @@ export default function BoardWorkspace({
                 <HelpOverlay
                     guide={help.guide}
                     autoOpen={help.autoOpen}
-                    launcherAllowed={!menuOpen && !reorderOpen && !isEditing && !markdownViewOpen}
+                    launcherAllowed={!menuOpen && !reorderOpen && !isCardActive && !markdownViewOpen}
                     closeOverlays={closeOverlays}
                     onStartTutorial={() => help.onStartTutorial(snapshot)}
                 />
@@ -831,7 +870,7 @@ export default function BoardWorkspace({
                 <TutorialGuide
                     tutorial={tutorial}
                     snapshot={snapshot}
-                    isEditing={isEditing}
+                    isEditing={isCardActive}
                     markdownViewOpen={markdownViewOpen}
                     boardZoom={boardZoom}
                     cornerLinks={cornerLinks}
@@ -856,7 +895,7 @@ export default function BoardWorkspace({
                 onRedo={redo}
             />
             <BoardToolBar
-                cardEditing={isEditing || drawingMode || cardsSelected}
+                cardEditing={isCardActive || drawingMode || cardsSelected}
                 drawingMode={drawingMode}
                 selectionMode={selectionMode}
                 searchBarOpen={searchBarOpen}
@@ -866,10 +905,10 @@ export default function BoardWorkspace({
                 setMenuOpen={setMenuOpen}
                 setSearchBarOpen={setSearchBarOpen}
                 setBoardNavigatorOpen={setBoardNavigatorOpen}
-                onMemoCreateClick={withPermission(handleCreateTempMemo)}
+                onMemoCreateClick={withPermission(createTempMemo)}
                 onImageUploadClick={withPermission(handleImageUploadClick)}
-                onMermaidCreateClick={withPermission(handleCreateTempMermaid)}
-                onTableCreateClick={withPermission(handleCreateTempTable)}
+                onMermaidCreateClick={withPermission(createTempMermaid)}
+                onTableCreateClick={withPermission(createTempTable)}
                 onDrawingToggleClick={toggleDrawing}
                 onSelectionToggleClick={toggleSelection}
             />
@@ -1026,23 +1065,12 @@ export default function BoardWorkspace({
                                     key={`${contentVersion}:${image.imageId}:${collab.versionOf("image", image.syncId)}`}
                                     image={image}
                                     zoom={boardZoom}
-                                    isEditing={editingImageId === image.imageId}
+                                    canEdit={canEditCanvas}
+                                    mode={cardModeOf("image", image.imageId)}
                                     groupOffset={groupOffsetOf("image", image.imageId)}
-                                    onEditing={() => {
-                                        if (!canEditCanvas) {
-                                            showCanvasBlockedMessage();
-                                            return;
-                                        }
-                                        collab.requestEdit("image", image.imageId, () => {
-                                            setEditingImageId(image.imageId);
-                                            handleClearSelection();
-                                            setEditingMemoId(null);
-                                            setEditingMermaidId(null);
-                                            setEditingTableId(null);
-                                            setFocusedMemoId(null);
-                                        });
-                                    }}
-                                    onEditingClear={() => setEditingImageId(null)}
+                                    onSelect={() => activateCard("image", image.imageId, "selected")}
+                                    onEditingClear={() => clearActiveCard("image", image.imageId)}
+                                    onPermissionDenied={showCanvasBlockedMessage}
                                     onUpdate={handleUpdateImage}
                                     onGeometryChange={(geometry) => handleGeometryChange("image", image.imageId, geometry)}
                                     onDelete={handleDeleteImage}
@@ -1056,25 +1084,12 @@ export default function BoardWorkspace({
                                     memo={memo}
                                     zoom={boardZoom}
                                     canEdit={canEditCanvas}
-                                    isEditing={editingMemoId === memo.id}
-                                    isFocused={focusedMemoId === memo.id}
+                                    mode={cardModeOf("memo", memo.id)}
                                     groupOffset={groupOffsetOf("memo", memo.id)}
                                     onFocus={() => setFocusedMemoId(memo.id)}
-                                    onFocusClear={() => setFocusedMemoId(null)}
-                                    onEditing={() => {
-                                        if (!canEditCanvas) {
-                                            showCanvasBlockedMessage();
-                                            return;
-                                        }
-                                        collab.requestEdit("memo", memo.id, () => {
-                                            setEditingMemoId(memo.id);
-                                            handleClearSelection();
-                                            setEditingImageId(null);
-                                            setEditingMermaidId(null);
-                                            setEditingTableId(null);
-                                        });
-                                    }}
-                                    onEditingClear={() => setEditingMemoId(null)}
+                                    onSelect={() => activateCard("memo", memo.id, "selected")}
+                                    onEditing={() => activateCard("memo", memo.id, "editing")}
+                                    onEditingClear={() => clearActiveCard("memo", memo.id)}
                                     onPermissionDenied={showCanvasBlockedMessage}
                                     onInsert={handleInsertMemo}
                                     onUpdate={handleUpdateMemo}
@@ -1090,23 +1105,11 @@ export default function BoardWorkspace({
                                     mermaid={mermaid}
                                     zoom={boardZoom}
                                     canEdit={canEditCanvas}
-                                    isEditing={editingMermaidId === mermaid.id}
+                                    mode={cardModeOf("mermaid", mermaid.id)}
                                     groupOffset={groupOffsetOf("mermaid", mermaid.id)}
-                                    onEditing={() => {
-                                        if (!canEditCanvas) {
-                                            showCanvasBlockedMessage();
-                                            return;
-                                        }
-                                        collab.requestEdit("mermaid", mermaid.id, () => {
-                                            setEditingMermaidId(mermaid.id);
-                                            handleClearSelection();
-                                            setEditingMemoId(null);
-                                            setEditingImageId(null);
-                                            setEditingTableId(null);
-                                            setFocusedMemoId(null);
-                                        });
-                                    }}
-                                    onEditingClear={() => setEditingMermaidId(null)}
+                                    onSelect={() => activateCard("mermaid", mermaid.id, "selected")}
+                                    onEditing={() => activateCard("mermaid", mermaid.id, "editing")}
+                                    onEditingClear={() => clearActiveCard("mermaid", mermaid.id)}
                                     onPermissionDenied={showCanvasBlockedMessage}
                                     onInsert={handleInsertMermaid}
                                     onUpdate={handleUpdateMermaid}
@@ -1122,23 +1125,11 @@ export default function BoardWorkspace({
                                     table={table}
                                     zoom={boardZoom}
                                     canEdit={canEditCanvas}
-                                    isEditing={editingTableId === table.id}
+                                    mode={cardModeOf("table", table.id)}
                                     groupOffset={groupOffsetOf("table", table.id)}
-                                    onEditing={() => {
-                                        if (!canEditCanvas) {
-                                            showCanvasBlockedMessage();
-                                            return;
-                                        }
-                                        collab.requestEdit("table", table.id, () => {
-                                            setEditingTableId(table.id);
-                                            handleClearSelection();
-                                            setEditingMemoId(null);
-                                            setEditingImageId(null);
-                                            setEditingMermaidId(null);
-                                            setFocusedMemoId(null);
-                                        });
-                                    }}
-                                    onEditingClear={() => setEditingTableId(null)}
+                                    onSelect={() => activateCard("table", table.id, "selected")}
+                                    onEditing={() => activateCard("table", table.id, "editing")}
+                                    onEditingClear={() => clearActiveCard("table", table.id)}
                                     onPermissionDenied={showCanvasBlockedMessage}
                                     onInsert={handleInsertTable}
                                     onUpdate={handleUpdateTable}

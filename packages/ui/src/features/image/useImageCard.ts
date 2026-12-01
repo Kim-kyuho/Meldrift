@@ -1,14 +1,16 @@
 import {
-    MouseEvent as ReactMouseEvent,
-    PointerEvent as ReactPointerEvent,
     useCallback,
     useEffect,
     useRef,
     useState,
 } from "react";
 import { useOutsideCardPress } from "../../shared/useOutsideCardPress";
+import { useCardPointerGesture } from "../../shared/useCardPointerGesture";
+import { useCardKeyboard } from "../../shared/useCardKeyboard";
+import type { CardInteractionMode } from "../../shared/card-interaction";
 import { DraggableData, RndDragEvent, RndResizeCallback } from "react-rnd";
 import type { SelectionRect } from "@meldrift/core/cards";
+import { noop } from "../../internal/noop";
 
 export interface ImageCardData {
     imageId: number;
@@ -26,9 +28,11 @@ export interface ImageCardData {
 
 type UseImageCardOptions = {
     image: ImageCardData;
-    isEditing: boolean;
-    onEditing: () => void;
+    canEdit?: boolean;
+    mode?: CardInteractionMode;
+    onSelect?: () => void;
     onEditingClear: () => void;
+    onPermissionDenied?: () => void;
     onUpdate: (
         imageId: number,
         boardId: number,
@@ -43,33 +47,51 @@ type UseImageCardOptions = {
 
 export function useImageCard({
     image,
-    isEditing,
-    onEditing,
+    canEdit = true,
+    mode = "idle",
+    onSelect,
     onEditingClear,
+    onPermissionDenied = noop,
     onUpdate,
     onDelete,
     onGeometryChange,
 }: UseImageCardOptions) {
+    // 이미지 카드는 콘텐츠 편집이 없으므로 selected 단일 활성 상태만 가진다.
+    const isSelected = mode !== "idle";
+
     const [imageState, setImageState] = useState({
         x: image.x,
         y: image.y,
         width: image.width,
         height: image.height,
     });
-    const [syncedPosition, setSyncedPosition] = useState({ x: image.x, y: image.y });
-    if (!isEditing && (syncedPosition.x !== image.x || syncedPosition.y !== image.y)) {
-        setSyncedPosition({ x: image.x, y: image.y });
-        setImageState((prev) => ({ ...prev, x: image.x, y: image.y }));
+    const [syncedPosition, setSyncedPosition] = useState({
+        x: image.x,
+        y: image.y,
+        width: image.width,
+        height: image.height,
+    });
+    if (
+        !isSelected
+        && (
+            syncedPosition.x !== image.x
+            || syncedPosition.y !== image.y
+            || syncedPosition.width !== image.width
+            || syncedPosition.height !== image.height
+        )
+    ) {
+        const nextFrame = { x: image.x, y: image.y, width: image.width, height: image.height };
+        setSyncedPosition(nextFrame);
+        setImageState(nextFrame);
     }
     const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
 
-    const lastImageTapRef = useRef(0);
     const imageStateRef = useRef(imageState);
 
     useEffect(() => {
         imageStateRef.current = imageState;
     }, [imageState]);
-    
+
     const saveImageDraft = useCallback(() => {
         const latestImageState = imageStateRef.current;
 
@@ -87,38 +109,30 @@ export function useImageCard({
         onUpdate,
     ]);
 
-    const editImage = () => {
-        onEditing();
-    };
-
-    const handleDoubleTap = (event: ReactPointerEvent<HTMLDivElement>) => {
-        if (event.pointerType !== "touch") {
-            return;
-        }
-
-        const currentTime = event.timeStamp;
-        const isDoubleTap = 
-            currentTime - lastImageTapRef.current > 80 && 
-            currentTime - lastImageTapRef.current < 300;
-        lastImageTapRef.current = currentTime;
-
-        if (isDoubleTap) {
-            editImage();
-        }
-    };
-
-    useOutsideCardPress(isEditing, `.image-rnd-${image.imageId}`, () => {
-        window.setTimeout(() => {
+    useOutsideCardPress(isSelected, `.image-rnd-${image.imageId}`, (startedOutside) => {
+        if (startedOutside) {
             saveImageDraft();
             onEditingClear();
-        }, 0);
+        }
     });
 
-    const handleImagePress = (event: ReactMouseEvent<HTMLDivElement>) => {
-        event.stopPropagation();
-    };
+    useCardKeyboard({
+        enabled: isSelected && !deleteDialogOpen,
+        onEscape: () => {
+            saveImageDraft();
+            onEditingClear();
+        },
+    });
+
+    const gesture = useCardPointerGesture({
+        mode: isSelected ? "selected" : "idle",
+        canEdit,
+        onSelect: () => onSelect?.(),
+        onEdit: canEdit ? undefined : onPermissionDenied,
+    });
 
     const handleDragStop = (_event: RndDragEvent, data: DraggableData) => {
+        gesture.trackDrag(data);
         const nextImageState = { ...imageStateRef.current, x: data.x, y: data.y };
         imageStateRef.current = nextImageState;
         setImageState(nextImageState);
@@ -152,11 +166,10 @@ export function useImageCard({
     };
 
     return {
+        isSelected,
         imageState,
         deleteDialogOpen,
-        editImage,
-        handleDoubleTap,
-        handleImagePress,
+        gesture,
         handleDragStop,
         handleResizeStop,
         openDeleteDialog,
