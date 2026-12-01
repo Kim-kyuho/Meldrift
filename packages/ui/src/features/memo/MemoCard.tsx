@@ -8,6 +8,7 @@ import { ACTIVE_CARD_Z, type SelectionOffset, type SelectionRect } from "@meldri
 import MemoEditor from "./MemoEditor";
 import type { MemoEditorHandle } from "./MemoEditor";
 import MemoToolBar from "./MemoToolBar";
+import { isMemoContentEmpty } from "./memo-content";
 
 type MemoCardProps = {
     memo: MemoCardData;
@@ -48,9 +49,6 @@ type MemoCardProps = {
     onBringToFront: () => void;
     onSendToBack: () => void;
 };
-
-const isMemoContentEmpty = (html: string) =>
-    html.replace(/<[^>]*>/g, "").replace(/&nbsp;/gi, " ").trim().length === 0;
 
 export default function MemoCard(props: MemoCardProps) {
     const {

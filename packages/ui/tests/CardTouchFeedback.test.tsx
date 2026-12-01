@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
 import MemoCard from "../src/features/memo/MemoCard";
+import { isMemoContentEmpty } from "../src/features/memo/memo-content";
 import TableCard from "../src/features/table/TableCard";
 import ImageCard from "../src/features/image/ImageCard";
 import MermaidCard from "../src/features/mermaid/MermaidCard";
@@ -348,6 +349,19 @@ describe("카드 2단계 클릭·터치 피드백", () => {
             expect(rndEditing.getAttribute("data-cancel")).toContain("g.node");
             expect(screen.getByRole("region", { name: "Mermaid editor" })).toBeInTheDocument();
             expect(container.querySelector(".mermaid-drag-handle")).toBeNull();
+        });
+    });
+
+    describe("isMemoContentEmpty", () => {
+        it("빈 HTML·공백 엔티티·일반 텍스트 및 긴 '<' 반복 입력을 선형 시간에 판별한다", () => {
+            expect(isMemoContentEmpty("")).toBe(true);
+            expect(isMemoContentEmpty("   \n\t ")).toBe(true);
+            expect(isMemoContentEmpty("<p><br></p>")).toBe(true);
+            expect(isMemoContentEmpty("<p>&nbsp;&#160;&#x00a0;\u200b</p>")).toBe(true);
+            expect(isMemoContentEmpty("<p>Hello</p>")).toBe(false);
+            expect(isMemoContentEmpty("<p>&lt;</p>")).toBe(false);
+            expect(isMemoContentEmpty("<p>&#160abc;</p>")).toBe(false);
+            expect(isMemoContentEmpty("<".repeat(100_000))).toBe(false);
         });
     });
 });
