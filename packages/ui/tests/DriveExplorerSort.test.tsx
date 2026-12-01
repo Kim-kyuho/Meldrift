@@ -65,6 +65,7 @@ function makeProjectState() {
         refresh: vi.fn(),
         openDocument: vi.fn(),
         create: vi.fn(),
+        uploadMarkdownFiles: vi.fn(),
         rename: vi.fn(),
         move: vi.fn(),
         trash: vi.fn(),

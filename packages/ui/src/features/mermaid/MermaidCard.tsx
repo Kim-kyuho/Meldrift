@@ -129,7 +129,9 @@ export default function MermaidCard({
         isEditing: isContentEditing,
         onSourceChange: setSource,
         cardSize: cardState,
-        autoFit: isContentEditing && canEdit,
+        // 새로 생성된 임시 카드는 selected 상태에서도 1:1 배율로 초기 크기를 맞춰
+        // 기본 480x360 크기에 확대된 배율이 고정되지 않게 한다.
+        autoFit: (isContentEditing || (isActive && mermaid.id < 0)) && canEdit,
         fitInitial: mermaid.id < 0,
         onFit: fitCard,
     });

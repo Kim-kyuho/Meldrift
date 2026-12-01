@@ -8,7 +8,7 @@ import { disconnectDriveSession, resumeDriveClient, startDriveSession } from "./
 import { clearDriveDraft, readDriveDraft, writeDriveDraft, type DriveDraft } from "./drive-drafts";
 import {
     createDriveEntry, listDriveChildren, moveDriveEntry, normalizeDriveName, openDriveDocument, openDriveWorkspace,
-    restoreDriveCanvas, saveDriveDocument, sortDriveFiles, type DriveWorkspace, type OpenDriveDocument,
+    restoreDriveCanvas, saveDriveDocument, sortDriveFiles, uploadDriveMarkdown, type DriveWorkspace, type OpenDriveDocument,
 } from "./drive-project";
 
 type Codec = Pick<BoardDatabaseClient, "encode" | "decode">;
@@ -340,6 +340,33 @@ export function useDriveProject(clientId: string | undefined, codec: Codec, sess
         });
     }
 
+    function uploadMarkdownFiles(files: File[]) {
+        if (!files.length) {
+            return Promise.resolve(false);
+        }
+
+        return run(async () => {
+            await keepDraft();
+            const current = requireSession();
+            const uploaded: DriveFile[] = [];
+            try {
+                for (const file of files) {
+                    uploaded.push(await uploadDriveMarkdown(current.client, folderId, file));
+                }
+            } finally {
+                if (uploaded.length > 0) {
+                    await readFolder(current, folderId).catch(() => {});
+                }
+            }
+
+            if (uploaded.length === 1) {
+                await openFile(current, uploaded[0], false);
+            } else if (uploaded.length > 1) {
+                setNotice(`Uploaded ${uploaded.length} Markdown files`);
+            }
+        });
+    }
+
     function rename(id: string, name: string) {
         return run(async () => {
             await keepDraft();
@@ -561,6 +588,7 @@ export function useDriveProject(clientId: string | undefined, codec: Codec, sess
         refresh,
         openDocument,
         create,
+        uploadMarkdownFiles,
         rename,
         move,
         trash,

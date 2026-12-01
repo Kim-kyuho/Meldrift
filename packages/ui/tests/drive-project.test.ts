@@ -5,6 +5,7 @@ import { driveFolderMimeType, type DriveClient, type DriveFile } from "../src/fe
 import type { DriveDraft } from "../src/features/explorer/drive-drafts";
 import {
     moveDriveEntry, openDriveDocument, openDriveWorkspace, PendingDriveCanvasError, saveDriveDocument, sortDriveFiles,
+    uploadDriveMarkdown,
 } from "../src/features/explorer/drive-project";
 
 const checksum = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
@@ -392,5 +393,38 @@ describe("Google Drive 워크스페이스 메인 폴더", () => {
         const opened = await openDriveWorkspace(f.client);
         expect(opened.root.id).toBe("ws-root");
         expect(opened.root.name).toBe("My Notes");
+    });
+});
+
+describe("Google Drive Markdown 파일 업로드", () => {
+    it("로컬 .md 파일을 지정 폴더에 업로드하고 바로 캔버스로 열 수 있다", async () => {
+        const f = fixture();
+        const file = new File(["# Uploaded Title\n\nHello Meldrift\n"], "guide.md", { type: "text/markdown" });
+
+        const uploaded = await uploadDriveMarkdown(f.client, "project", file);
+        expect(uploaded.name).toBe("guide.md");
+        expect(uploaded.parents).toEqual(["project"]);
+        expect(uploaded.mimeType).toBe("text/markdown");
+
+        const opened = await openDriveDocument(f.client, f.workspace, f.codec, uploaded);
+        expect(opened.draft.snapshot.memos).toHaveLength(1);
+        expect(opened.draft.snapshot.memos[0].content).toContain("Uploaded Title");
+    });
+
+    it("지원하지 않는 확장자·2 MiB 초과·잘못된 UTF-8 파일은 업로드하지 않고 차단한다", async () => {
+        const f = fixture();
+
+        await expect(uploadDriveMarkdown(f.client, "project", new File(["hello"], "note.txt", { type: "text/plain" })))
+            .rejects.toThrow("Only Markdown");
+
+        const oversized = new File([new Uint8Array(2 * 1024 * 1024 + 1)], "huge.md", { type: "text/markdown" });
+        await expect(uploadDriveMarkdown(f.client, "project", oversized))
+            .rejects.toThrow("2 MiB or smaller");
+
+        const invalidUtf8 = new File([new Uint8Array([0xff, 0xfe, 0xfd])], "broken.md", { type: "text/markdown" });
+        await expect(uploadDriveMarkdown(f.client, "project", invalidUtf8))
+            .rejects.toThrow("valid UTF-8");
+
+        expect(f.client.upload).not.toHaveBeenCalled();
     });
 });

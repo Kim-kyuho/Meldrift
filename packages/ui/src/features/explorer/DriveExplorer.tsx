@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useEffectEvent, useMemo, useRef, useState, type FormEvent } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import {
-    ArrowDownWideNarrow, ArrowLeft, ArrowUpNarrowWide, CloudOff, Database, Download, FilePlus2, Folder, FolderPlus,
-    PanelLeftClose, Pencil, RefreshCw, Trash2,
+    ArrowDownWideNarrow, ArrowLeft, ArrowUpNarrowWide, CloudOff, Database, Download, FilePlus2, FileUp, Folder,
+    FolderPlus, PanelLeftClose, Pencil, RefreshCw, Trash2,
 } from "lucide-react";
 import { defaultBoard } from "@meldrift/board-data/board-state";
 import { createBoardDatabase } from "@meldrift/board-data/browser-db/client";
@@ -122,6 +122,7 @@ export default function DriveExplorer({ homeHref, clientId, sessionEndpoint }: D
     const [prompt, setPrompt] = useState<Prompt | null>(null);
     const [name, setName] = useState("");
     const lastRootTapRef = useRef(0);
+    const uploadInputRef = useRef<HTMLInputElement>(null);
     const [codec] = useState(() => createBoardDatabase("meldrift-drive-codec", defaultBoard));
     useEffect(() => () => codec.close(), [codec]);
 
@@ -279,6 +280,18 @@ export default function DriveExplorer({ homeHref, clientId, sessionEndpoint }: D
         }
     }
 
+    async function handleMarkdownUpload(event: ChangeEvent<HTMLInputElement>) {
+        const files = Array.from(event.target.files ?? []);
+        event.target.value = "";
+        if (!files.length || actionsBlocked) {
+            return;
+        }
+        const uploaded = await project.uploadMarkdownFiles(files);
+        if (uploaded && files.length === 1) {
+            setFolderSelected(false);
+        }
+    }
+
     const namePrompt = action === "markdown" || action === "folder" || action === "rename";
     const folderName = project.folderId === root ? rootName : selectedEntry?.name;
     const connectLabel = project.expired ? "Reconnect Google Drive" : "Connect Google Drive";
@@ -286,6 +299,7 @@ export default function DriveExplorer({ homeHref, clientId, sessionEndpoint }: D
     const statusText = project.busy ? "Working..." : project.notice || (project.dirty ? "Local changes" : "");
     const folderActions = [
         ["New Markdown", FilePlus2, () => show("markdown"), tone.emerald],
+        ["Upload Markdown", FileUp, () => uploadInputRef.current?.click(), tone.sky],
         ["New folder", FolderPlus, () => show("folder"), tone.indigo],
         ["Refresh files", RefreshCw, project.refresh, tone.sky],
         ["Disconnect Google Drive", CloudOff, project.disconnect, tone.rose],
@@ -354,11 +368,22 @@ export default function DriveExplorer({ homeHref, clientId, sessionEndpoint }: D
                         }}
                         renderToolbar={(rootDrop) => (
                             <div className="border-b border-neutral-200">
-                                <div className="flex items-center gap-1 p-2.5">
+                                <input
+                                    ref={uploadInputRef}
+                                    type="file"
+                                    accept=".md,.markdown,text/markdown"
+                                    multiple
+                                    aria-label="Upload Markdown files"
+                                    className="hidden"
+                                    onChange={(event) => {
+                                        void handleMarkdownUpload(event);
+                                    }}
+                                />
+                                <div className="flex items-center gap-0.5 p-2">
                                     <button
                                         {...rootDrop}
                                         type="button"
-                                        className={`${iconButton} data-[drop-active]:ring-2 data-[drop-active]:ring-sky-500`}
+                                        className={`grid size-7 shrink-0 place-items-center rounded-md disabled:cursor-not-allowed disabled:opacity-40 ${tone.sky} data-[drop-active]:ring-2 data-[drop-active]:ring-sky-500`}
                                         aria-label={`Select ${rootName} folder`}
                                         title={canRenameRoot ? `${rootName} folder (double-click to rename)` : `${rootName} folder`}
                                         disabled={actionsBlocked}
@@ -369,7 +394,7 @@ export default function DriveExplorer({ homeHref, clientId, sessionEndpoint }: D
                                         <Folder className="size-4" aria-hidden="true" />
                                     </button>
                                     <span
-                                        className={`min-w-0 flex-1 select-none truncate text-xs font-medium text-black ${
+                                        className={`min-w-0 flex-1 select-none truncate px-0.5 text-xs font-medium text-black ${
                                             project.folderId === root && canRenameRoot ? "cursor-pointer" : ""
                                         }`}
                                         title={project.folderId === root && canRenameRoot
@@ -392,7 +417,7 @@ export default function DriveExplorer({ homeHref, clientId, sessionEndpoint }: D
                                         <button
                                             key={label}
                                             type="button"
-                                            className={`${explorerIconButton} ${color}`}
+                                            className={`grid size-7 shrink-0 place-items-center rounded-md disabled:cursor-not-allowed disabled:opacity-40 ${color}`}
                                             aria-label={label}
                                             title={label}
                                             disabled={actionsBlocked}

@@ -37,6 +37,21 @@ export function useExplorerTouchDrag({ canDrag, canDrop, onDrop }: ExplorerTouch
     const drop = useEffectEvent(onDrop);
 
     useEffect(() => {
+        // touchend 뒤의 합성 click만 막고, 새 포인터·터치·키 입력이 시작되면 억제를 즉시 해제한다.
+        const clearSuppression = () => {
+            suppressClickUntilRef.current = 0;
+        };
+        window.addEventListener("pointerdown", clearSuppression, { capture: true, passive: true });
+        window.addEventListener("touchstart", clearSuppression, { capture: true, passive: true });
+        window.addEventListener("keydown", clearSuppression, { capture: true, passive: true });
+        return () => {
+            window.removeEventListener("pointerdown", clearSuppression, { capture: true });
+            window.removeEventListener("touchstart", clearSuppression, { capture: true });
+            window.removeEventListener("keydown", clearSuppression, { capture: true });
+        };
+    }, []);
+
+    useEffect(() => {
         if (!origin) {
             return;
         }
@@ -165,7 +180,11 @@ export function useExplorerTouchDrag({ canDrag, canDrop, onDrop }: ExplorerTouch
     }
 
     function shouldSuppressClick() {
-        return Date.now() < suppressClickUntilRef.current;
+        if (Date.now() < suppressClickUntilRef.current) {
+            suppressClickUntilRef.current = 0;
+            return true;
+        }
+        return false;
     }
 
     return {

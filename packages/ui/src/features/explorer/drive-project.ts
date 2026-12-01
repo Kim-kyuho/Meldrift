@@ -237,6 +237,35 @@ export async function createDriveEntry(client: DriveClient, parent: string, name
     });
 }
 
+export async function uploadDriveMarkdown(client: DriveClient, parent: string, file: File) {
+    const trimmedName = file.name.trim();
+    if (!/\.(md|markdown)$/i.test(trimmedName)) {
+        throw new Error("Only Markdown (.md, .markdown) files can be uploaded.");
+    }
+    if (file.size > maxMarkdownImportBytes) {
+        throw new Error("The Markdown file must be 2 MiB or smaller.");
+    }
+
+    const bytes = await file.arrayBuffer();
+    if (bytes.byteLength > maxMarkdownImportBytes) {
+        throw new Error("The Markdown file must be 2 MiB or smaller.");
+    }
+    try {
+        new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    } catch {
+        throw new Error("The Markdown file must be valid UTF-8 text.");
+    }
+
+    const id = await client.newId();
+    const details = {
+        id,
+        name: normalizeDriveName(trimmedName, true),
+        parents: [parent],
+        mimeType: markdownMimeType,
+    };
+    return recoverCreate(client, id, () => client.upload(null, new Blob([bytes], { type: markdownMimeType }), details));
+}
+
 async function copyDocumentImages(
     client: DriveClient,
     workspace: DriveWorkspace,

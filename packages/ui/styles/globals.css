@@ -297,6 +297,14 @@ body:has(.board-scroll-layer) {
   overflow-x: hidden;
 }
 
+/* 편집 중인 표 셀에서는 터치 드래그 시 보드 패닝이나 텍스트 선택 메뉴 대신 셀 범위 선택이 동작하도록 한다. */
+.meldrift-table[data-editable="true"]:not(.is-editing) .meldrift-table-scroll,
+.meldrift-table[data-editable="true"] :is(td.meldrift-table-cell, th.meldrift-table-column):not(.is-editing) {
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
 /* 편집 중이 아닌 표의 sticky 헤더와 모바일·저배율 카드 내부 스크롤은 수십 개의 GPU 합성 레이어를 만들어 모바일 줌아웃 시 메모리 압박을 유발한다. */
 [data-editing="false"] .meldrift-table-grid thead th {
   position: static;

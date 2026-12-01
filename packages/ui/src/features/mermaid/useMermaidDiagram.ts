@@ -229,8 +229,6 @@ export function useMermaidDiagram(options: UseMermaidDiagramOptions) {
         if (!isEditing) {
             rendererRef.current?.element.querySelector<HTMLElement>(".meldrift-diagram-canvas")
                 ?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
-        } else if (optionsRef.current.autoFit && optionsRef.current.fitInitial) {
-            scheduleFitRef.current(false);
         }
     }, [isEditing]);
 
