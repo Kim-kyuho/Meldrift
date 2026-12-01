@@ -80,7 +80,6 @@ export function useBoardImages({
 
             setImages((previous) => [...previous, image]);
             onImageCreated?.(imageId);
-            onImageCreated?.(imageId);
         } catch (error) {
             setMessage(error instanceof Error ? error.message : "The image could not be added.");
         } finally {
