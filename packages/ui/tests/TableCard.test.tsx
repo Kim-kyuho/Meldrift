@@ -22,7 +22,7 @@ const table = {
 };
 
 const props = {
-    zoom: 1, isEditing: true,
+    zoom: 1, mode: "editing" as const,
     onEditing: vi.fn(), onEditingClear: vi.fn(), onInsert: vi.fn(), onUpdate: vi.fn(),
     onDelete: vi.fn(), onBringToFront: vi.fn(), onSendToBack: vi.fn(),
 };

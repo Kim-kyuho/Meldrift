@@ -17,7 +17,6 @@ type TableCardProps<T extends BoardTable> = {
     /** 권한 개념이 없는 앱은 기본값을 그대로 쓴다. */
     canEdit?: boolean;
     mode?: CardInteractionMode;
-    isEditing?: boolean;
     groupOffset?: SelectionOffset;
     onSelect?: () => void;
     onEditing: () => void;
@@ -35,8 +34,7 @@ export default function TableCard<T extends BoardTable>({
     table,
     zoom,
     canEdit = true,
-    mode,
-    isEditing,
+    mode = "idle",
     groupOffset,
     onSelect,
     onEditing,
@@ -50,7 +48,6 @@ export default function TableCard<T extends BoardTable>({
     onSendToBack,
 }: TableCardProps<T>) {
     const {
-        mode: resolvedMode,
         isSelected,
         isContentEditing,
         isActive,
@@ -59,10 +56,7 @@ export default function TableCard<T extends BoardTable>({
         cardState,
         deleteDialogOpen,
         gesture,
-        handleDragStart,
-        handleDrag,
         handleDragStop,
-        handleResizeStart,
         handleResizeStop,
         openDeleteDialog,
         closeDeleteDialog,
@@ -71,7 +65,6 @@ export default function TableCard<T extends BoardTable>({
         table,
         canEdit,
         mode,
-        isEditing,
         onSelect,
         onEditing,
         onEditingClear,
@@ -88,7 +81,7 @@ export default function TableCard<T extends BoardTable>({
     return (
         <>
             <Rnd
-                data-card-mode={resolvedMode}
+                data-card-mode={mode}
                 data-card-active={isActive}
                 data-card-draggable={canDrag}
                 data-editing={isContentEditing}
@@ -105,21 +98,16 @@ export default function TableCard<T extends BoardTable>({
                 enableResizing={canDrag}
                 minWidth={minWidth}
                 minHeight={minHeight}
-                onDragStart={handleDragStart}
-                onDrag={handleDrag}
+                onDragStart={gesture.handleDragStart}
+                onDrag={handleDragStop}
                 onDragStop={handleDragStop}
-                onResizeStart={handleResizeStart}
+                onResizeStart={gesture.markDragged}
                 onResize={handleResizeStop}
                 onResizeStop={handleResizeStop}
             >
                 <div
                     className={`relative h-full w-full overflow-hidden rounded-xl ${isContentEditing ? "shadow-xl" : ""}`}
-                    onPointerDown={isContentEditing ? undefined : gesture.handlePointerDown}
-                    onPointerMove={isContentEditing ? undefined : gesture.handlePointerMove}
-                    onPointerUp={isContentEditing ? undefined : gesture.handlePointerUp}
-                    onPointerCancel={isContentEditing ? undefined : gesture.handlePointerCancel}
-                    onClick={isContentEditing ? undefined : gesture.handleClick}
-                    onDoubleClick={isContentEditing ? undefined : gesture.handleDoubleClick}
+                    {...(isContentEditing ? {} : gesture.pointerHandlers)}
                 >
                     <div inert={!isContentEditing} className="h-full w-full">
                         <TableGrid source={source} isEditing={isContentEditing} onChange={setSource} />

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useOutsideCardPress } from "../../shared/useOutsideCardPress";
 import { useCardPointerGesture } from "../../shared/useCardPointerGesture";
-import { resolveCardInteractionMode, type CardInteractionMode } from "../../shared/card-interaction";
+import { useCardKeyboard } from "../../shared/useCardKeyboard";
+import type { CardInteractionMode } from "../../shared/card-interaction";
 import { DraggableData, RndDragEvent, RndResizeCallback } from "react-rnd";
 import type { DiagramFit } from "./mermaid-layout";
 import type { MermaidCardData, SelectionRect } from "@meldrift/core/cards";
@@ -9,14 +10,11 @@ import { noop } from "../../internal/noop";
 
 export type { MermaidCardData };
 
-const DRAG_MOVE_THRESHOLD = 4;
-
 type UseMermaidCardOptions = {
     mermaid: MermaidCardData;
     /** 권한 개념이 없는 앱은 기본값을 그대로 쓴다. */
     canEdit?: boolean;
     mode?: CardInteractionMode;
-    isEditing?: boolean;
     onSelect?: () => void;
     onEditing: () => void;
     onEditingClear: () => void;
@@ -47,8 +45,7 @@ type UseMermaidCardOptions = {
 export function useMermaidCard({
     mermaid,
     canEdit = true,
-    mode,
-    isEditing,
+    mode = "idle",
     onSelect,
     onEditing,
     onEditingClear,
@@ -58,10 +55,9 @@ export function useMermaidCard({
     onDelete,
     onGeometryChange,
 }: UseMermaidCardOptions) {
-    const cardMode = resolveCardInteractionMode(mode, isEditing);
-    const isSelected = cardMode === "selected";
-    const isContentEditing = cardMode === "editing";
-    const isActive = cardMode !== "idle";
+    const isSelected = mode === "selected";
+    const isContentEditing = mode === "editing";
+    const isActive = mode !== "idle";
 
     const [source, setSource] = useState(mermaid.source);
     const [cardState, setCardState] = useState({
@@ -106,7 +102,6 @@ export function useMermaidCard({
 
     const sourceRef = useRef(source);
     const cardStateRef = useRef(cardState);
-    const dragOriginRef = useRef<{ x: number; y: number } | null>(null);
 
     useEffect(() => {
         sourceRef.current = source;
@@ -159,21 +154,14 @@ export function useMermaidCard({
         onEditingClear();
     }, [onEditingClear, saveMermaidDraft]);
 
-    const selectMermaid = useCallback(() => {
-        if (!canEdit) {
-            return;
-        }
-        onSelect?.();
-    }, [canEdit, onSelect]);
-
-    const editMermaid = useCallback(() => {
+    const editMermaid = () => {
         if (!canEdit) {
             onPermissionDenied();
             return;
         }
 
         onEditing();
-    }, [canEdit, onEditing, onPermissionDenied]);
+    };
 
     useOutsideCardPress(isActive, `.mermaid-rnd-${mermaid.id}`, (startedOutside) => {
         if (startedOutside) {
@@ -181,82 +169,29 @@ export function useMermaidCard({
         }
     });
 
-    useEffect(() => {
-        if (!isSelected || deleteDialogOpen) {
-            return;
-        }
-        const handleKeyDown = (event: KeyboardEvent) => {
-            if (event.defaultPrevented || event.isComposing || event.keyCode === 229) {
-                return;
-            }
-            if (document.querySelector('[aria-modal="true"], dialog[open]')) {
-                return;
-            }
-            if (event.key === "Escape") {
-                event.preventDefault();
-                finishEditing();
-                return;
-            }
-            if (
-                event.key === "Enter"
-                && !event.metaKey
-                && !event.ctrlKey
-                && !event.altKey
-                && !event.shiftKey
-            ) {
-                const target = event.target instanceof Element ? event.target : null;
-                if (target?.closest("button, input, textarea, select, .cm-editor")) {
-                    return;
-                }
-                event.preventDefault();
-                editMermaid();
-            }
-        };
-
-        document.addEventListener("keydown", handleKeyDown);
-        return () => document.removeEventListener("keydown", handleKeyDown);
-    }, [deleteDialogOpen, editMermaid, finishEditing, isSelected]);
+    // 편집 중 Escape는 코드 편집기가 먼저 처리하므로 selected 상태에서만 받는다.
+    useCardKeyboard({
+        enabled: isSelected && !deleteDialogOpen,
+        onEscape: finishEditing,
+        onEnter: editMermaid,
+    });
 
     const gesture = useCardPointerGesture({
-        mode: cardMode,
+        mode,
         canEdit,
-        onSelect: selectMermaid,
+        onSelect: () => onSelect?.(),
         onEdit: editMermaid,
     });
 
-    const handleDragStart = (_event: RndDragEvent, data: DraggableData) => {
-        dragOriginRef.current = { x: data.x, y: data.y };
-    };
-
-    const handleDrag = (_event: RndDragEvent, data: DraggableData) => {
-        const origin = dragOriginRef.current;
-        if (origin && Math.hypot(data.x - origin.x, data.y - origin.y) >= DRAG_MOVE_THRESHOLD) {
-            gesture.markDragged();
-        }
-        const nextCardState = { ...cardStateRef.current, x: data.x, y: data.y };
-        cardStateRef.current = nextCardState;
-        setCardState(nextCardState);
-        onGeometryChange?.(nextCardState);
-    };
-
     const handleDragStop = (_event: RndDragEvent, data: DraggableData) => {
-        const origin = dragOriginRef.current;
-        dragOriginRef.current = null;
-        if (origin && Math.hypot(data.x - origin.x, data.y - origin.y) >= DRAG_MOVE_THRESHOLD) {
-            gesture.markDragged();
-        }
+        gesture.trackDrag(data);
         const nextCardState = { ...cardStateRef.current, x: data.x, y: data.y };
         cardStateRef.current = nextCardState;
         setCardState(nextCardState);
         onGeometryChange?.(nextCardState);
-    };
-
-    const handleResizeStart = () => {
-        gesture.markDragged();
     };
 
     const handleResizeStop: RndResizeCallback = (_event, _direction, ref, _delta, position) => {
-        gesture.markDragged();
         const nextCardState = {
             x: position.x,
             y: position.y,
@@ -300,28 +235,17 @@ export function useMermaidCard({
     };
 
     return {
-        cardMode,
         isSelected,
         isContentEditing,
         isActive,
         cardState,
         source,
         setSource,
-        isEditing: isContentEditing,
         deleteDialogOpen,
-        selectMermaid,
         editMermaid,
         finishEditing,
-        handlePointerDown: gesture.handlePointerDown,
-        handlePointerMove: gesture.handlePointerMove,
-        handlePointerUp: gesture.handlePointerUp,
-        handlePointerCancel: gesture.handlePointerCancel,
-        handleClick: gesture.handleClick,
-        handleDoubleClick: gesture.handleDoubleClick,
-        handleDragStart,
-        handleDrag,
+        gesture,
         handleDragStop,
-        handleResizeStart,
         handleResizeStop,
         fitCard,
         openDeleteDialog,

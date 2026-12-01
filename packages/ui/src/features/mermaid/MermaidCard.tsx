@@ -36,7 +36,6 @@ type MermaidCardProps = {
     /** 권한 개념이 없는 앱은 기본값을 그대로 쓴다. */
     canEdit?: boolean;
     mode?: CardInteractionMode;
-    isEditing?: boolean;
     groupOffset?: SelectionOffset;
     onSelect?: () => void;
     onEditing: () => void;
@@ -71,8 +70,7 @@ export default function MermaidCard({
     mermaid,
     zoom,
     canEdit = true,
-    mode,
-    isEditing,
+    mode = "idle",
     groupOffset,
     onSelect,
     onEditing,
@@ -86,7 +84,6 @@ export default function MermaidCard({
     onSendToBack,
 }: MermaidCardProps) {
     const {
-        cardMode,
         isContentEditing,
         isActive,
         cardState,
@@ -94,16 +91,8 @@ export default function MermaidCard({
         setSource,
         deleteDialogOpen,
         finishEditing,
-        handlePointerDown,
-        handlePointerMove,
-        handlePointerUp,
-        handlePointerCancel,
-        handleClick,
-        handleDoubleClick,
-        handleDragStart,
-        handleDrag,
+        gesture,
         handleDragStop,
-        handleResizeStart,
         handleResizeStop,
         fitCard,
         openDeleteDialog,
@@ -113,7 +102,6 @@ export default function MermaidCard({
         mermaid,
         canEdit,
         mode,
-        isEditing,
         onSelect,
         onEditing,
         onEditingClear,
@@ -140,7 +128,7 @@ export default function MermaidCard({
     return (
         <>
             <Rnd
-                data-card-mode={cardMode}
+                data-card-mode={mode}
                 data-card-active={isActive}
                 data-card-draggable={canManipulateCard}
                 data-editing={isContentEditing}
@@ -170,21 +158,16 @@ export default function MermaidCard({
                 disableDragging={!canManipulateCard}
                 enableResizing={canManipulateCard}
                 cancel={isContentEditing ? MERMAID_INTERACTIVE_CANCEL : undefined}
-                onDragStart={handleDragStart}
-                onDrag={handleDrag}
+                onDragStart={gesture.handleDragStart}
+                onDrag={handleDragStop}
                 onDragStop={handleDragStop}
-                onResizeStart={handleResizeStart}
+                onResizeStart={gesture.markDragged}
                 onResize={handleResizeStop}
                 onResizeStop={handleResizeStop}
             >
                 <div
                     className="relative h-full w-full rounded-xl"
-                    onPointerDown={!isContentEditing ? handlePointerDown : undefined}
-                    onPointerMove={!isContentEditing ? handlePointerMove : undefined}
-                    onPointerUp={!isContentEditing ? handlePointerUp : undefined}
-                    onPointerCancel={!isContentEditing ? handlePointerCancel : undefined}
-                    onClick={!isContentEditing ? handleClick : undefined}
-                    onDoubleClick={!isContentEditing ? handleDoubleClick : undefined}
+                    {...(isContentEditing ? {} : gesture.pointerHandlers)}
                 >
                     <div className="relative flex h-full w-full flex-col rounded-xl">
                         {/* 편집 중이 아니면 그림을 건드리지 않고 카드 선택·이동·편집 시작만 받는다. */}

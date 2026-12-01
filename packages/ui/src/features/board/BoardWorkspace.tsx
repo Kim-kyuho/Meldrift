@@ -1073,10 +1073,7 @@ export default function BoardWorkspace({
                                     onPermissionDenied={showCanvasBlockedMessage}
                                     onUpdate={handleUpdateImage}
                                     onGeometryChange={(geometry) => handleGeometryChange("image", image.imageId, geometry)}
-                                    onDelete={(imageId) => {
-                                        clearActiveCard("image", imageId);
-                                        void handleDeleteImage(imageId);
-                                    }}
+                                    onDelete={handleDeleteImage}
                                     onBringToFront={() => handleCardLayer("image", image.imageId, "front")}
                                     onSendToBack={() => handleCardLayer("image", image.imageId, "back")}
                                 />
@@ -1097,10 +1094,7 @@ export default function BoardWorkspace({
                                     onInsert={handleInsertMemo}
                                     onUpdate={handleUpdateMemo}
                                     onGeometryChange={(geometry) => handleGeometryChange("memo", memo.id, geometry)}
-                                    onDelete={(id) => {
-                                        clearActiveCard("memo", id);
-                                        void handleDeleteMemo(id);
-                                    }}
+                                    onDelete={handleDeleteMemo}
                                     onBringToFront={() => handleCardLayer("memo", memo.id, "front")}
                                     onSendToBack={() => handleCardLayer("memo", memo.id, "back")}
                                 />
@@ -1120,10 +1114,7 @@ export default function BoardWorkspace({
                                     onInsert={handleInsertMermaid}
                                     onUpdate={handleUpdateMermaid}
                                     onGeometryChange={(geometry) => handleGeometryChange("mermaid", mermaid.id, geometry)}
-                                    onDelete={(id) => {
-                                        clearActiveCard("mermaid", id);
-                                        void handleDeleteMermaid(id);
-                                    }}
+                                    onDelete={handleDeleteMermaid}
                                     onBringToFront={() => handleCardLayer("mermaid", mermaid.id, "front")}
                                     onSendToBack={() => handleCardLayer("mermaid", mermaid.id, "back")}
                                 />
@@ -1143,10 +1134,7 @@ export default function BoardWorkspace({
                                     onInsert={handleInsertTable}
                                     onUpdate={handleUpdateTable}
                                     onGeometryChange={(geometry) => handleGeometryChange("table", table.id, geometry)}
-                                    onDelete={(id) => {
-                                        clearActiveCard("table", id);
-                                        void handleDeleteTable(id);
-                                    }}
+                                    onDelete={handleDeleteTable}
                                     onBringToFront={() => handleCardLayer("table", table.id, "front")}
                                     onSendToBack={() => handleCardLayer("table", table.id, "back")}
                                 />

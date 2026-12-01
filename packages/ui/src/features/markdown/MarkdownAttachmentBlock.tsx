@@ -166,15 +166,12 @@ export default function MarkdownAttachmentBlock({
     const canReorder = canEdit && attachmentCount > 1 && Boolean(onMoveUp || onMoveDown);
     const labelName = attachmentTypeLabel[attachment.kind];
 
-    const renderReorderControls = (stopClick = false) => {
+    const renderReorderControls = () => {
         if (!canReorder) {
             return null;
         }
         return (
-            <div
-                className="inline-flex items-center gap-0.5"
-                onClick={stopClick ? (event) => event.stopPropagation() : undefined}
-            >
+            <div className="inline-flex items-center gap-0.5">
                 <button
                     type="button"
                     aria-label={`Move ${labelName} ${attachment.id} up`}
@@ -203,7 +200,7 @@ export default function MarkdownAttachmentBlock({
         <div className="flex items-center justify-between gap-2 border-b border-neutral-100 bg-neutral-50 px-3 py-1.5">
             <div className="flex items-center gap-1.5">
                 <span className="text-xs font-semibold text-neutral-600">{title}</span>
-                {renderReorderControls(false)}
+                {renderReorderControls()}
             </div>
             <div className="flex items-center gap-1.5">
                 {onDelete && (
@@ -242,7 +239,7 @@ export default function MarkdownAttachmentBlock({
                 onClick={(event) => event.stopPropagation()}
                 className="absolute right-2 top-2 z-10 flex items-center gap-1 rounded-md border border-neutral-200 bg-white/95 p-0.5 opacity-100 shadow-sm transition sm:opacity-0 sm:group-hover/att:opacity-100 sm:group-focus-within/att:opacity-100"
             >
-                {renderReorderControls(false)}
+                {renderReorderControls()}
                 <button
                     type="button"
                     onClick={onActivate}

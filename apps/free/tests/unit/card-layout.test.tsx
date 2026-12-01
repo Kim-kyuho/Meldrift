@@ -49,8 +49,7 @@ describe("카드 표면 배치", () => {
                     height: 180,
                 }}
                 zoom={1}
-                isEditing={false}
-                onEditing={callback}
+                onSelect={callback}
                 onEditingClear={callback}
                 onUpdate={callback}
                 onDelete={callback}
@@ -89,8 +88,7 @@ describe("카드 표면 배치", () => {
                     height: 180,
                 }}
                 zoom={1}
-                isEditing={false}
-                onEditing={callback}
+                onSelect={callback}
                 onEditingClear={callback}
                 onUpdate={callback}
                 onDelete={callback}
@@ -119,7 +117,6 @@ describe("카드 표면 배치", () => {
                     height: 180,
                 }}
                 zoom={1}
-                isEditing={false}
                 onEditing={callback}
                 onEditingClear={callback}
                 onInsert={callback}
@@ -150,7 +147,6 @@ describe("카드 표면 배치", () => {
                     height: 180,
                 }}
                 zoom={1}
-                isEditing={false}
                 onEditing={callback}
                 onEditingClear={callback}
                 onInsert={callback}

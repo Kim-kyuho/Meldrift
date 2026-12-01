@@ -247,9 +247,6 @@ export async function uploadDriveMarkdown(client: DriveClient, parent: string, f
     }
 
     const bytes = await file.arrayBuffer();
-    if (bytes.byteLength > maxMarkdownImportBytes) {
-        throw new Error("The Markdown file must be 2 MiB or smaller.");
-    }
     try {
         new TextDecoder("utf-8", { fatal: true }).decode(bytes);
     } catch {
@@ -428,6 +425,27 @@ function markdownAssetIds(markdown: string) {
     return new Set(Array.from(markdown.matchAll(linkedImagePattern), ([, , assetId]) => assetId));
 }
 
+async function markdownFileAssetIds(client: DriveClient, file: DriveFile) {
+    return markdownAssetIds(new TextDecoder().decode(await client.download(file, maxMarkdownImportBytes)));
+}
+
+async function canvasFileAssetIds(client: DriveClient, codec: Codec, file: DriveFile) {
+    const snapshot = await codec.decode(await client.download(file, maxExplorerCanvasBytes), undefined, "references");
+    return snapshotAssetIds(snapshot);
+}
+
+// 이미지 정리용 이전 내용은 못 읽으면 건너뛰고, 인증 만료만 저장 실패로 알린다.
+async function readOptional<T>(read: () => Promise<T>): Promise<T | null> {
+    try {
+        return await read();
+    } catch (error) {
+        if (error instanceof DriveError && error.status === 401) {
+            throw error;
+        }
+        return null;
+    }
+}
+
 async function siblingReferencedAssetIds(
     client: DriveClient,
     workspace: DriveWorkspace,
@@ -444,8 +462,7 @@ async function siblingReferencedAssetIds(
     }
 
     for (const sibling of siblings) {
-        const markdown = new TextDecoder().decode(await client.download(sibling, maxMarkdownImportBytes));
-        for (const assetId of markdownAssetIds(markdown)) {
+        for (const assetId of await markdownFileAssetIds(client, sibling)) {
             if (targetAssetIds.has(assetId)) {
                 referenced.add(assetId);
             }
@@ -462,12 +479,7 @@ async function siblingReferencedAssetIds(
             return Boolean(ownerId && siblingIds.has(ownerId));
         });
     for (const siblingCanvas of canvases) {
-        const snapshot = await codec.decode(
-            await client.download(siblingCanvas, maxExplorerCanvasBytes),
-            undefined,
-            "references",
-        );
-        for (const assetId of snapshotAssetIds(snapshot)) {
+        for (const assetId of await canvasFileAssetIds(client, codec, siblingCanvas)) {
             if (targetAssetIds.has(assetId)) {
                 referenced.add(assetId);
             }
@@ -488,10 +500,6 @@ async function trashUnusedImages(
     documentId: string,
     removedAssetIds: string[],
 ) {
-    if (!removedAssetIds.length) {
-        return;
-    }
-
     try {
         const folder = await findDirectory(client, parentId, "images");
         if (!folder) {
@@ -524,17 +532,11 @@ async function trashUnusedImages(
         );
 
         for (const imageFile of trashable) {
-            const assetId = imageFile.appProperties?.assetId;
-            if (!assetId || referencedElsewhere.has(assetId)) {
+            if (referencedElsewhere.has(imageFile.appProperties!.assetId)) {
                 continue;
             }
-            try {
-                await client.metadata(imageFile.id, { trashed: true });
-            } catch (error) {
-                if (error instanceof DriveError && error.status === 404) {
-                    continue;
-                }
-            }
+            // 이미 지워졌거나 권한이 바뀐 파일은 건너뛰고 나머지를 계속 정리한다.
+            await client.metadata(imageFile.id, { trashed: true }).catch(() => {});
         }
     } catch {
         // Document and canvas are already saved; skip cleanup rather than failing a committed save.
@@ -604,32 +606,12 @@ export async function saveDriveDocument(
 
     const previousAssetIds = new Set<string>(draft.attempt?.removedAssetIds ?? []);
     if (canvas) {
-        try {
-            const previous = await codec.decode(
-                await client.download(canvas, maxExplorerCanvasBytes),
-                undefined,
-                "references",
-            );
-            for (const assetId of snapshotAssetIds(previous)) {
-                previousAssetIds.add(assetId);
-            }
-        } catch (error) {
-            if (error instanceof DriveError && error.status === 401) {
-                throw error;
-            }
-        }
+        const canvasAssetIds = await readOptional(() => canvasFileAssetIds(client, codec, canvas));
+        canvasAssetIds?.forEach((assetId) => previousAssetIds.add(assetId));
     }
     if (!canvasOnly && (!canvas || canvas.appProperties?.markdownRevision !== fileRevision)) {
-        try {
-            const previousMarkdown = new TextDecoder().decode(await client.download(latest, maxMarkdownImportBytes));
-            for (const assetId of markdownAssetIds(previousMarkdown)) {
-                previousAssetIds.add(assetId);
-            }
-        } catch (error) {
-            if (error instanceof DriveError && error.status === 401) {
-                throw error;
-            }
-        }
+        const linkedAssetIds = await readOptional(() => markdownFileAssetIds(client, latest));
+        linkedAssetIds?.forEach((assetId) => previousAssetIds.add(assetId));
     }
 
     const keptAssetIds = snapshotAssetIds(draft.snapshot);
@@ -650,16 +632,9 @@ export async function saveDriveDocument(
 
     let removedAssetIds = [...previousAssetIds].filter((assetId) => !keptAssetIds.has(assetId));
     if (canvasOnly && removedAssetIds.length) {
-        try {
-            const existingMarkdown = new TextDecoder().decode(await client.download(latest, maxMarkdownImportBytes));
-            const markdownKept = markdownAssetIds(existingMarkdown);
-            removedAssetIds = removedAssetIds.filter((assetId) => !markdownKept.has(assetId));
-        } catch (error) {
-            if (error instanceof DriveError && error.status === 401) {
-                throw error;
-            }
-            removedAssetIds = [];
-        }
+        // 마크다운을 읽지 못하면 아직 링크된 이미지일 수 있으므로 정리하지 않는다.
+        const markdownKept = await readOptional(() => markdownFileAssetIds(client, latest));
+        removedAssetIds = markdownKept ? removedAssetIds.filter((assetId) => !markdownKept.has(assetId)) : [];
     }
 
     if (!canvasOnly && markdownBody) {

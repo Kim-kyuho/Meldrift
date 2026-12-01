@@ -6,12 +6,11 @@ import {
 } from "react";
 import { useOutsideCardPress } from "../../shared/useOutsideCardPress";
 import { useCardPointerGesture } from "../../shared/useCardPointerGesture";
-import { resolveCardInteractionMode, type CardInteractionMode } from "../../shared/card-interaction";
+import { useCardKeyboard } from "../../shared/useCardKeyboard";
+import type { CardInteractionMode } from "../../shared/card-interaction";
 import { DraggableData, RndDragEvent, RndResizeCallback } from "react-rnd";
 import type { SelectionRect } from "@meldrift/core/cards";
 import { noop } from "../../internal/noop";
-
-const DRAG_MOVE_THRESHOLD = 4;
 
 export interface ImageCardData {
     imageId: number;
@@ -31,9 +30,7 @@ type UseImageCardOptions = {
     image: ImageCardData;
     canEdit?: boolean;
     mode?: CardInteractionMode;
-    isEditing?: boolean;
     onSelect?: () => void;
-    onEditing?: () => void;
     onEditingClear: () => void;
     onPermissionDenied?: () => void;
     onUpdate: (
@@ -51,19 +48,16 @@ type UseImageCardOptions = {
 export function useImageCard({
     image,
     canEdit = true,
-    mode,
-    isEditing,
+    mode = "idle",
     onSelect,
-    onEditing,
     onEditingClear,
     onPermissionDenied = noop,
     onUpdate,
     onDelete,
     onGeometryChange,
 }: UseImageCardOptions) {
-    const resolvedMode = resolveCardInteractionMode(mode, isEditing);
-    // 이미지 카드는 텍스트 편집이 없으므로 selected 단일 활성 상태만 가진다.
-    const isSelected = resolvedMode !== "idle";
+    // 이미지 카드는 콘텐츠 편집이 없으므로 selected 단일 활성 상태만 가진다.
+    const isSelected = mode !== "idle";
 
     const [imageState, setImageState] = useState({
         x: image.x,
@@ -93,7 +87,6 @@ export function useImageCard({
     const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
 
     const imageStateRef = useRef(imageState);
-    const dragOriginRef = useRef<{ x: number; y: number } | null>(null);
 
     useEffect(() => {
         imageStateRef.current = imageState;
@@ -116,17 +109,6 @@ export function useImageCard({
         onUpdate,
     ]);
 
-    const selectImage = useCallback(() => {
-        if (!canEdit) {
-            return;
-        }
-        if (onSelect) {
-            onSelect();
-        } else {
-            onEditing?.();
-        }
-    }, [canEdit, onEditing, onSelect]);
-
     useOutsideCardPress(isSelected, `.image-rnd-${image.imageId}`, (startedOutside) => {
         if (startedOutside) {
             saveImageDraft();
@@ -134,67 +116,30 @@ export function useImageCard({
         }
     });
 
-    useEffect(() => {
-        if (!isSelected || deleteDialogOpen) {
-            return;
-        }
-        const handleKeyDown = (event: KeyboardEvent) => {
-            if (event.defaultPrevented || event.isComposing || event.keyCode === 229) {
-                return;
-            }
-            if (document.querySelector('[aria-modal="true"], dialog[open]')) {
-                return;
-            }
-            if (event.key === "Escape") {
-                event.preventDefault();
-                saveImageDraft();
-                onEditingClear();
-            }
-        };
-        document.addEventListener("keydown", handleKeyDown);
-        return () => document.removeEventListener("keydown", handleKeyDown);
-    }, [deleteDialogOpen, isSelected, onEditingClear, saveImageDraft]);
+    useCardKeyboard({
+        enabled: isSelected && !deleteDialogOpen,
+        onEscape: () => {
+            saveImageDraft();
+            onEditingClear();
+        },
+    });
 
     const gesture = useCardPointerGesture({
         mode: isSelected ? "selected" : "idle",
         canEdit,
-        onSelect: selectImage,
+        onSelect: () => onSelect?.(),
         onEdit: canEdit ? undefined : onPermissionDenied,
     });
 
-    const handleDragStart = (_event: RndDragEvent, data: DraggableData) => {
-        dragOriginRef.current = { x: data.x, y: data.y };
-    };
-
-    const handleDrag = (_event: RndDragEvent, data: DraggableData) => {
-        const origin = dragOriginRef.current;
-        if (origin && Math.hypot(data.x - origin.x, data.y - origin.y) >= DRAG_MOVE_THRESHOLD) {
-            gesture.markDragged();
-        }
-        const nextImageState = { ...imageStateRef.current, x: data.x, y: data.y };
-        imageStateRef.current = nextImageState;
-        setImageState(nextImageState);
-        onGeometryChange?.(nextImageState);
-    };
-
     const handleDragStop = (_event: RndDragEvent, data: DraggableData) => {
-        const origin = dragOriginRef.current;
-        dragOriginRef.current = null;
-        if (origin && Math.hypot(data.x - origin.x, data.y - origin.y) >= DRAG_MOVE_THRESHOLD) {
-            gesture.markDragged();
-        }
+        gesture.trackDrag(data);
         const nextImageState = { ...imageStateRef.current, x: data.x, y: data.y };
         imageStateRef.current = nextImageState;
         setImageState(nextImageState);
         onGeometryChange?.(nextImageState);
-    };
-
-    const handleResizeStart = () => {
-        gesture.markDragged();
     };
 
     const handleResizeStop: RndResizeCallback = (_event, _direction, ref, _delta, position) => {
-        gesture.markDragged();
         const nextImageState = {
             x: position.x,
             y: position.y,
@@ -224,18 +169,8 @@ export function useImageCard({
         isSelected,
         imageState,
         deleteDialogOpen,
-        selectImage,
-        editImage: selectImage,
-        handlePointerDown: gesture.handlePointerDown,
-        handlePointerMove: gesture.handlePointerMove,
-        handlePointerUp: gesture.handlePointerUp,
-        handlePointerCancel: gesture.handlePointerCancel,
-        handleClick: gesture.handleClick,
-        handleDoubleClick: gesture.handleDoubleClick,
-        handleDragStart,
-        handleDrag,
+        gesture,
         handleDragStop,
-        handleResizeStart,
         handleResizeStop,
         openDeleteDialog,
         confirmDelete,

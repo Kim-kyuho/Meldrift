@@ -76,6 +76,8 @@ export default defineConfig({
                 AI_PASSWORD: aiTestPassword,
                 AI_API_KEY: "e2e-dummy-ai-key",
                 NEXT_PUBLIC_GOOGLE_DRIVE_CLIENT_ID: "e2e-drive-client.apps.googleusercontent.com",
+                // .env.local에 서버 세션용 시크릿이 있어도 테스트는 모킹 가능한 브라우저 토큰 방식으로 연결한다.
+                GOOGLE_DRIVE_CLIENT_SECRET: "",
             },
         },
 });

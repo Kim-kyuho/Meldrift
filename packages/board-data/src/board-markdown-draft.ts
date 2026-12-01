@@ -879,85 +879,81 @@ export function reorderDraftMemoSections(
     };
 }
 
+function omitDraftEntry<T>(record: Record<number, T>, id: number): Record<number, T> {
+    const next = { ...record };
+    delete next[id];
+    return next;
+}
+
+function removeDraftAttachment(
+    snapshot: BoardSnapshot,
+    draft: LinearMarkdownDraft,
+    kind: DraftAttachmentKind,
+    id: number,
+): LinearMarkdownDraft {
+    if (kind === "table") {
+        if (draft.addedTables.some((item) => item.card.id === id)) {
+            return { ...draft, addedTables: draft.addedTables.filter((item) => item.card.id !== id) };
+        }
+        if (!snapshot.tables.some((table) => table.id === id) || draft.deletedTableIds.includes(id)) {
+            return draft;
+        }
+        return {
+            ...draft,
+            tableSourceById: omitDraftEntry(draft.tableSourceById, id),
+            deletedTableIds: [...draft.deletedTableIds, id],
+        };
+    }
+
+    if (kind === "mermaid") {
+        if (draft.addedMermaids.some((item) => item.card.id === id)) {
+            return { ...draft, addedMermaids: draft.addedMermaids.filter((item) => item.card.id !== id) };
+        }
+        if (!snapshot.mermaids.some((mermaid) => mermaid.id === id) || draft.deletedMermaidIds.includes(id)) {
+            return draft;
+        }
+        return {
+            ...draft,
+            mermaidSourceById: omitDraftEntry(draft.mermaidSourceById, id),
+            deletedMermaidIds: [...draft.deletedMermaidIds, id],
+        };
+    }
+
+    if (draft.addedImages.some((item) => item.card.imageId === id)) {
+        return { ...draft, addedImages: draft.addedImages.filter((item) => item.card.imageId !== id) };
+    }
+    if (!snapshot.images.some((image) => image.imageId === id) || draft.deletedImageIds.includes(id)) {
+        return draft;
+    }
+    return {
+        ...draft,
+        imageLabelById: omitDraftEntry(draft.imageLabelById, id),
+        deletedImageIds: [...draft.deletedImageIds, id],
+    };
+}
+
 export function deleteDraftAttachment(
     snapshot: BoardSnapshot,
     draft: LinearMarkdownDraft,
     kind: DraftAttachmentKind,
     id: number,
 ): LinearMarkdownDraft {
-    const pruneOrdered = (nextDraft: LinearMarkdownDraft): Record<number, DraftAttachmentRef[]> => {
-        const nextOrdered: Record<number, DraftAttachmentRef[]> = {};
-        for (const [memoIdText, refs] of Object.entries(nextDraft.orderedAttachmentsByMemo)) {
-            const memoId = Number(memoIdText);
-            const filtered = refs.filter((ref) => !(ref.kind === kind && ref.id === id));
-            const defaultRefs = getDefaultSectionAttachments(snapshot, { ...nextDraft, orderedAttachmentsByMemo: {} }, memoId);
-            if (filtered.length > 0 && !areAttachmentRefsEqual(defaultRefs, filtered)) {
-                nextOrdered[memoId] = filtered;
-            }
-        }
-        return nextOrdered;
-    };
-
-    if (kind === "table") {
-        if (draft.addedTables.some((item) => item.card.id === id)) {
-            const nextDraft: LinearMarkdownDraft = {
-                ...draft,
-                addedTables: draft.addedTables.filter((item) => item.card.id !== id),
-            };
-            return { ...nextDraft, orderedAttachmentsByMemo: pruneOrdered(nextDraft) };
-        }
-        if (!snapshot.tables.some((table) => table.id === id) || draft.deletedTableIds.includes(id)) {
-            return draft;
-        }
-        const nextTableSourceById = { ...draft.tableSourceById };
-        delete nextTableSourceById[id];
-        const nextDraft: LinearMarkdownDraft = {
-            ...draft,
-            tableSourceById: nextTableSourceById,
-            deletedTableIds: [...draft.deletedTableIds, id],
-        };
-        return { ...nextDraft, orderedAttachmentsByMemo: pruneOrdered(nextDraft) };
-    }
-
-    if (kind === "mermaid") {
-        if (draft.addedMermaids.some((item) => item.card.id === id)) {
-            const nextDraft: LinearMarkdownDraft = {
-                ...draft,
-                addedMermaids: draft.addedMermaids.filter((item) => item.card.id !== id),
-            };
-            return { ...nextDraft, orderedAttachmentsByMemo: pruneOrdered(nextDraft) };
-        }
-        if (!snapshot.mermaids.some((mermaid) => mermaid.id === id) || draft.deletedMermaidIds.includes(id)) {
-            return draft;
-        }
-        const nextMermaidSourceById = { ...draft.mermaidSourceById };
-        delete nextMermaidSourceById[id];
-        const nextDraft: LinearMarkdownDraft = {
-            ...draft,
-            mermaidSourceById: nextMermaidSourceById,
-            deletedMermaidIds: [...draft.deletedMermaidIds, id],
-        };
-        return { ...nextDraft, orderedAttachmentsByMemo: pruneOrdered(nextDraft) };
-    }
-
-    if (draft.addedImages.some((item) => item.card.imageId === id)) {
-        const nextDraft: LinearMarkdownDraft = {
-            ...draft,
-            addedImages: draft.addedImages.filter((item) => item.card.imageId !== id),
-        };
-        return { ...nextDraft, orderedAttachmentsByMemo: pruneOrdered(nextDraft) };
-    }
-    if (!snapshot.images.some((image) => image.imageId === id) || draft.deletedImageIds.includes(id)) {
+    const nextDraft = removeDraftAttachment(snapshot, draft, kind, id);
+    if (nextDraft === draft) {
         return draft;
     }
-    const nextImageLabelById = { ...draft.imageLabelById };
-    delete nextImageLabelById[id];
-    const nextDraft: LinearMarkdownDraft = {
-        ...draft,
-        imageLabelById: nextImageLabelById,
-        deletedImageIds: [...draft.deletedImageIds, id],
-    };
-    return { ...nextDraft, orderedAttachmentsByMemo: pruneOrdered(nextDraft) };
+
+    // 삭제한 첨부를 사용자 지정 순서에서 빼고, 기본 순서와 같아진 섹션은 지정 순서를 지운다.
+    const orderedAttachmentsByMemo: Record<number, DraftAttachmentRef[]> = {};
+    for (const [memoIdText, refs] of Object.entries(nextDraft.orderedAttachmentsByMemo)) {
+        const memoId = Number(memoIdText);
+        const remaining = refs.filter((ref) => ref.kind !== kind || ref.id !== id);
+        const defaultRefs = getDefaultSectionAttachments(snapshot, nextDraft, memoId);
+        if (remaining.length > 0 && !areAttachmentRefsEqual(defaultRefs, remaining)) {
+            orderedAttachmentsByMemo[memoId] = remaining;
+        }
+    }
+    return { ...nextDraft, orderedAttachmentsByMemo };
 }
 
 export function reorderDraftSectionAttachments(

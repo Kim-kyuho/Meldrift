@@ -341,10 +341,6 @@ export function useDriveProject(clientId: string | undefined, codec: Codec, sess
     }
 
     function uploadMarkdownFiles(files: File[]) {
-        if (!files.length) {
-            return Promise.resolve(false);
-        }
-
         return run(async () => {
             await keepDraft();
             const current = requireSession();
@@ -367,6 +363,17 @@ export function useDriveProject(clientId: string | undefined, codec: Codec, sess
         });
     }
 
+    // 다른 기기에서 바뀐 이름도 반영하도록 세션의 루트 폴더 정보를 교체한다.
+    function replaceRoot(current: Session, root: DriveFile) {
+        if (root.name === current.storage.root.name) {
+            return current;
+        }
+        const updated = { ...current, storage: { ...current.storage, root } };
+        sessionRef.current = updated;
+        setSession(updated);
+        return updated;
+    }
+
     function rename(id: string, name: string) {
         return run(async () => {
             await keepDraft();
@@ -387,19 +394,15 @@ export function useDriveProject(clientId: string | undefined, codec: Codec, sess
 
             const nextName = normalizeDriveName(name, !isFolder);
             if (nextName === fresh.name) {
-                if (isRoot && fresh.name !== current.storage.root.name) {
-                    const updated = { ...current, storage: { ...current.storage, root: fresh } };
-                    sessionRef.current = updated;
-                    setSession(updated);
+                if (isRoot) {
+                    replaceRoot(current, fresh);
                 }
                 return;
             }
 
             const renamed = await current.client.metadata(id, { name: nextName });
             if (isRoot) {
-                const updated = { ...current, storage: { ...current.storage, root: renamed } };
-                sessionRef.current = updated;
-                setSession(updated);
+                replaceRoot(current, renamed);
                 return;
             }
             if (active?.file.id === id) {
@@ -534,15 +537,11 @@ export function useDriveProject(clientId: string | undefined, codec: Codec, sess
 
     function refresh() {
         return run(async () => {
-            const current = requireSession();
+            let current = requireSession();
             if (folderId === current.storage.root.id) {
                 const freshRoot = await current.client.get(current.storage.root.id);
-                if (!freshRoot.trashed && freshRoot.name !== current.storage.root.name) {
-                    const updated = { ...current, storage: { ...current.storage, root: freshRoot } };
-                    sessionRef.current = updated;
-                    setSession(updated);
-                    await readFolder(updated, folderId);
-                    return;
+                if (!freshRoot.trashed) {
+                    current = replaceRoot(current, freshRoot);
                 }
             }
             await readFolder(current, folderId);

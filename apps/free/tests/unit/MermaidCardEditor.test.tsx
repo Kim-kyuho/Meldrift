@@ -131,8 +131,7 @@ const createCard = ({ id = 1, mode, isEditing = true, x = 0, y = 0, onUpdate, on
                 height: 360,
             }}
             zoom={1}
-            mode={mode}
-            isEditing={mode ? undefined : isEditing}
+            mode={mode ?? (isEditing ? "editing" : "idle")}
             onEditing={callback}
             onEditingClear={onEditingClear ?? callback}
             onInsert={callback}

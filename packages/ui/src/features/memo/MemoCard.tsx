@@ -16,7 +16,6 @@ type MemoCardProps = {
     /** 권한 개념이 없는 앱은 기본값을 그대로 쓴다. */
     canEdit?: boolean;
     mode?: CardInteractionMode;
-    isEditing?: boolean;
     groupOffset?: SelectionOffset;
     onFocus?: () => void;
     onSelect?: () => void;
@@ -55,8 +54,7 @@ export default function MemoCard(props: MemoCardProps) {
         memo,
         zoom,
         canEdit = true,
-        mode,
-        isEditing,
+        mode = "idle",
         groupOffset,
         onFocus = noop,
         onSelect,
@@ -71,7 +69,6 @@ export default function MemoCard(props: MemoCardProps) {
         onSendToBack,
     } = props;
     const {
-        cardMode,
         isSelected,
         isContentEditing,
         isActive,
@@ -82,16 +79,8 @@ export default function MemoCard(props: MemoCardProps) {
         memoContent,
         setMemoContent,
         deleteDialogOpen,
-        handlePointerDown,
-        handlePointerMove,
-        handlePointerUp,
-        handlePointerCancel,
-        handleClick,
-        handleDoubleClick,
-        handleDragStart,
-        handleDrag,
+        gesture,
         handleDragStop,
-        handleResizeStart,
         handleResizeStop,
         openDeleteDialog,
         closeDeleteDialog,
@@ -100,7 +89,6 @@ export default function MemoCard(props: MemoCardProps) {
         memo,
         canEdit,
         mode,
-        isEditing,
         onSelect,
         onEditing,
         onEditingClear,
@@ -119,7 +107,7 @@ export default function MemoCard(props: MemoCardProps) {
     return (
         <>
             <Rnd
-                data-card-mode={cardMode}
+                data-card-mode={mode}
                 data-card-active={isActive}
                 data-card-draggable={canManipulateCard}
                 data-editing={isContentEditing}
@@ -148,10 +136,10 @@ export default function MemoCard(props: MemoCardProps) {
                 minHeight={180}
                 disableDragging={!canManipulateCard}
                 enableResizing={canManipulateCard}
-                onDragStart={handleDragStart}
-                onDrag={handleDrag}
+                onDragStart={gesture.handleDragStart}
+                onDrag={handleDragStop}
                 onDragStop={handleDragStop}
-                onResizeStart={handleResizeStart}
+                onResizeStart={gesture.markDragged}
                 onResize={handleResizeStop}
                 onResizeStop={handleResizeStop}
             >
@@ -181,12 +169,7 @@ export default function MemoCard(props: MemoCardProps) {
                                 WebkitUserSelect: "none",
                                 userSelect: "none",
                             }}
-                            onPointerDown={handlePointerDown}
-                            onPointerMove={handlePointerMove}
-                            onPointerUp={handlePointerUp}
-                            onPointerCancel={handlePointerCancel}
-                            onClick={handleClick}
-                            onDoubleClick={handleDoubleClick}
+                            {...gesture.pointerHandlers}
                         >
                             {showDoubleTapHint ? (
                                 <div className="pointer-events-none flex h-full w-full items-center justify-center text-center text-sm italic text-neutral-500/80 select-none">

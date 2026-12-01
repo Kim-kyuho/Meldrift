@@ -1,10 +1,6 @@
 "use client";
 
-import type {
-    MouseEventHandler,
-    PointerEventHandler,
-    ReactNode,
-} from "react";
+import type { ReactNode } from "react";
 import {
     Rnd,
     type RndDragCallback,
@@ -13,6 +9,7 @@ import {
 } from "react-rnd";
 import { ACTIVE_CARD_Z, type SelectionOffset } from "@meldrift/core/cards";
 import ConfirmDialog from "../../shared/ConfirmDialog";
+import type { CardPointerHandlers } from "../../shared/useCardPointerGesture";
 import ImageToolBar from "./ImageToolBar";
 
 type ImageCardState = {
@@ -31,14 +28,8 @@ type ImageCardViewProps = {
     groupOffset?: SelectionOffset;
     imageState: ImageCardState;
     deleteDialogOpen: boolean;
-    onPointerDown: PointerEventHandler<HTMLDivElement>;
-    onPointerMove: PointerEventHandler<HTMLDivElement>;
-    onPointerUp: PointerEventHandler<HTMLDivElement>;
-    onPointerCancel: PointerEventHandler<HTMLDivElement>;
-    onClick: MouseEventHandler<HTMLDivElement>;
-    onDoubleClick: MouseEventHandler<HTMLDivElement>;
+    pointerHandlers: CardPointerHandlers;
     onDragStart?: RndDragCallback;
-    onDrag: RndDragCallback;
     onDragStop: RndDragCallback;
     onResizeStart?: RndResizeStartCallback;
     onResizeStop: RndResizeCallback;
@@ -60,14 +51,8 @@ export default function ImageCardView({
     groupOffset,
     imageState,
     deleteDialogOpen,
-    onPointerDown,
-    onPointerMove,
-    onPointerUp,
-    onPointerCancel,
-    onClick,
-    onDoubleClick,
+    pointerHandlers,
     onDragStart,
-    onDrag,
     onDragStop,
     onResizeStart,
     onResizeStop,
@@ -118,7 +103,7 @@ export default function ImageCardView({
                 disableDragging={!canManipulateCard}
                 enableResizing={canManipulateCard}
                 onDragStart={onDragStart}
-                onDrag={onDrag}
+                onDrag={onDragStop}
                 onDragStop={onDragStop}
                 onResizeStart={onResizeStart}
                 onResize={onResizeStop}
@@ -126,12 +111,7 @@ export default function ImageCardView({
             >
                 <div
                     className="relative h-full w-full rounded-xl"
-                    onPointerDown={onPointerDown}
-                    onPointerMove={onPointerMove}
-                    onPointerUp={onPointerUp}
-                    onPointerCancel={onPointerCancel}
-                    onClick={onClick}
-                    onDoubleClick={onDoubleClick}
+                    {...pointerHandlers}
                 >
                     <div className="relative h-full w-full overflow-hidden rounded-xl">
                         {children}

@@ -12,10 +12,8 @@ type ImageCardProps = {
     zoom: number;
     canEdit?: boolean;
     mode?: CardInteractionMode;
-    isEditing?: boolean;
     groupOffset?: SelectionOffset;
     onSelect?: () => void;
-    onEditing?: () => void;
     onEditingClear: () => void;
     onPermissionDenied?: () => void;
     onUpdate: (
@@ -37,10 +35,8 @@ export default function ImageCard({
     zoom,
     canEdit = true,
     mode,
-    isEditing,
     groupOffset,
     onSelect,
-    onEditing,
     onEditingClear,
     onPermissionDenied,
     onUpdate,
@@ -53,16 +49,8 @@ export default function ImageCard({
         isSelected,
         imageState,
         deleteDialogOpen,
-        handlePointerDown,
-        handlePointerMove,
-        handlePointerUp,
-        handlePointerCancel,
-        handleClick,
-        handleDoubleClick,
-        handleDragStart,
-        handleDrag,
+        gesture,
         handleDragStop,
-        handleResizeStart,
         handleResizeStop,
         openDeleteDialog,
         confirmDelete,
@@ -71,9 +59,7 @@ export default function ImageCard({
         image,
         canEdit,
         mode,
-        isEditing,
         onSelect,
-        onEditing,
         onEditingClear,
         onPermissionDenied,
         onUpdate,
@@ -103,16 +89,10 @@ export default function ImageCard({
             groupOffset={groupOffset}
             imageState={imageState}
             deleteDialogOpen={deleteDialogOpen}
-            onPointerDown={handlePointerDown}
-            onPointerMove={handlePointerMove}
-            onPointerUp={handlePointerUp}
-            onPointerCancel={handlePointerCancel}
-            onClick={handleClick}
-            onDoubleClick={handleDoubleClick}
-            onDragStart={handleDragStart}
-            onDrag={handleDrag}
+            pointerHandlers={gesture.pointerHandlers}
+            onDragStart={gesture.handleDragStart}
             onDragStop={handleDragStop}
-            onResizeStart={handleResizeStart}
+            onResizeStart={gesture.markDragged}
             onResizeStop={handleResizeStop}
             onBringToFront={onBringToFront}
             onSendToBack={onSendToBack}

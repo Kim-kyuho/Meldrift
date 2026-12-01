@@ -4,9 +4,11 @@ import {
     useCallback,
     useRef,
 } from "react";
+import type { DraggableData, RndDragEvent } from "react-rnd";
 import type { CardInteractionMode } from "./card-interaction";
 
 const TAP_MOVE_THRESHOLD = 8;
+const DRAG_MOVE_THRESHOLD = 4;
 const DOUBLE_TAP_MAX_MS = 320;
 const DOUBLE_TAP_MIN_MS = 30;
 const DOUBLE_TAP_MAX_DISTANCE = 24;
@@ -32,11 +34,24 @@ export function useCardPointerGesture({
     const movedRef = useRef(false);
     const suppressClickRef = useRef(false);
     const lastTouchTapRef = useRef<{ time: number; x: number; y: number } | null>(null);
+    const dragOriginRef = useRef<{ x: number; y: number } | null>(null);
 
     const markDragged = useCallback(() => {
         movedRef.current = true;
         lastTouchTapRef.current = null;
     }, []);
+
+    const handleDragStart = useCallback((_event: RndDragEvent, data: DraggableData) => {
+        dragOriginRef.current = { x: data.x, y: data.y };
+    }, []);
+
+    // 카드를 실제로 옮겼다면 손을 뗀 뒤의 클릭·탭을 선택이나 편집으로 해석하지 않는다.
+    const trackDrag = useCallback((data: DraggableData) => {
+        const origin = dragOriginRef.current;
+        if (origin && Math.hypot(data.x - origin.x, data.y - origin.y) >= DRAG_MOVE_THRESHOLD) {
+            markDragged();
+        }
+    }, [markDragged]);
 
     const handlePointerDown = useCallback((event: ReactPointerEvent<HTMLElement>) => {
         if (event.pointerType === "mouse" && event.button !== 0) {
@@ -133,11 +148,17 @@ export function useCardPointerGesture({
 
     return {
         markDragged,
-        handlePointerDown,
-        handlePointerMove,
-        handlePointerUp,
-        handlePointerCancel,
-        handleClick,
-        handleDoubleClick,
+        handleDragStart,
+        trackDrag,
+        pointerHandlers: {
+            onPointerDown: handlePointerDown,
+            onPointerMove: handlePointerMove,
+            onPointerUp: handlePointerUp,
+            onPointerCancel: handlePointerCancel,
+            onClick: handleClick,
+            onDoubleClick: handleDoubleClick,
+        },
     };
 }
+
+export type CardPointerHandlers = ReturnType<typeof useCardPointerGesture>["pointerHandlers"];
