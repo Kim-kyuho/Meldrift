@@ -830,7 +830,9 @@ export default function BoardWorkspace({
                         onAddTableToSection={linearMarkdown.addTableToSection}
                         onAddMermaidToSection={linearMarkdown.addMermaidToSection}
                         onAddImageToSection={linearMarkdown.addImageToSection}
+                        onDeleteAttachment={linearMarkdown.deleteAttachment}
                         onReorderSection={linearMarkdown.reorderSection}
+                        onReorderSectionAttachments={linearMarkdown.reorderSectionAttachments}
                         onFocusMemo={focusMemoById}
                     />
                 ) : null}

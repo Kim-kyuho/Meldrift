@@ -11,13 +11,16 @@ import {
     createDraftMermaidAttachment,
     createDraftTableAttachment,
     createEmptyLinearDraft,
+    deleteDraftAttachment,
     isLinearDraftDirty,
     maxAttachmentsPerMemo,
     reorderDraftMemoSections,
+    reorderDraftSectionAttachments,
     updateDraftImageLabel,
     updateDraftMemoHtml,
     updateDraftMermaidSource,
     updateDraftTableSource,
+    type DraftAttachmentKind,
     type LinearMarkdownDraft,
 } from "@meldrift/board-data/board-markdown-draft";
 
@@ -182,6 +185,18 @@ export function useLinearMarkdownDraft({
         setDraft(next);
     }, []);
 
+    const deleteAttachment = useCallback((kind: DraftAttachmentKind, id: number) => {
+        const next = deleteDraftAttachment(committedRef.current, draftRef.current, kind, id);
+        draftRef.current = next;
+        setDraft(next);
+    }, []);
+
+    const reorderSectionAttachments = useCallback((memoId: number, fromIndex: number, toIndex: number) => {
+        const next = reorderDraftSectionAttachments(committedRef.current, draftRef.current, memoId, fromIndex, toIndex);
+        draftRef.current = next;
+        setDraft(next);
+    }, []);
+
     const discardDraft = useCallback(() => {
         pendingImageRef.current = null;
         const empty = createEmptyLinearDraft();
@@ -264,7 +279,9 @@ export function useLinearMarkdownDraft({
         addTableToSection,
         addMermaidToSection,
         addImageToSection,
+        deleteAttachment,
         reorderSection,
+        reorderSectionAttachments,
         applyDraft,
         discardDraft,
         requestClose,

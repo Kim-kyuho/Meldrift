@@ -8,8 +8,10 @@ import {
     createDraftMermaidAttachment,
     createDraftTableAttachment,
     createEmptyLinearDraft,
+    deleteDraftAttachment,
     isLinearDraftDirty,
     reorderDraftMemoSections,
+    reorderDraftSectionAttachments,
     updateDraftImageLabel,
     updateDraftMemoHtml,
     updateDraftMermaidSource,
@@ -240,5 +242,68 @@ describe("board-markdown-draft", () => {
         const memo2 = finalized.memos.find((m) => m.id === 2)!;
         expect(memo1.x).toBeGreaterThan(80);
         expect(memo2.y).toBeGreaterThan(memo1.y + memo1.height);
+    });
+
+    it("기존 첨부와 초안에서 추가한 첨부를 삭제할 수 있고 삭제 시 슬롯이 다시 비워진다", () => {
+        const snapshot = makeSnapshot();
+        let draft = createEmptyLinearDraft();
+
+        // 임시 추가 후 삭제하면 dirty가 원복된다
+        const added = createDraftMermaidAttachment(snapshot, draft, 1)!;
+        expect(isLinearDraftDirty(snapshot, added.draft)).toBe(true);
+        draft = deleteDraftAttachment(snapshot, added.draft, "mermaid", added.mermaid.id);
+        expect(isLinearDraftDirty(snapshot, draft)).toBe(false);
+
+        // 기존 Table(10), Image(30), Mermaid(20) 삭제
+        draft = deleteDraftAttachment(snapshot, draft, "table", 10);
+        draft = deleteDraftAttachment(snapshot, draft, "image", 30);
+        draft = deleteDraftAttachment(snapshot, draft, "mermaid", 20);
+        expect(isLinearDraftDirty(snapshot, draft)).toBe(true);
+
+        const applied = applyLinearDraftToSnapshot(snapshot, draft, { finalizeIds: true });
+        expect(applied.tables.map((t) => t.id)).toEqual([11]); // 미연결 table 11은 유지
+        expect(applied.images).toHaveLength(0);
+        expect(applied.mermaids).toHaveLength(0);
+
+        // memo 1의 기존 첨부 2개를 지웠으므로 다시 4개까지 추가할 수 있다
+        let refilled = draft;
+        for (let i = 0; i < 4; i += 1) {
+            const next = createDraftTableAttachment(snapshot, refilled, 1);
+            expect(next).not.toBeNull();
+            refilled = next!.draft;
+        }
+        expect(createDraftTableAttachment(snapshot, refilled, 1)).toBeNull();
+    });
+
+    it("메모에 연결된 첨부 카드의 순서를 바꾸면 겹치지 않게 재배치되고 Markdown 출력 순서도 바뀐다", () => {
+        const snapshot = makeSnapshot();
+        let draft = createEmptyLinearDraft();
+
+        // memo 1 기본 순서: [table:10, image:30] -> [image:30, table:10]
+        draft = reorderDraftSectionAttachments(snapshot, draft, 1, 1, 0);
+        expect(isLinearDraftDirty(snapshot, draft)).toBe(true);
+
+        const reordered = applyLinearDraftToSnapshot(snapshot, draft, { finalizeIds: true });
+        const sections = buildBoardDocumentSections(reordered).sections;
+        expect(sections[0].attachments.map((att) => `${att.kind}:${att.id}`)).toEqual(["image:30", "table:10"]);
+
+        const compiled = compileBoardMarkdown(reordered);
+        expect(compiled.indexOf("![Original]")).toBeLessThan(compiled.indexOf("| Task |"));
+
+        const layoutCards = [
+            ...reordered.memos,
+            ...reordered.tables.filter((t) => t.id !== 11),
+            ...reordered.mermaids,
+            ...reordered.images,
+        ];
+        for (let i = 0; i < layoutCards.length; i += 1) {
+            for (let j = i + 1; j < layoutCards.length; j += 1) {
+                expect(doCardRectsOverlap(layoutCards[i], layoutCards[j])).toBe(false);
+            }
+        }
+
+        // 원래 순서로 되돌리면 dirty 해제
+        draft = reorderDraftSectionAttachments(snapshot, draft, 1, 0, 1);
+        expect(isLinearDraftDirty(snapshot, draft)).toBe(false);
     });
 });

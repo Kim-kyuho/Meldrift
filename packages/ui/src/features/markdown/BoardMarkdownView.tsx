@@ -1,5 +1,6 @@
 "use client";
 
+import type { DraftAttachmentKind } from "@meldrift/board-data/board-markdown-draft";
 import type { BoardSnapshot } from "@meldrift/board-data/board-state";
 import type { TableSource } from "@meldrift/core/table-card";
 import { useBoardMarkdown } from "./useBoardMarkdown";
@@ -26,7 +27,9 @@ export type BoardMarkdownViewProps = {
     onAddTableToSection?: (memoId: number) => string | null;
     onAddMermaidToSection?: (memoId: number) => string | null;
     onAddImageToSection?: (memoId: number, file: File) => Promise<string | null> | string | null;
+    onDeleteAttachment?: (kind: DraftAttachmentKind, id: number) => void;
     onReorderSection?: (fromIndex: number, toIndex: number) => void;
+    onReorderSectionAttachments?: (memoId: number, fromIndex: number, toIndex: number) => void;
     onFocusMemo?: (memoId: number) => void;
 };
 
@@ -49,7 +52,9 @@ export default function BoardMarkdownView({
     onAddTableToSection,
     onAddMermaidToSection,
     onAddImageToSection,
+    onDeleteAttachment,
     onReorderSection = noop,
+    onReorderSectionAttachments,
     onFocusMemo,
 }: BoardMarkdownViewProps) {
     const {
@@ -91,7 +96,9 @@ export default function BoardMarkdownView({
             onAddTableToSection={onAddTableToSection}
             onAddMermaidToSection={onAddMermaidToSection}
             onAddImageToSection={onAddImageToSection}
+            onDeleteAttachment={onDeleteAttachment}
             onReorderSection={onReorderSection}
+            onReorderSectionAttachments={onReorderSectionAttachments}
             onFocusMemo={onFocusMemo}
         />
     );

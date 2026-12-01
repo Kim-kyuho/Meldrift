@@ -3,6 +3,7 @@
 import { useEffect, useRef, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import {
     Bold,
+    Camera,
     Check,
     Code2,
     Highlighter,
@@ -10,18 +11,28 @@ import {
     Minus,
     Quote,
     Strikethrough,
+    Table2,
+    Workflow,
 } from "lucide-react";
 import MemoEditor, { type MemoEditorHandle } from "../memo/MemoEditor";
 import { isMemoContentEmpty } from "../memo/memo-content";
 
 type MarkdownMemoBlockProps = {
     memoId: number;
+    sectionNumber?: number;
     html: string;
     canEdit: boolean;
     active: boolean;
+    attachmentCount?: number;
+    maxAttachments?: number;
+    uploadingImage?: boolean;
+    applying?: boolean;
     onActivate: () => void;
     onDeactivate: () => void;
     onChange: (nextHtml: string) => void;
+    onAddTable?: () => void;
+    onAddMermaid?: () => void;
+    onAddImage?: () => void;
     onNavigatePrev?: () => void;
     onNavigateNext?: () => void;
 };
@@ -47,12 +58,20 @@ function isCaretAtEdge(container: HTMLElement, edge: "start" | "end"): boolean {
 
 export default function MarkdownMemoBlock({
     memoId,
+    sectionNumber,
     html,
     canEdit,
     active,
+    attachmentCount = 0,
+    maxAttachments = 4,
+    uploadingImage = false,
+    applying = false,
     onActivate,
     onDeactivate,
     onChange,
+    onAddTable,
+    onAddMermaid,
+    onAddImage,
     onNavigatePrev,
     onNavigateNext,
 }: MarkdownMemoBlockProps) {
@@ -86,6 +105,11 @@ export default function MarkdownMemoBlock({
 
     const toolbarButtonClass =
         "flex h-7 min-w-7 items-center justify-center rounded-md px-1.5 text-xs font-semibold text-neutral-700 transition hover:bg-neutral-100 hover:text-neutral-950";
+    const insertButtonClass =
+        "inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs font-medium text-neutral-700 transition hover:bg-neutral-100 hover:text-neutral-950 disabled:cursor-not-allowed disabled:opacity-40";
+    const sectionLabel = sectionNumber ?? memoId;
+    const limitReached = attachmentCount >= maxAttachments;
+    const hasAttachmentInsert = Boolean(onAddTable || onAddMermaid || onAddImage);
 
     if (active && canEdit) {
         return (
@@ -113,6 +137,63 @@ export default function MarkdownMemoBlock({
                     <button type="button" className={toolbarButtonClass} onClick={() => editorRef.current?.toggleCodeBlock()} aria-label="Code block"><Code2 className="h-3.5 w-3.5" /></button>
                     <button type="button" className={toolbarButtonClass} onClick={() => editorRef.current?.toggleBlockQuote()} aria-label="Blockquote"><Quote className="h-3.5 w-3.5" /></button>
                     <button type="button" className={toolbarButtonClass} onClick={() => editorRef.current?.setHorizontalRule()} aria-label="Horizontal rule"><Minus className="h-3.5 w-3.5" /></button>
+                    {hasAttachmentInsert && (
+                        <>
+                            <span className="mx-1 h-4 w-px bg-neutral-200" aria-hidden="true" />
+                            {onAddTable && (
+                                <button
+                                    type="button"
+                                    disabled={limitReached}
+                                    onClick={onAddTable}
+                                    aria-label={`Add table to section ${sectionLabel}`}
+                                    title={limitReached
+                                        ? `Maximum ${maxAttachments} attachments per memo`
+                                        : "Add table card to this section"}
+                                    className={insertButtonClass}
+                                >
+                                    <Table2 className="h-3.5 w-3.5" />
+                                    <span>Table</span>
+                                </button>
+                            )}
+                            {onAddMermaid && (
+                                <button
+                                    type="button"
+                                    disabled={limitReached}
+                                    onClick={onAddMermaid}
+                                    aria-label={`Add diagram to section ${sectionLabel}`}
+                                    title={limitReached
+                                        ? `Maximum ${maxAttachments} attachments per memo`
+                                        : "Add Mermaid diagram to this section"}
+                                    className={insertButtonClass}
+                                >
+                                    <Workflow className="h-3.5 w-3.5" />
+                                    <span>Mermaid</span>
+                                </button>
+                            )}
+                            {onAddImage && (
+                                <button
+                                    type="button"
+                                    disabled={limitReached || uploadingImage || applying}
+                                    onClick={onAddImage}
+                                    aria-label={`Add image to section ${sectionLabel}`}
+                                    title={limitReached
+                                        ? `Maximum ${maxAttachments} attachments per memo`
+                                        : "Add image card to this section"}
+                                    className={insertButtonClass}
+                                >
+                                    <Camera className="h-3.5 w-3.5" />
+                                    <span>Image</span>
+                                </button>
+                            )}
+                            <span
+                                className={`px-1 text-[11px] font-medium ${
+                                    limitReached ? "text-amber-600" : "text-neutral-400"
+                                }`}
+                            >
+                                {attachmentCount}/{maxAttachments}
+                            </span>
+                        </>
+                    )}
                     <button
                         type="button"
                         className="ml-auto flex h-7 items-center gap-1 rounded-md bg-neutral-900 px-2 text-xs font-medium text-white hover:bg-neutral-800"

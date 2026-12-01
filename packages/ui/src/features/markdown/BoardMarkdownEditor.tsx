@@ -5,17 +5,14 @@ import { createPortal } from "react-dom";
 import {
     ArrowDown,
     ArrowUp,
-    Camera,
     Check,
     Download,
     GripVertical,
     Plus,
-    Table2,
-    Workflow,
     X,
 } from "lucide-react";
 import type { BoardDocumentSection } from "@meldrift/board-data/board-markdown";
-import { maxAttachmentsPerMemo } from "@meldrift/board-data/board-markdown-draft";
+import { maxAttachmentsPerMemo, type DraftAttachmentKind } from "@meldrift/board-data/board-markdown-draft";
 import { imageInputAccept } from "@meldrift/board-data/image-file";
 import type { TableSource } from "@meldrift/core/table-card";
 import PressableButton from "../../shared/PressableButton";
@@ -49,7 +46,9 @@ export type BoardMarkdownEditorProps = {
     onAddTableToSection?: (memoId: number) => string | null;
     onAddMermaidToSection?: (memoId: number) => string | null;
     onAddImageToSection?: (memoId: number, file: File) => Promise<string | null> | string | null;
+    onDeleteAttachment?: (kind: DraftAttachmentKind, id: number) => void;
     onReorderSection: (fromIndex: number, toIndex: number) => void;
+    onReorderSectionAttachments?: (memoId: number, fromIndex: number, toIndex: number) => void;
     onFocusMemo?: (memoId: number) => void;
 };
 
@@ -89,7 +88,9 @@ export default function BoardMarkdownEditor({
     onAddTableToSection,
     onAddMermaidToSection,
     onAddImageToSection,
+    onDeleteAttachment,
     onReorderSection,
+    onReorderSectionAttachments,
     onFocusMemo,
 }: BoardMarkdownEditorProps) {
     const [activeBlock, setActiveBlock] = useState<ActiveBlock>(null);
@@ -272,6 +273,14 @@ export default function BoardMarkdownEditor({
         }
     };
 
+    const handleDeleteAttachment = (kind: DraftAttachmentKind, id: number, key: string) => {
+        if (!canEdit || !onDeleteAttachment || applying) {
+            return;
+        }
+        onDeleteAttachment(kind, id);
+        setActiveBlock((current) => (current?.kind === "attachment" && current.key === key ? null : current));
+    };
+
     return (
         <>
             <input
@@ -435,15 +444,23 @@ export default function BoardMarkdownEditor({
 
                                         <MarkdownMemoBlock
                                             memoId={section.memoId}
+                                            sectionNumber={index + 1}
                                             html={section.html}
                                             canEdit={canEdit}
                                             active={memoActive}
+                                            attachmentCount={section.attachments.length}
+                                            maxAttachments={maxAttachmentsPerMemo}
+                                            uploadingImage={uploadingImage}
+                                            applying={applying}
                                             onActivate={() => {
                                                 setActiveBlock({ kind: "memo", memoId: section.memoId });
                                                 onFocusMemo?.(section.memoId);
                                             }}
                                             onDeactivate={() => setActiveBlock(null)}
                                             onChange={(nextHtml) => onEditMemoHtml(section.memoId, nextHtml)}
+                                            onAddTable={onAddTableToSection ? () => handleAddTable(section.memoId) : undefined}
+                                            onAddMermaid={onAddMermaidToSection ? () => handleAddMermaid(section.memoId) : undefined}
+                                            onAddImage={onAddImageToSection ? () => handleTriggerImageUpload(section.memoId) : undefined}
                                             onNavigatePrev={index > 0
                                                 ? () => setActiveBlock({ kind: "memo", memoId: sections[index - 1].memoId })
                                                 : undefined}
@@ -452,74 +469,36 @@ export default function BoardMarkdownEditor({
                                                 : undefined}
                                         />
 
-                                        {section.attachments.map((attachment) => (
-                                            <MarkdownAttachmentBlock
-                                                key={attachment.key}
-                                                attachment={attachment}
-                                                previewImageUrls={previewImageUrls}
-                                                canEdit={canEdit}
-                                                applying={applying}
-                                                active={activeBlock?.kind === "attachment" && activeBlock.key === attachment.key}
-                                                onActivate={() => setActiveBlock({ kind: "attachment", key: attachment.key })}
-                                                onDeactivate={() => setActiveBlock(null)}
-                                                onChangeTable={onEditTableSource}
-                                                onChangeMermaid={onEditMermaidSource}
-                                                onChangeImageLabel={onEditImageLabel}
-                                            />
-                                        ))}
+                                        {section.attachments.map((attachment, attachmentIndex) => {
+                                            const attachmentCount = section.attachments.length;
 
-                                        {canEdit && (
-                                            <div className="mt-1.5 flex flex-wrap items-center gap-1 opacity-100 transition-opacity sm:opacity-60 sm:group-hover/section:opacity-100 sm:group-focus-within/section:opacity-100">
-                                                <button
-                                                    type="button"
-                                                    disabled={section.attachments.length >= maxAttachmentsPerMemo}
-                                                    onClick={() => handleAddTable(section.memoId)}
-                                                    aria-label={`Add table to section ${index + 1}`}
-                                                    title={section.attachments.length >= maxAttachmentsPerMemo
-                                                        ? `Maximum ${maxAttachmentsPerMemo} attachments per memo`
-                                                        : "Add table card to this section"}
-                                                    className="inline-flex h-6 items-center gap-1 rounded-md border border-neutral-200/80 bg-white px-2 text-[11px] font-medium text-neutral-600 transition hover:border-neutral-300 hover:bg-neutral-50 hover:text-neutral-900 disabled:cursor-not-allowed disabled:opacity-40"
-                                                >
-                                                    <Table2 className="h-3 w-3" />
-                                                    Table
-                                                </button>
-                                                <button
-                                                    type="button"
-                                                    disabled={section.attachments.length >= maxAttachmentsPerMemo}
-                                                    onClick={() => handleAddMermaid(section.memoId)}
-                                                    aria-label={`Add diagram to section ${index + 1}`}
-                                                    title={section.attachments.length >= maxAttachmentsPerMemo
-                                                        ? `Maximum ${maxAttachmentsPerMemo} attachments per memo`
-                                                        : "Add Mermaid diagram to this section"}
-                                                    className="inline-flex h-6 items-center gap-1 rounded-md border border-neutral-200/80 bg-white px-2 text-[11px] font-medium text-neutral-600 transition hover:border-neutral-300 hover:bg-neutral-50 hover:text-neutral-900 disabled:cursor-not-allowed disabled:opacity-40"
-                                                >
-                                                    <Workflow className="h-3 w-3" />
-                                                    Mermaid
-                                                </button>
-                                                <button
-                                                    type="button"
-                                                    disabled={section.attachments.length >= maxAttachmentsPerMemo || uploadingImage || applying}
-                                                    onClick={() => handleTriggerImageUpload(section.memoId)}
-                                                    aria-label={`Add image to section ${index + 1}`}
-                                                    title={section.attachments.length >= maxAttachmentsPerMemo
-                                                        ? `Maximum ${maxAttachmentsPerMemo} attachments per memo`
-                                                        : "Add image card to this section"}
-                                                    className="inline-flex h-6 items-center gap-1 rounded-md border border-neutral-200/80 bg-white px-2 text-[11px] font-medium text-neutral-600 transition hover:border-neutral-300 hover:bg-neutral-50 hover:text-neutral-900 disabled:cursor-not-allowed disabled:opacity-40"
-                                                >
-                                                    <Camera className="h-3 w-3" />
-                                                    Image
-                                                </button>
-                                                <span
-                                                    className={`ml-1 text-[11px] font-medium ${
-                                                        section.attachments.length >= maxAttachmentsPerMemo
-                                                            ? "text-amber-600"
-                                                            : "text-neutral-400"
-                                                    }`}
-                                                >
-                                                    {section.attachments.length}/{maxAttachmentsPerMemo}
-                                                </span>
-                                            </div>
-                                        )}
+                                            return (
+                                                <MarkdownAttachmentBlock
+                                                    key={attachment.key}
+                                                    attachment={attachment}
+                                                    attachmentIndex={attachmentIndex}
+                                                    attachmentCount={attachmentCount}
+                                                    previewImageUrls={previewImageUrls}
+                                                    canEdit={canEdit}
+                                                    applying={applying}
+                                                    active={activeBlock?.kind === "attachment" && activeBlock.key === attachment.key}
+                                                    onActivate={() => setActiveBlock({ kind: "attachment", key: attachment.key })}
+                                                    onDeactivate={() => setActiveBlock(null)}
+                                                    onChangeTable={onEditTableSource}
+                                                    onChangeMermaid={onEditMermaidSource}
+                                                    onChangeImageLabel={onEditImageLabel}
+                                                    onDelete={onDeleteAttachment
+                                                        ? (kind, id) => handleDeleteAttachment(kind, id, attachment.key)
+                                                        : undefined}
+                                                    onMoveUp={onReorderSectionAttachments && attachmentIndex > 0
+                                                        ? () => onReorderSectionAttachments(section.memoId, attachmentIndex, attachmentIndex - 1)
+                                                        : undefined}
+                                                    onMoveDown={onReorderSectionAttachments && attachmentIndex < attachmentCount - 1
+                                                        ? () => onReorderSectionAttachments(section.memoId, attachmentIndex, attachmentIndex + 1)
+                                                        : undefined}
+                                                />
+                                            );
+                                        })}
                                     </div>
                                 );
                             })}
