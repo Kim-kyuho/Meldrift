@@ -21,7 +21,6 @@ export function useBoardTables({
     getTopmostZ,
 }: UseBoardTablesOptions) {
     const [tables, setTables] = useState<BoardTable[]>(initialTables);
-    const [editingTableId, setEditingTableId] = useState<number | null>(null);
 
     const handleCreateTempTable = () => {
         const locationElement = cardLocationRef.current;
@@ -47,7 +46,7 @@ export function useBoardTables({
         };
 
         setTables((prev) => [...prev, tempTable]);
-        setEditingTableId(tempTable.id);
+        return tempTable.id;
     };
 
     const handleInsertTable = async (table: BoardTable) => {
@@ -63,14 +62,11 @@ export function useBoardTables({
 
     const handleDeleteTable = async (id: number) => {
         setTables((prev) => prev.filter((table) => table.id !== id));
-        setEditingTableId((prev) => prev === id ? null : prev);
     };
 
     return {
         tables,
         setTables,
-        editingTableId,
-        setEditingTableId,
         handleCreateTempTable,
         handleInsertTable,
         handleUpdateTable,

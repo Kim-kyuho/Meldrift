@@ -14,7 +14,7 @@ async function openBoard(page: Page) {
 }
 
 async function finishEditing(page: Page) {
-    const editing = page.locator(".card-editing");
+    const editing = page.locator('[data-card-active="true"]');
     const box = (await editing.boundingBox())!;
     await page.mouse.click(box.x + box.width / 2, Math.max(5, box.y - 40));
     await expect(editing).toHaveCount(0);
@@ -22,7 +22,8 @@ async function finishEditing(page: Page) {
 
 async function addMemo(page: Page, text: string) {
     await getBoardToolButton(page, "lucide-square-pen").click();
-    await page.locator('.card-editing [contenteditable="true"]').fill(text);
+    await page.locator('[class*="memo-rnd-"][data-card-mode="selected"]').dblclick();
+    await page.locator('[data-editing="true"] [contenteditable="true"]').fill(text);
     await finishEditing(page);
 }
 
@@ -43,7 +44,7 @@ test("이미지 바이너리를 재전송하지 않고 리비전을 증가시키
     await server.install(context);
     await openBoard(page);
     await page.getByLabel("Upload image").setInputFiles(await redImage(page));
-    await expect(page.locator(".card-editing img")).toBeVisible();
+    await expect(page.locator(".card-selected img")).toBeVisible();
     await finishEditing(page);
     await expect.poll(() => server.changes.length, { timeout: 15000 }).toBe(1);
     await expect(saved(page)).toBeVisible();
@@ -82,7 +83,7 @@ test("같은 이미지 세 장을 따로 동기화하고 새 브라우저 컨텍
     const file = await redImage(page);
     for (let index = 0; index < 3; index += 1) {
         await page.getByLabel("Upload image").setInputFiles(file);
-        await expect(page.locator(".card-editing img")).toBeVisible();
+        await expect(page.locator(".card-selected img")).toBeVisible();
         await finishEditing(page);
     }
     await expect.poll(() => server.changes.flatMap((change) => change.operations)
@@ -112,14 +113,14 @@ test("이미지 이동 시 위치·크기만 전송하고 미리보기에 이미
     await server.install(context);
     await openBoard(page);
     await page.getByLabel("Upload image").setInputFiles(await redImage(page));
-    await expect(page.locator(".card-editing img")).toBeVisible();
+    await expect(page.locator(".card-selected img")).toBeVisible();
     await finishEditing(page);
     await expect.poll(() => server.changes.length, { timeout: 15000 }).toBe(1);
     await expect(saved(page)).toBeVisible();
     const initialBytes = server.chunkUploads.length;
     const image = page.getByRole("img", { name: "delta-red.png" });
-    await image.dblclick();
-    await expect(page.locator(".card-editing")).toBeVisible();
+    await image.click();
+    await expect(page.locator(".card-selected")).toBeVisible();
     const box = (await image.boundingBox())!;
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await page.mouse.down();
@@ -213,7 +214,7 @@ test("청크 전송 실패 후 완료된 청크를 재전송하지 않고 이미
     await page.getByLabel("Upload image").setInputFiles({
         name: "multi-chunk.png", mimeType: "image/png", buffer: Buffer.from(base64, "base64"),
     });
-    await expect(page.locator(".card-editing img")).toBeVisible();
+    await expect(page.locator(".card-selected img")).toBeVisible();
     await finishEditing(page);
     await expect(page.getByRole("status").filter({ hasText: "Simulated chunk failure" })).toBeVisible({ timeout: 15000 });
     expect(server.chunkUploads).toHaveLength(1);
@@ -237,7 +238,7 @@ test("편집마다 작업 하나만 전송하고 변경하지 않은 카드는 �
     const committed = server.changes.length;
 
     await page.getByText("Rewritten delta memo", { exact: true }).dblclick();
-    await page.locator('.card-editing [contenteditable="true"]').selectText();
+    await page.locator('[data-editing="true"] [contenteditable="true"]').selectText();
     await page.keyboard.type("Rewritten delta memo, second pass");
     await finishEditing(page);
 

@@ -9,7 +9,8 @@ function Harness({ onDrop }: { onDrop: (id: string, targetId: string) => void })
         onDrop,
     });
     return <>
-        <button data-drop-target="doc" onTouchStart={(event) => drag.start(event, "doc")}>doc</button>
+        <button data-drop-target="doc" draggable onTouchStart={(event) => drag.start(event, "doc")}>doc</button>
+        <button data-drop-target="grip" draggable onTouchStart={(event) => drag.start(event, "grip", true)}>grip</button>
         <button data-drop-target="locked" onTouchStart={(event) => drag.start(event, "locked")}>locked</button>
         <button data-drop-target="folder">folder</button>
         <button data-drop-target="other">other</button>
@@ -97,5 +98,30 @@ describe("useExplorerTouchDrag 동작", () => {
         act(() => vi.advanceTimersByTime(400));
         expect(dragState()).toBe("|");
         expect(onDrop).not.toHaveBeenCalled();
+    });
+
+    it("터치 시작 시 네이티브 HTML5 draggable을 잠시 끄고, 즉시 핸들 끌기와 contextmenu 차단이 동작한다", () => {
+        const onDrop = setup();
+        const grip = screen.getByText("grip") as HTMLButtonElement;
+        expect(grip.draggable).toBe(true);
+
+        touch(grip, "touchstart", [[10, 10]]);
+        expect(grip.draggable).toBe(false);
+        expect(dragState()).toBe("grip|");
+
+        const menuEvent = new MouseEvent("contextmenu", { bubbles: true, cancelable: true });
+        act(() => {
+            window.dispatchEvent(menuEvent);
+        });
+        expect(menuEvent.defaultPrevented).toBe(true);
+
+        pointTarget = "folder";
+        const move = touch(window, "touchmove", [[10, 60]]);
+        expect(move.defaultPrevented).toBe(true);
+        expect(dragState()).toBe("grip|folder");
+
+        touch(window, "touchend", []);
+        expect(onDrop).toHaveBeenCalledWith("grip", "folder");
+        expect(grip.draggable).toBe(true);
     });
 });

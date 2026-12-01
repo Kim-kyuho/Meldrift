@@ -73,9 +73,10 @@ test.describe("Meldrift 프리 보드 첫 화면", () => {
 
     test("새로고침 없이 실제 SQLite 저장 파일을 내보내고 가져온다", async ({ page }) => {
         await getBoardToolButton(page, "lucide-square-pen").click();
-        await page.locator('.card-editing [contenteditable="true"]').fill("SQLite import fixture");
+        await page.locator('[data-card-mode="selected"]').dblclick();
+        await page.locator('[data-editing="true"] [contenteditable="true"]').fill("SQLite import fixture");
         await page.locator(".meldrift-board").click({ position: { x: 20, y: 20 } });
-        await expect(page.locator(".card-editing")).toHaveCount(0);
+        await expect(page.locator('[data-card-active="true"]')).toHaveCount(0);
 
         await getBoardMenuButton(page).click();
         const downloadPromise = page.waitForEvent("download");
@@ -194,12 +195,15 @@ test.describe("Meldrift 프리 보드 도움말", () => {
         await expect(helpDialog).toHaveCount(0);
 
         await getBoardToolButton(page, "lucide-square-pen").click();
-        const editingCard = page.locator(".card-editing");
+        const selectedCard = page.locator('[data-card-mode="selected"]');
+        await expect(selectedCard).toBeVisible();
+        await selectedCard.dblclick();
+        const editingCard = page.locator('[data-editing="true"]');
         await expect(editingCard).toBeVisible();
         await editingCard.locator('[contenteditable="true"]').fill("My first memo");
         const cardBox = (await editingCard.boundingBox())!;
         await page.mouse.click(cardBox.x + cardBox.width / 2, cardBox.y - 40);
-        await expect(page.locator(".card-editing")).toHaveCount(0);
+        await expect(page.locator('[data-card-active="true"]')).toHaveCount(0);
         await page.waitForTimeout(600);
 
         await page.reload();

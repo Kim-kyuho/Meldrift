@@ -1,6 +1,6 @@
 import { dragAndDropFeature, hotkeysCoreFeature, selectionFeature, syncDataLoaderFeature } from "@headless-tree/core";
 import { useTree } from "@headless-tree/react";
-import { ChevronRight, FileText, Folder, FolderOpen } from "lucide-react";
+import { ChevronRight, FileText, Folder, FolderOpen, GripVertical } from "lucide-react";
 import { useEffect, useEffectEvent, type ComponentProps, type ReactNode } from "react";
 import type { DriveFile } from "./drive-api";
 import { useExplorerTouchDrag } from "./useExplorerTouchDrag";
@@ -130,6 +130,7 @@ export default function ExplorerTree({
         && dragItem
         && root.capabilities?.canAddChildren === true
         && !dragItem.parents?.includes(root.id);
+    const touchDraggingEntry = touchDrag.draggingId ? data.entries.get(touchDrag.draggingId) : undefined;
 
     return (
         <>
@@ -151,7 +152,7 @@ export default function ExplorerTree({
                     void onMove(dragItem.id, root.id);
                 },
             })}
-            <div className="min-h-0 flex-1 overflow-auto">
+            <div className={`min-h-0 flex-1 overflow-auto ${touchDrag.draggingId ? "touch-none select-none" : ""}`}>
                 <div
                     {...tree.getContainerProps()}
                     aria-label="Markdown files"
@@ -170,13 +171,34 @@ export default function ExplorerTree({
                         const dropAllowed = draggedItems && tree.getConfig().canDrop?.(draggedItems, { item });
                         const targeted = (dropAllowed && item.isDragTarget()) || touchDrag.targetId === entry.path;
                         const dragged = touchDrag.draggingId === entry.path;
+                        const movable = !busy && entry.file?.capabilities?.canMoveItemWithinDrive === true;
                         return (
                             <button
                                 type="button"
                                 key={entry.path}
                                 {...itemProps}
                                 data-drop-target={entry.path}
-                                onTouchStart={(event) => touchDrag.start(event, entry.path)}
+                                onPointerDown={(event) => {
+                                    if (event.pointerType === "touch" || event.pointerType === "pen") {
+                                        event.currentTarget.draggable = false;
+                                    } else if (movable) {
+                                        event.currentTarget.draggable = true;
+                                    }
+                                    itemProps.onPointerDown?.(event);
+                                }}
+                                onClick={(event) => {
+                                    if (touchDrag.shouldSuppressClick()) {
+                                        event.preventDefault();
+                                        event.stopPropagation();
+                                        return;
+                                    }
+                                    itemProps.onClick?.(event);
+                                }}
+                                onTouchStart={(event) => {
+                                    const target = event.target instanceof Element ? event.target : null;
+                                    const immediate = Boolean(target?.closest("[data-touch-drag-handle='true']"));
+                                    touchDrag.start(event, entry.path, immediate);
+                                }}
                                 onDragStart={(event) => {
                                     if (touchDrag.pending) {
                                         event.preventDefault();
@@ -208,12 +230,38 @@ export default function ExplorerTree({
                                     ? <ChevronRight aria-hidden="true" className={`size-3 shrink-0 ${item.isExpanded() ? "rotate-90" : ""}`} />
                                     : <span aria-hidden="true" className="w-3 shrink-0" />}
                                 <Icon aria-hidden="true" className={`size-4 shrink-0 ${isFolder ? "text-sky-700" : "text-neutral-500"}`} />
-                                <span className="truncate">{entry.name}</span>
+                                <span className="min-w-0 flex-1 truncate">{entry.name}</span>
+                                {movable && (
+                                    <span
+                                        aria-hidden="true"
+                                        data-touch-drag-handle="true"
+                                        className="ml-auto flex h-7 w-6 shrink-0 touch-none items-center justify-center rounded text-neutral-400 active:bg-neutral-200 active:text-neutral-700"
+                                    >
+                                        <GripVertical className="size-3.5" />
+                                    </span>
+                                )}
                             </button>
                         );
                     })}
                 </div>
             </div>
+            {touchDraggingEntry && touchDrag.point && (
+                <div
+                    aria-hidden="true"
+                    data-testid="explorer-touch-drag-ghost"
+                    className="pointer-events-none fixed z-50 flex max-w-[14rem] items-center gap-1.5 rounded-lg border border-sky-400 bg-white/95 px-2.5 py-1.5 text-xs font-medium text-neutral-900 shadow-lg"
+                    style={{
+                        left: touchDrag.point.x,
+                        top: Math.max(24, touchDrag.point.y - 36),
+                        transform: "translate(-50%, -50%)",
+                    }}
+                >
+                    {touchDraggingEntry.kind === "directory"
+                        ? <Folder className="size-3.5 shrink-0 text-sky-700" />
+                        : <FileText className="size-3.5 shrink-0 text-neutral-500" />}
+                    <span className="truncate">{touchDraggingEntry.name}</span>
+                </div>
+            )}
         </>
     );
 }

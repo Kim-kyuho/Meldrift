@@ -35,6 +35,12 @@ for (const [key, cardType] of [["m", "memo"], ["t", "table"], ["d", "mermaid"]])
         const count = await cards.count();
         await page.keyboard.press(key);
         await expect(cards).toHaveCount(count + 1);
+        const selected = page.locator(`[class*="${cardType}-rnd-"][data-card-mode="selected"]`);
+        await expect(selected).toHaveCount(1);
+        if (cardType === "memo") {
+            await expect(selected).toContainText("Double-tap to edit text");
+        }
+        await selected.dblclick();
         if (cardType === "mermaid") {
             // 데스크톱은 에디터가 카드 밖 편집 패널에, 모바일은 카드 안에 뜬다.
             await expect(page.getByLabel("Mermaid source")).toBeVisible();
@@ -58,10 +64,13 @@ test("메모 편집이나 검색어 입력 중에는 단축키를 실행하지 �
     await search.pressSequentially("m12itd");
     await expect(search).toHaveValue("m12itd");
     await expect(page.locator('[data-drawing-capture="true"]')).not.toBeAttached();
-    await expect(page.locator('[data-editing="true"]')).toHaveCount(0);
+    await expect(page.locator('[data-card-active="true"]')).toHaveCount(0);
 
     await page.locator(".board-scroll-layer").click({ position: { x: 10, y: 200 } });
     await page.keyboard.press("m");
+    const selectedMemo = page.locator('[class*="memo-rnd-"][data-card-mode="selected"]');
+    await expect(selectedMemo).toHaveCount(1);
+    await selectedMemo.dblclick();
     const memo = page.locator('[class*="memo-rnd-"][data-editing="true"]');
     await expect(memo).toHaveCount(1);
     const editor = memo.locator('[contenteditable="true"]');

@@ -2,6 +2,7 @@
 
 import { Rnd } from "react-rnd";
 import { noop } from "../../internal/noop";
+import type { CardInteractionMode } from "../../shared/card-interaction";
 import ConfirmDialog from "../../shared/ConfirmDialog";
 import { useIsMobile } from "../../shared/useIsMobile";
 import { MermaidCardData, useMermaidCard } from "./useMermaidCard";
@@ -11,13 +12,33 @@ import MermaidEditorPanel from "./MermaidEditorPanel";
 import MermaidToolBar from "./MermaidToolBar";
 import { mermaidMinSize } from "./mermaid-layout";
 
+/**
+ * 다이어그램 편집 모드에서 내부 노드·엣지·핸들 조작은 다이어그램 엔진이 처리하고,
+ * 카드의 빈 배경 영역 드래그는 카드 위치 이동으로 동작하도록 분리한다.
+ */
+const MERMAID_INTERACTIVE_CANCEL = [
+    ".meldrift-diagram-handle",
+    ".meldrift-diagram-target-handle",
+    ".meldrift-diagram-delete",
+    ".meldrift-diagram-input",
+    ".meldrift-diagram-edge-hit",
+    "g.node",
+    "g.edgeLabel",
+    "[data-node='true']",
+    "input",
+    "textarea",
+    "button",
+].join(", ");
+
 type MermaidCardProps = {
     mermaid: MermaidCardData;
     zoom: number;
     /** 권한 개념이 없는 앱은 기본값을 그대로 쓴다. */
     canEdit?: boolean;
-    isEditing: boolean;
+    mode?: CardInteractionMode;
+    isEditing?: boolean;
     groupOffset?: SelectionOffset;
+    onSelect?: () => void;
     onEditing: () => void;
     onEditingClear: () => void;
     onPermissionDenied?: () => void;
@@ -50,8 +71,10 @@ export default function MermaidCard({
     mermaid,
     zoom,
     canEdit = true,
+    mode,
     isEditing,
     groupOffset,
+    onSelect,
     onEditing,
     onEditingClear,
     onPermissionDenied = noop,
@@ -63,17 +86,24 @@ export default function MermaidCard({
     onSendToBack,
 }: MermaidCardProps) {
     const {
+        cardMode,
+        isContentEditing,
+        isActive,
         cardState,
         source,
         setSource,
         deleteDialogOpen,
-        dragHandlePressed,
-        setDragHandlePressed,
-        editMermaid,
         finishEditing,
-        handleDoubleTap,
-        handleMermaidPress,
+        handlePointerDown,
+        handlePointerMove,
+        handlePointerUp,
+        handlePointerCancel,
+        handleClick,
+        handleDoubleClick,
+        handleDragStart,
+        handleDrag,
         handleDragStop,
+        handleResizeStart,
         handleResizeStop,
         fitCard,
         openDeleteDialog,
@@ -82,7 +112,9 @@ export default function MermaidCard({
     } = useMermaidCard({
         mermaid,
         canEdit,
+        mode,
         isEditing,
+        onSelect,
         onEditing,
         onEditingClear,
         onPermissionDenied,
@@ -94,21 +126,25 @@ export default function MermaidCard({
     const isMobile = useIsMobile();
     const { setRendererHost, setEditorHost, setPaletteHost } = useMermaidDiagram({
         source,
-        isEditing,
+        isEditing: isContentEditing,
         onSourceChange: setSource,
         cardSize: cardState,
-        autoFit: isEditing && canEdit,
+        autoFit: isContentEditing && canEdit,
         fitInitial: mermaid.id < 0,
         onFit: fitCard,
     });
+    const canManipulateCard = isActive && canEdit;
 
     return (
         <>
             <Rnd
-                data-editing={isEditing}
-                className={`mermaid-rnd-${mermaid.id} select-none rounded-xl ${isEditing ? "card-editing" : ""}`}
+                data-card-mode={cardMode}
+                data-card-active={isActive}
+                data-card-draggable={canManipulateCard}
+                data-editing={isContentEditing}
+                className={`mermaid-rnd-${mermaid.id} select-none rounded-xl ${isActive ? "card-selected" : ""}`}
                 style={{
-                    zIndex: isEditing ? ACTIVE_CARD_Z : mermaid.z,
+                    zIndex: isActive ? ACTIVE_CARD_Z : mermaid.z,
                     translate: groupOffset ? `${groupOffset.x}px ${groupOffset.y}px` : undefined,
                 }}
                 default={{
@@ -129,38 +165,33 @@ export default function MermaidCard({
                 scale={zoom}
                 minWidth={mermaidMinSize}
                 minHeight={mermaidMinSize}
-                dragHandleClassName="mermaid-drag-handle"
-                disableDragging={!isEditing || !canEdit}
-                enableResizing={isEditing}
+                disableDragging={!canManipulateCard}
+                enableResizing={canManipulateCard}
+                cancel={isContentEditing ? MERMAID_INTERACTIVE_CANCEL : undefined}
+                onDragStart={handleDragStart}
+                onDrag={handleDrag}
                 onDragStop={handleDragStop}
+                onResizeStart={handleResizeStart}
+                onResize={handleResizeStop}
                 onResizeStop={handleResizeStop}
             >
                 <div
                     className="relative h-full w-full rounded-xl"
-                    onClick={handleMermaidPress}
-                    onDoubleClick={editMermaid}
-                    onPointerDown={handleDoubleTap}
+                    onPointerDown={!isContentEditing ? handlePointerDown : undefined}
+                    onPointerMove={!isContentEditing ? handlePointerMove : undefined}
+                    onPointerUp={!isContentEditing ? handlePointerUp : undefined}
+                    onPointerCancel={!isContentEditing ? handlePointerCancel : undefined}
+                    onClick={!isContentEditing ? handleClick : undefined}
+                    onDoubleClick={!isContentEditing ? handleDoubleClick : undefined}
                 >
                     <div className="relative flex h-full w-full flex-col rounded-xl">
-                        {/* 편집 중이 아니면 그림을 건드리지 않고 카드 선택·편집 시작만 받는다. */}
-                        <div ref={setRendererHost} inert={!isEditing} className="mermaid-card-diagram min-h-0 flex-1" />
-
-                        {isEditing && (
-                            <div
-                                className="mermaid-drag-handle absolute bottom-2 left-1/2 z-10 flex h-5 w-24 -translate-x-1/2 cursor-grab items-center justify-center rounded-full active:cursor-grabbing"
-                                onPointerDown={() => setDragHandlePressed(true)}
-                                onPointerUp={() => setDragHandlePressed(false)}
-                                onPointerCancel={() => setDragHandlePressed(false)}
-                                onPointerLeave={() => setDragHandlePressed(false)}
-                            >
-                                <div className={`h-1.5 w-24 rounded-full transition duration-150 ${dragHandlePressed ? "bg-black/70" : "bg-black/25"}`} />
-                            </div>
-                        )}
+                        {/* 편집 중이 아니면 그림을 건드리지 않고 카드 선택·이동·편집 시작만 받는다. */}
+                        <div ref={setRendererHost} inert={!isContentEditing} className="mermaid-card-diagram min-h-0 flex-1" />
                     </div>
                 </div>
             </Rnd>
 
-            {isEditing && (
+            {isContentEditing && (
                 <MermaidEditorPanel
                     mobile={isMobile}
                     editorRef={setEditorHost}
@@ -169,7 +200,7 @@ export default function MermaidCard({
                 />
             )}
 
-            {isEditing && (
+            {isActive && (
                 <MermaidToolBar
                     onBringToFront={onBringToFront}
                     onSendToBack={onSendToBack}

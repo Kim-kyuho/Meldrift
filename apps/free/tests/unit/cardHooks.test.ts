@@ -40,7 +40,7 @@ describe("카드 훅", () => {
         const onGeometryChange = { memo: vi.fn(), image: vi.fn(), mermaid: vi.fn(), table: vi.fn() };
         const common = { isEditing: true, onEditing: vi.fn(), onEditingClear: vi.fn(), onUpdate: vi.fn(), onInsert: vi.fn(), onDelete: vi.fn() };
         const { result } = renderHook(() => ({
-            memo: useMemoCard({ memo, isFocused: true, onFocus: vi.fn(), onFocusClear: vi.fn(), ...common, onGeometryChange: onGeometryChange.memo }),
+            memo: useMemoCard({ memo, onFocus: vi.fn(), ...common, onGeometryChange: onGeometryChange.memo }),
             image: useImageCard({ image, ...common, onGeometryChange: onGeometryChange.image }),
             mermaid: useMermaidCard({ mermaid, ...common, onGeometryChange: onGeometryChange.mermaid }),
             table: useTableCard({ table, ...common, onGeometryChange: onGeometryChange.table }),
@@ -59,11 +59,11 @@ describe("카드 훅", () => {
     describe("useMemoCard 동작", () => {
         const setup = (overrides: Partial<Parameters<typeof useMemoCard>[0]> = {}) => {
             const callbacks = {
-                onEditing: vi.fn(), onEditingClear: vi.fn(), onFocus: vi.fn(), onFocusClear: vi.fn(),
+                onEditing: vi.fn(), onEditingClear: vi.fn(), onFocus: vi.fn(),
                 onInsert: vi.fn(), onUpdate: vi.fn(), onDelete: vi.fn(),
             };
             const hook = renderHook(() => useMemoCard({
-                memo, isEditing: true, isFocused: true, ...callbacks, ...overrides,
+                memo, isEditing: true, ...callbacks, ...overrides,
             }));
             return { ...hook, ...callbacks };
         };
@@ -114,8 +114,10 @@ describe("카드 훅", () => {
                 onUpdate, onDelete: vi.fn(),
             }));
             act(() => result.current.handleDragStop({} as never, { x: 50.6, y: 60.4 } as never));
-            act(() => dispatchBoardPress("pointerup"));
-            act(() => vi.runAllTimers());
+            act(() => {
+                dispatchBoardPress("pointerdown");
+                dispatchBoardPress("pointerup");
+            });
             expect(onUpdate).toHaveBeenCalledWith(2, 5, 51, 60, 400, 300);
             expect(onEditingClear).toHaveBeenCalledOnce();
         });

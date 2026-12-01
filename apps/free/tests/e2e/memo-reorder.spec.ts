@@ -6,7 +6,10 @@ import { getBoardMenuButton, getBoardToolButton, openTestBoard } from "./helpers
 async function createMemo(page: Page, text: string) {
     await getBoardToolButton(page, "lucide-square-pen").click();
 
-    const editingCard = page.locator(".card-editing");
+    const selectedCard = page.locator('[data-card-mode="selected"]');
+    await expect(selectedCard).toBeVisible();
+    await selectedCard.dblclick();
+    const editingCard = page.locator('[data-editing="true"]');
     await expect(editingCard).toBeVisible();
     await editingCard.locator('[contenteditable="true"]').click();
     await page.keyboard.type(text);
@@ -15,7 +18,7 @@ async function createMemo(page: Page, text: string) {
     // 바로 위쪽이 어느 화면 크기에서나 비어 있다.
     const cardBox = (await editingCard.boundingBox())!;
     await page.mouse.click(cardBox.x + cardBox.width / 2, cardBox.y - 40);
-    await expect(page.locator(".card-editing")).toHaveCount(0);
+    await expect(page.locator('[data-card-active="true"]')).toHaveCount(0);
 }
 
 // 끄는 동안 일부러 패널 바깥까지 크게 벗어난다. 이동과 종료를 window에서 듣지 않으면
@@ -87,7 +90,8 @@ test.describe("메모 순서 변경", () => {
         await page.getByRole("button", { name: "Open memo navigator" }).click();
         await page.getByRole("textbox", { name: "Memo number" }).fill("1");
 
-        await expect(page.locator(".memo-focused")).toContainText("Beta");
+        await expect(page.locator(".memo-focused")).toHaveCount(0);
+        await expect(page.locator('[class*="memo-rnd-"]').filter({ hasText: "Beta" })).toBeInViewport();
     });
 
     test("검색 결과도 바뀐 순서대로 돈다", async ({ page }) => {
@@ -101,6 +105,7 @@ test.describe("메모 순서 변경", () => {
         await page.getByRole("button", { name: "Search memos" }).click();
         await page.getByPlaceholder("Search memos").fill("shared");
 
-        await expect(page.locator(".memo-focused")).toContainText("shared beta");
+        await expect(page.locator(".memo-focused")).toHaveCount(0);
+        await expect(page.locator('[class*="memo-rnd-"]').filter({ hasText: "shared beta" })).toBeInViewport();
     });
 });

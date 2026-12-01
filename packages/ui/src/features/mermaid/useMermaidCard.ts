@@ -1,5 +1,7 @@
-import { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent, useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useOutsideCardPress } from "../../shared/useOutsideCardPress";
+import { useCardPointerGesture } from "../../shared/useCardPointerGesture";
+import { resolveCardInteractionMode, type CardInteractionMode } from "../../shared/card-interaction";
 import { DraggableData, RndDragEvent, RndResizeCallback } from "react-rnd";
 import type { DiagramFit } from "./mermaid-layout";
 import type { MermaidCardData, SelectionRect } from "@meldrift/core/cards";
@@ -7,11 +9,15 @@ import { noop } from "../../internal/noop";
 
 export type { MermaidCardData };
 
+const DRAG_MOVE_THRESHOLD = 4;
+
 type UseMermaidCardOptions = {
     mermaid: MermaidCardData;
     /** 권한 개념이 없는 앱은 기본값을 그대로 쓴다. */
     canEdit?: boolean;
-    isEditing: boolean;
+    mode?: CardInteractionMode;
+    isEditing?: boolean;
+    onSelect?: () => void;
     onEditing: () => void;
     onEditingClear: () => void;
     onPermissionDenied?: () => void;
@@ -41,7 +47,9 @@ type UseMermaidCardOptions = {
 export function useMermaidCard({
     mermaid,
     canEdit = true,
+    mode,
     isEditing,
+    onSelect,
     onEditing,
     onEditingClear,
     onPermissionDenied = noop,
@@ -50,6 +58,11 @@ export function useMermaidCard({
     onDelete,
     onGeometryChange,
 }: UseMermaidCardOptions) {
+    const cardMode = resolveCardInteractionMode(mode, isEditing);
+    const isSelected = cardMode === "selected";
+    const isContentEditing = cardMode === "editing";
+    const isActive = cardMode !== "idle";
+
     const [source, setSource] = useState(mermaid.source);
     const [cardState, setCardState] = useState({
         x: mermaid.x,
@@ -60,27 +73,40 @@ export function useMermaidCard({
     const [syncedPosition, setSyncedPosition] = useState({
         x: mermaid.x,
         y: mermaid.y,
+        width: mermaid.width,
+        height: mermaid.height,
         source: mermaid.source,
     });
     if (
-        !isEditing
+        !isActive
         && (
             syncedPosition.x !== mermaid.x
             || syncedPosition.y !== mermaid.y
+            || syncedPosition.width !== mermaid.width
+            || syncedPosition.height !== mermaid.height
             || syncedPosition.source !== mermaid.source
         )
     ) {
-        setSyncedPosition({ x: mermaid.x, y: mermaid.y, source: mermaid.source });
-        setCardState((prev) => ({ ...prev, x: mermaid.x, y: mermaid.y }));
+        setSyncedPosition({
+            x: mermaid.x,
+            y: mermaid.y,
+            width: mermaid.width,
+            height: mermaid.height,
+            source: mermaid.source,
+        });
+        setCardState({
+            x: mermaid.x,
+            y: mermaid.y,
+            width: mermaid.width,
+            height: mermaid.height,
+        });
         setSource(mermaid.source);
     }
-    const [dragHandlePressed, setDragHandlePressed] = useState(false);
     const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
 
-    const lastMermaidTapRef = useRef(0);
     const sourceRef = useRef(source);
     const cardStateRef = useRef(cardState);
-    // 카드 내부에서 드래그하여 카드 외부에서 Pointer up 이벤트가 발생한 경우 내용 저장을 방지하기 위한 Ref
+    const dragOriginRef = useRef<{ x: number; y: number } | null>(null);
 
     useEffect(() => {
         sourceRef.current = source;
@@ -133,49 +159,104 @@ export function useMermaidCard({
         onEditingClear();
     }, [onEditingClear, saveMermaidDraft]);
 
-    const editMermaid = () => {
+    const selectMermaid = useCallback(() => {
+        if (!canEdit) {
+            return;
+        }
+        onSelect?.();
+    }, [canEdit, onSelect]);
+
+    const editMermaid = useCallback(() => {
         if (!canEdit) {
             onPermissionDenied();
             return;
         }
 
         onEditing();
-    };
+    }, [canEdit, onEditing, onPermissionDenied]);
 
-    const handleDoubleTap = (event: ReactPointerEvent<HTMLDivElement>) => {
-        if (event.pointerType !== "touch") {
-            return;
-        }
-
-        const currentTime = event.timeStamp;
-        const isDoubleTap =
-            currentTime - lastMermaidTapRef.current > 80 &&
-            currentTime - lastMermaidTapRef.current < 300;
-        lastMermaidTapRef.current = currentTime;
-
-        if (isDoubleTap) {
-            editMermaid();
-        }
-    };
-
-    useOutsideCardPress(isEditing, `.mermaid-rnd-${mermaid.id}`, (startedOutside) => {
+    useOutsideCardPress(isActive, `.mermaid-rnd-${mermaid.id}`, (startedOutside) => {
         if (startedOutside) {
             finishEditing();
         }
     });
 
-    const handleMermaidPress = (event: ReactMouseEvent<HTMLDivElement>) => {
-        event.stopPropagation();
+    useEffect(() => {
+        if (!isSelected || deleteDialogOpen) {
+            return;
+        }
+        const handleKeyDown = (event: KeyboardEvent) => {
+            if (event.defaultPrevented || event.isComposing || event.keyCode === 229) {
+                return;
+            }
+            if (document.querySelector('[aria-modal="true"], dialog[open]')) {
+                return;
+            }
+            if (event.key === "Escape") {
+                event.preventDefault();
+                finishEditing();
+                return;
+            }
+            if (
+                event.key === "Enter"
+                && !event.metaKey
+                && !event.ctrlKey
+                && !event.altKey
+                && !event.shiftKey
+            ) {
+                const target = event.target instanceof Element ? event.target : null;
+                if (target?.closest("button, input, textarea, select, .cm-editor")) {
+                    return;
+                }
+                event.preventDefault();
+                editMermaid();
+            }
+        };
+
+        document.addEventListener("keydown", handleKeyDown);
+        return () => document.removeEventListener("keydown", handleKeyDown);
+    }, [deleteDialogOpen, editMermaid, finishEditing, isSelected]);
+
+    const gesture = useCardPointerGesture({
+        mode: cardMode,
+        canEdit,
+        onSelect: selectMermaid,
+        onEdit: editMermaid,
+    });
+
+    const handleDragStart = (_event: RndDragEvent, data: DraggableData) => {
+        dragOriginRef.current = { x: data.x, y: data.y };
     };
 
-    const handleDragStop = (_event: RndDragEvent, data: DraggableData) => {
+    const handleDrag = (_event: RndDragEvent, data: DraggableData) => {
+        const origin = dragOriginRef.current;
+        if (origin && Math.hypot(data.x - origin.x, data.y - origin.y) >= DRAG_MOVE_THRESHOLD) {
+            gesture.markDragged();
+        }
         const nextCardState = { ...cardStateRef.current, x: data.x, y: data.y };
         cardStateRef.current = nextCardState;
         setCardState(nextCardState);
         onGeometryChange?.(nextCardState);
     };
 
+    const handleDragStop = (_event: RndDragEvent, data: DraggableData) => {
+        const origin = dragOriginRef.current;
+        dragOriginRef.current = null;
+        if (origin && Math.hypot(data.x - origin.x, data.y - origin.y) >= DRAG_MOVE_THRESHOLD) {
+            gesture.markDragged();
+        }
+        const nextCardState = { ...cardStateRef.current, x: data.x, y: data.y };
+        cardStateRef.current = nextCardState;
+        setCardState(nextCardState);
+        onGeometryChange?.(nextCardState);
+    };
+
+    const handleResizeStart = () => {
+        gesture.markDragged();
+    };
+
     const handleResizeStop: RndResizeCallback = (_event, _direction, ref, _delta, position) => {
+        gesture.markDragged();
         const nextCardState = {
             x: position.x,
             y: position.y,
@@ -219,18 +300,28 @@ export function useMermaidCard({
     };
 
     return {
+        cardMode,
+        isSelected,
+        isContentEditing,
+        isActive,
         cardState,
         source,
         setSource,
-        isEditing,
+        isEditing: isContentEditing,
         deleteDialogOpen,
-        dragHandlePressed,
-        setDragHandlePressed,
+        selectMermaid,
         editMermaid,
         finishEditing,
-        handleDoubleTap,
-        handleMermaidPress,
+        handlePointerDown: gesture.handlePointerDown,
+        handlePointerMove: gesture.handlePointerMove,
+        handlePointerUp: gesture.handlePointerUp,
+        handlePointerCancel: gesture.handlePointerCancel,
+        handleClick: gesture.handleClick,
+        handleDoubleClick: gesture.handleDoubleClick,
+        handleDragStart,
+        handleDrag,
         handleDragStop,
+        handleResizeStart,
         handleResizeStop,
         fitCard,
         openDeleteDialog,

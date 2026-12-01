@@ -29,6 +29,8 @@ flowchart LR
 | **Table** | Structured grids & comparisons | Table button or `t` | GitHub-Flavored Markdown table |
 | **Mermaid** | Flowcharts, sequences & architecture | Mermaid button or `d` | Fenced `mermaid` code block |
 
+> **Card Controls:** Click or tap any card once to select it — drag anywhere on the card to move it or pull its edges to resize. Double-click or double-tap a **Memo**, **Table**, or **Mermaid** card to edit its contents.
+
 ![Meldrift help 1](/help/help1.png)
 
 ## 50px Spatial Linking & Compilation

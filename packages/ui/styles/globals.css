@@ -345,14 +345,19 @@ body:has(.board-scroll-layer) {
   flex-direction: column;
 }
 
-.card-editing {
+.card-selected {
   border: 2px dashed #ec4899;
   border-radius: 0.75rem;
 }
 
-.memo-focused {
-  border: 2px solid #7dd3fc;
-  border-radius: 0.75rem;
+/* 이동·리사이즈 가능한 선택 카드에서는 터치 시 보드 스크롤 대신 카드 드래그를 우선한다. */
+[data-card-draggable="true"] {
+  touch-action: none;
+  cursor: grab;
+}
+
+[data-card-draggable="true"]:active {
+  cursor: grabbing;
 }
 
 .board-markdown-content {

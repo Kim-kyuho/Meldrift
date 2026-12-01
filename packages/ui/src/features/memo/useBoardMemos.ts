@@ -20,7 +20,6 @@ export function useBoardMemos({
     getTopmostZ,
 }: UseBoardMemosOptions) {
     const [memos, setMemos] = useState(initialMemos);
-    const [editingMemoId, setEditingMemoId] = useState<number | null>(null);
 
     const getMemoAutoLocation = () => {
         const locationElement = cardLocationRef.current;
@@ -51,7 +50,7 @@ export function useBoardMemos({
             sortOrder: nextMemoOrder(memos),
         };
         setMemos((prev) => [...prev, tempMemo]);
-        setEditingMemoId(tempMemo.id);
+        return tempMemo.id;
     };
 
     const handleInsertMemo = async (
@@ -92,14 +91,11 @@ export function useBoardMemos({
 
     const handleDeleteMemo = async (id: number) => {
         setMemos((prev) => prev.filter((memo) => memo.id !== id));
-        setEditingMemoId((prev) => prev === id ? null : prev);
     };
 
     return {
         memos,
         setMemos,
-        editingMemoId,
-        setEditingMemoId,
         handleCreateTempMemo,
         handleInsertMemo,
         handleUpdateMemo,

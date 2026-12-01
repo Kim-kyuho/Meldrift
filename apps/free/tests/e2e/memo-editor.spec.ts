@@ -1,12 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
 import { getBoardToolButton, openTestBoard } from "./helpers";
 
-const editor = (page: Page) => page.locator('.card-editing [contenteditable="true"]');
+const editor = (page: Page) => page.locator('[data-editing="true"] [contenteditable="true"]');
 const memoContent = (page: Page) => page.locator('[class*="memo-rnd-"] .memo-editor-content');
 const memoTools = (page: Page) => page.locator("#card-tool-portal");
 
 async function finishEditing(page: Page) {
-    const card = page.locator('[data-editing="true"]');
+    const card = page.locator('[data-card-active="true"]');
     const box = (await card.boundingBox())!;
     await page.mouse.click(box.x + box.width / 2, Math.max(5, box.y - 40));
     await expect(card).toHaveCount(0);
@@ -14,6 +14,7 @@ async function finishEditing(page: Page) {
 
 async function openNewMemo(page: Page, text: string) {
     await getBoardToolButton(page, "lucide-square-pen").click();
+    await page.locator('[class*="memo-rnd-"][data-card-mode="selected"]').dblclick();
     await expect(editor(page)).toBeFocused();
     await page.keyboard.type(text);
 }

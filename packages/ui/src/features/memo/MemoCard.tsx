@@ -1,6 +1,7 @@
 import { useRef } from "react";
 import { Rnd } from "react-rnd";
 import { noop } from "../../internal/noop";
+import type { CardInteractionMode } from "../../shared/card-interaction";
 import ConfirmDialog from "../../shared/ConfirmDialog";
 import { MemoCardData, useMemoCard } from "./useMemoCard";
 import { ACTIVE_CARD_Z, type SelectionOffset, type SelectionRect } from "@meldrift/core/cards";
@@ -13,11 +14,11 @@ type MemoCardProps = {
     zoom: number;
     /** 권한 개념이 없는 앱은 기본값을 그대로 쓴다. */
     canEdit?: boolean;
-    isEditing: boolean;
-    isFocused: boolean;
+    mode?: CardInteractionMode;
+    isEditing?: boolean;
     groupOffset?: SelectionOffset;
-    onFocus: () => void;
-    onFocusClear: () => void;
+    onFocus?: () => void;
+    onSelect?: () => void;
     onEditing: () => void;
     onEditingClear: () => void;
     onPermissionDenied?: () => void;
@@ -48,16 +49,19 @@ type MemoCardProps = {
     onSendToBack: () => void;
 };
 
+const isMemoContentEmpty = (html: string) =>
+    html.replace(/<[^>]*>/g, "").replace(/&nbsp;/gi, " ").trim().length === 0;
+
 export default function MemoCard(props: MemoCardProps) {
     const {
         memo,
         zoom,
         canEdit = true,
+        mode,
         isEditing,
-        isFocused,
         groupOffset,
-        onFocus,
-        onFocusClear,
+        onFocus = noop,
+        onSelect,
         onEditing,
         onEditingClear,
         onPermissionDenied = noop,
@@ -69,6 +73,10 @@ export default function MemoCard(props: MemoCardProps) {
         onSendToBack,
     } = props;
     const {
+        cardMode,
+        isSelected,
+        isContentEditing,
+        isActive,
         memoColor,
         setMemoColor,
         memoFocusRef,
@@ -76,12 +84,16 @@ export default function MemoCard(props: MemoCardProps) {
         memoContent,
         setMemoContent,
         deleteDialogOpen,
-        dragHandlePressed,
-        setDragHandlePressed,
-        editMemo,
-        handleDoubleTap,
-        handleMemoPress,
+        handlePointerDown,
+        handlePointerMove,
+        handlePointerUp,
+        handlePointerCancel,
+        handleClick,
+        handleDoubleClick,
+        handleDragStart,
+        handleDrag,
         handleDragStop,
+        handleResizeStart,
         handleResizeStop,
         openDeleteDialog,
         closeDeleteDialog,
@@ -89,12 +101,12 @@ export default function MemoCard(props: MemoCardProps) {
     } = useMemoCard({
         memo,
         canEdit,
+        mode,
         isEditing,
-        isFocused,
+        onSelect,
         onEditing,
         onEditingClear,
         onFocus,
-        onFocusClear,
         onPermissionDenied,
         onInsert,
         onUpdate,
@@ -103,21 +115,19 @@ export default function MemoCard(props: MemoCardProps) {
     });
 
     const memoEditorRef = useRef<MemoEditorHandle>(null);
-
-    let stateClassName = "";
-    if (isEditing) {
-        stateClassName = "card-editing";
-    } else if (isFocused) {
-        stateClassName = "memo-focused";
-    }
+    const canManipulateCard = isSelected && canEdit;
+    const showDoubleTapHint = isSelected && isMemoContentEmpty(memoContent);
 
     return (
         <>
             <Rnd
-                data-editing={isEditing}
-                className={`memo-rnd-${memo.id} select-none rounded-xl ${stateClassName}`}
+                data-card-mode={cardMode}
+                data-card-active={isActive}
+                data-card-draggable={canManipulateCard}
+                data-editing={isContentEditing}
+                className={`memo-rnd-${memo.id} select-none rounded-xl ${isSelected ? "card-selected" : ""}`}
                 style={{
-                    zIndex: isEditing ? ACTIVE_CARD_Z : memo.z,
+                    zIndex: isActive ? ACTIVE_CARD_Z : memo.z,
                     translate: groupOffset ? `${groupOffset.x}px ${groupOffset.y}px` : undefined,
                 }}
                 default={{
@@ -138,19 +148,17 @@ export default function MemoCard(props: MemoCardProps) {
                 scale={zoom}
                 minWidth={180}
                 minHeight={180}
-                dragHandleClassName="memo-drag-handle"
-                disableDragging={!isEditing || !canEdit}
-                enableResizing={isEditing}
-                onDrag={handleDragStop}
+                disableDragging={!canManipulateCard}
+                enableResizing={canManipulateCard}
+                onDragStart={handleDragStart}
+                onDrag={handleDrag}
                 onDragStop={handleDragStop}
+                onResizeStart={handleResizeStart}
                 onResize={handleResizeStop}
                 onResizeStop={handleResizeStop}
-            >   
-                <div
-                    className="relative h-full w-full"
-                    onClick={handleMemoPress}
-                >
-                    {isEditing ? (
+            >
+                <div className="relative h-full w-full">
+                    {isContentEditing ? (
                         <div
                             className="relative h-full w-full rounded-xl p-4 shadow-xl text-neutral-900"
                             ref={memoFocusRef}
@@ -168,38 +176,38 @@ export default function MemoCard(props: MemoCardProps) {
                         </div>
                     ) : (
                         <div
-                            className="h-full w-full rounded-xl p-4 shadow-md text-neutral-900"
+                            className={`h-full w-full rounded-xl p-4 text-neutral-900 ${isSelected ? "shadow-xl" : "shadow-md"}`}
                             style={{
                                 backgroundColor: memoColor,
                                 WebkitTouchCallout: "none",
                                 WebkitUserSelect: "none",
                                 userSelect: "none",
                             }}
-                            onDoubleClick={editMemo}
-                            onPointerDown={handleDoubleTap}
+                            onPointerDown={handlePointerDown}
+                            onPointerMove={handlePointerMove}
+                            onPointerUp={handlePointerUp}
+                            onPointerCancel={handlePointerCancel}
+                            onClick={handleClick}
+                            onDoubleClick={handleDoubleClick}
                         >
-                            <div
-                                className="memo-editor-content"
-                                dangerouslySetInnerHTML={{ __html: memoContent }}
-                            />
-                        </div>
-                    )}
-                    {isEditing && (
-                        <div
-                            className="memo-drag-handle absolute bottom-2 left-1/2 z-10 flex h-5 w-24 -translate-x-1/2 cursor-grab items-center justify-center rounded-full active:cursor-grabbing"
-                            onPointerDown={() => setDragHandlePressed(true)}
-                            onPointerUp={() => setDragHandlePressed(false)}
-                            onPointerCancel={() => setDragHandlePressed(false)}
-                            onPointerLeave={() => setDragHandlePressed(false)}
-                        >
-                            <div className={`h-1.5 w-24 rounded-full transition duration-150 ${dragHandlePressed ? "bg-black/70" : "bg-black/25"}`} />
+                            {showDoubleTapHint ? (
+                                <div className="pointer-events-none flex h-full w-full items-center justify-center text-center text-sm italic text-neutral-500/80 select-none">
+                                    Double-tap to edit text
+                                </div>
+                            ) : (
+                                <div
+                                    className="memo-editor-content"
+                                    dangerouslySetInnerHTML={{ __html: memoContent }}
+                                />
+                            )}
                         </div>
                     )}
                 </div>
             </Rnd>
 
-            {isEditing && (
+            {isActive && (
                 <MemoToolBar
+                    showFormattingTools={isContentEditing}
                     onChangeColor={setMemoColor}
                     onHeading={(level) => memoEditorRef.current?.toggleHeading(level)}
                     onBold={() => memoEditorRef.current?.toggleBold()}
@@ -214,7 +222,7 @@ export default function MemoCard(props: MemoCardProps) {
                     onDelete={openDeleteDialog}
                 />
             )}
-        
+
             {deleteDialogOpen && (
                 <ConfirmDialog
                     message="Delete this memo?"

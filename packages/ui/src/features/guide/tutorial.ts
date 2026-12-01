@@ -24,14 +24,14 @@ export const TUTORIAL_STEPS: TutorialStepMeta[] = [
         id: 1,
         title: "Create & Edit a Memo Card",
         subtitle: "Step 1 of 6 · Markdown Notes",
-        summary: "Click the Memo button in the bottom-right toolbar (or press M). Write Markdown like # Heading, **bold**, or - list, drag or resize the card, and click empty canvas to save.",
+        summary: "Click the Memo button in the bottom-right toolbar (or press M). Drag anywhere on the selected card to move or resize it, double-tap to write Markdown like # Heading or **bold**, and click empty canvas to save.",
         highlightTargets: ["create-memo"],
     },
     {
         id: 2,
         title: "Create Table & Mermaid Cards",
         subtitle: "Step 2 of 6 · Visual Cards & Images",
-        summary: "Use the toolbar buttons (or shortcuts T and D) to create a Table card and a Mermaid diagram card, then click empty canvas to save each. Note: Image cards depend on local files (Camera button or drag-and-drop), so image creation is optional here.",
+        summary: "Use the toolbar buttons (or shortcuts T and D) to create a Table card and a Mermaid diagram card. Drag to place them, double-tap to edit their contents, and click empty canvas to save each. Note: Image cards depend on local files (Camera button or drag-and-drop), so image creation is optional here.",
         highlightTargets: ["create-table", "create-mermaid"],
     },
     {

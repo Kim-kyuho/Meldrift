@@ -7,7 +7,7 @@ const undo = (page: Page) => history(page).getByRole("button", { name: "Undo boa
 const redo = (page: Page) => history(page).getByRole("button", { name: "Redo board change" });
 
 async function finishEditing(page: Page) {
-    const card = page.locator('[data-editing="true"]');
+    const card = page.locator('[data-card-active="true"]');
     const closeMermaidEditor = page.getByRole("button", { name: "Close mermaid editor" });
     if (await closeMermaidEditor.isVisible()) {
         await closeMermaidEditor.click();
@@ -21,7 +21,8 @@ async function finishEditing(page: Page) {
 
 async function addMemo(page: Page, content: string) {
     await getBoardToolButton(page, "lucide-square-pen").click();
-    await page.locator('.card-editing [contenteditable="true"]').fill(content);
+    await page.locator('[class*="memo-rnd-"][data-card-mode="selected"]').dblclick();
+    await page.locator('[data-editing="true"] [contenteditable="true"]').fill(content);
     await expect(undo(page)).toBeDisabled();
     await finishEditing(page);
     await expect(undo(page)).toBeEnabled();
@@ -34,7 +35,7 @@ test.beforeEach(async ({ page }) => {
 for (const [key, type] of [["m", "memo"], ["t", "table"], ["d", "mermaid"]]) {
     test(`복원 자체는 기록하지 않고 ${type} 카드 생성을 실행 취소하고 다시 실행한다`, async ({ page }) => {
         await page.keyboard.press(key);
-        await expect(page.locator(`[class*="${type}-rnd-"][data-editing="true"]`)).toBeVisible();
+        await expect(page.locator(`[class*="${type}-rnd-"][data-card-mode="selected"]`)).toBeVisible();
         await finishEditing(page);
         await expect(undo(page)).toBeEnabled();
         await undo(page).click();
@@ -59,11 +60,12 @@ test("메모 이동과 크기 변경을 따로 기록하고 화면의 위치와 
         };
     });
     const originalGeometry = await geometry();
-    await card.locator(".memo-editor-content").dblclick();
-    const handle = (await card.locator(".memo-drag-handle").boundingBox())!;
-    await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
+    await card.locator(".memo-editor-content").click();
+    await expect(card).toHaveAttribute("data-card-mode", "selected");
+    const box = (await card.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await page.mouse.down();
-    await page.mouse.move(handle.x + handle.width / 2 - 30, handle.y + handle.height / 2 + 20, { steps: 6 });
+    await page.mouse.move(box.x + box.width / 2 - 30, box.y + box.height / 2 + 20, { steps: 6 });
     await page.mouse.up();
     await expect.poll(async () => (await geometry()).x).toBeLessThan(originalGeometry.x - 10);
     await expect.poll(async () => (await geometry()).y).toBeGreaterThan(originalGeometry.y + 10);
@@ -89,6 +91,8 @@ for (const [key, type] of [["m", "memo"], ["t", "table"], ["d", "mermaid"]]) {
     test(`카드 렌더러에서 ${type} 내용을 복원한다`, async ({ page }) => {
         await page.keyboard.press(key);
         const card = page.locator(`[class*="${type}-rnd-"]`);
+        await card.dblclick();
+        await expect(card).toHaveAttribute("data-editing", "true");
         const fill = async (text: string) => {
             if (type === "memo") {
                 await card.locator('[contenteditable="true"]').fill(text);
@@ -164,7 +168,7 @@ test("삭제한 이미지를 바이너리 데이터로 복원한다", async ({ p
     const image = page.getByRole("img", { name: "history.png" });
     await expect(image).toBeVisible();
     await finishEditing(page);
-    await image.dblclick();
+    await image.click();
     await page.getByRole("button", { name: "Delete image" }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Yes", exact: true }).click();
     await expect(image).toHaveCount(0);

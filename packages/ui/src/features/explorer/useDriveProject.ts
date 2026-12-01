@@ -345,9 +345,12 @@ export function useDriveProject(clientId: string | undefined, codec: Codec, sess
             await keepDraft();
             const current = requireSession();
             const fresh = await current.client.get(id);
+            const isRoot = id === current.storage.root.id;
             const isFolder = fresh.mimeType === driveFolderMimeType;
-            const renamable = id !== current.storage.root.id
-                && !fresh.appProperties?.meldriftRole
+            const allowedRole = isRoot
+                ? fresh.appProperties?.meldriftRole === "workspace"
+                : !fresh.appProperties?.meldriftRole;
+            const renamable = allowedRole
                 && !fresh.trashed
                 && fresh.capabilities?.canRename === true
                 && (isFolder || active?.file.id === id);
@@ -357,10 +360,21 @@ export function useDriveProject(clientId: string | undefined, codec: Codec, sess
 
             const nextName = normalizeDriveName(name, !isFolder);
             if (nextName === fresh.name) {
+                if (isRoot && fresh.name !== current.storage.root.name) {
+                    const updated = { ...current, storage: { ...current.storage, root: fresh } };
+                    sessionRef.current = updated;
+                    setSession(updated);
+                }
                 return;
             }
 
             const renamed = await current.client.metadata(id, { name: nextName });
+            if (isRoot) {
+                const updated = { ...current, storage: { ...current.storage, root: renamed } };
+                sessionRef.current = updated;
+                setSession(updated);
+                return;
+            }
             if (active?.file.id === id) {
                 setActive({ ...active, file: renamed });
             }
@@ -494,6 +508,16 @@ export function useDriveProject(clientId: string | undefined, codec: Codec, sess
     function refresh() {
         return run(async () => {
             const current = requireSession();
+            if (folderId === current.storage.root.id) {
+                const freshRoot = await current.client.get(current.storage.root.id);
+                if (!freshRoot.trashed && freshRoot.name !== current.storage.root.name) {
+                    const updated = { ...current, storage: { ...current.storage, root: freshRoot } };
+                    sessionRef.current = updated;
+                    setSession(updated);
+                    await readFolder(updated, folderId);
+                    return;
+                }
+            }
             await readFolder(current, folderId);
         });
     }

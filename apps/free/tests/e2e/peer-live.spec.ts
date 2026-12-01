@@ -7,10 +7,11 @@ const connected = (page: Page) => page.getByRole("button", { name: /Live collabo
 
 async function addMemo(page: Page, content: string) {
     await getBoardToolButton(page, "lucide-square-pen").click();
+    await page.locator('[class*="memo-rnd-"][data-card-mode="selected"]').dblclick();
     const card = page.locator('[data-editing="true"]');
     await card.locator('[contenteditable="true"]').fill(content);
     await page.locator(".board-scroll-layer").click({ position: { x: 100, y: 160 } });
-    await expect(card).toHaveCount(0);
+    await expect(page.locator('[data-card-active="true"]')).toHaveCount(0);
 }
 
 async function startRoom(host: Page) {

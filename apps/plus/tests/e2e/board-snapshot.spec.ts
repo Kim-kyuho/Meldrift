@@ -80,7 +80,7 @@ async function openBoard(page: Page) {
 }
 
 async function saveEditingCard(page: Page) {
-    const card = page.locator(".card-editing");
+    const card = page.locator('[data-card-active="true"]');
     const box = (await card.boundingBox())!;
     await page.mouse.click(box.x + box.width / 2, Math.max(5, box.y - 40));
     await expect(card).toHaveCount(0);
@@ -88,7 +88,8 @@ async function saveEditingCard(page: Page) {
 
 async function createMemo(page: Page, text: string) {
     await getBoardToolButton(page, "lucide-square-pen").click();
-    await page.locator('.card-editing [contenteditable="true"]').fill(text);
+    await page.locator('[data-card-mode="selected"]').dblclick();
+    await page.locator('[data-editing="true"] [contenteditable="true"]').fill(text);
     await saveEditingCard(page);
 }
 
@@ -106,7 +107,7 @@ test("로컬 저장 후 디바운스로 SQLite를 업로드하고 새로고침 �
         name: "snapshot.png", mimeType: "image/png",
         buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aX1kAAAAASUVORK5CYII=", "base64"),
     });
-    await expect(page.locator(".card-editing img")).toBeVisible();
+    await expect(page.locator(".card-selected img")).toBeVisible();
     await saveEditingCard(page);
     await expect.poll(() => server.uploads.length, { timeout: 10000 }).toBe(baseline + 2);
     await page.reload();

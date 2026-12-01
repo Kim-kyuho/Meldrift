@@ -9,6 +9,7 @@ import {
     Rnd,
     type RndDragCallback,
     type RndResizeCallback,
+    type RndResizeStartCallback,
 } from "react-rnd";
 import { ACTIVE_CARD_Z, type SelectionOffset } from "@meldrift/core/cards";
 import ConfirmDialog from "../../shared/ConfirmDialog";
@@ -25,14 +26,21 @@ type ImageCardViewProps = {
     imageId: number;
     z: number;
     zoom: number;
-    isEditing: boolean;
+    canEdit?: boolean;
+    isSelected: boolean;
     groupOffset?: SelectionOffset;
     imageState: ImageCardState;
     deleteDialogOpen: boolean;
-    onPress: MouseEventHandler<HTMLDivElement>;
-    onEdit: () => void;
-    onDoubleTap: PointerEventHandler<HTMLDivElement>;
+    onPointerDown: PointerEventHandler<HTMLDivElement>;
+    onPointerMove: PointerEventHandler<HTMLDivElement>;
+    onPointerUp: PointerEventHandler<HTMLDivElement>;
+    onPointerCancel: PointerEventHandler<HTMLDivElement>;
+    onClick: MouseEventHandler<HTMLDivElement>;
+    onDoubleClick: MouseEventHandler<HTMLDivElement>;
+    onDragStart?: RndDragCallback;
+    onDrag: RndDragCallback;
     onDragStop: RndDragCallback;
+    onResizeStart?: RndResizeStartCallback;
     onResizeStop: RndResizeCallback;
     onBringToFront: () => void;
     onSendToBack: () => void;
@@ -47,14 +55,21 @@ export default function ImageCardView({
     imageId,
     z,
     zoom,
-    isEditing,
+    canEdit = true,
+    isSelected,
     groupOffset,
     imageState,
     deleteDialogOpen,
-    onPress,
-    onEdit,
-    onDoubleTap,
+    onPointerDown,
+    onPointerMove,
+    onPointerUp,
+    onPointerCancel,
+    onClick,
+    onDoubleClick,
+    onDragStart,
+    onDrag,
     onDragStop,
+    onResizeStart,
     onResizeStop,
     onBringToFront,
     onSendToBack,
@@ -64,13 +79,18 @@ export default function ImageCardView({
     onCloseDeleteDialog,
     children,
 }: ImageCardViewProps) {
+    const canManipulateCard = isSelected && canEdit;
+
     return (
         <>
             <Rnd
-                data-editing={isEditing}
-                className={`image-rnd-${imageId} select-none ${isEditing ? "card-editing" : ""}`}
+                data-card-mode={isSelected ? "selected" : "idle"}
+                data-card-active={isSelected}
+                data-card-draggable={canManipulateCard}
+                data-editing={false}
+                className={`image-rnd-${imageId} select-none rounded-xl ${isSelected ? "card-selected" : ""}`}
                 style={{
-                    zIndex: isEditing ? ACTIVE_CARD_Z : z,
+                    zIndex: isSelected ? ACTIVE_CARD_Z : z,
                     translate: groupOffset ? `${groupOffset.x}px ${groupOffset.y}px` : undefined,
                     WebkitTouchCallout: "none",
                     WebkitUserSelect: "none",
@@ -95,18 +115,23 @@ export default function ImageCardView({
                 minWidth={48}
                 minHeight={48}
                 lockAspectRatio
-                disableDragging={!isEditing}
-                enableResizing={isEditing}
-                onDrag={onDragStop}
+                disableDragging={!canManipulateCard}
+                enableResizing={canManipulateCard}
+                onDragStart={onDragStart}
+                onDrag={onDrag}
                 onDragStop={onDragStop}
+                onResizeStart={onResizeStart}
                 onResize={onResizeStop}
                 onResizeStop={onResizeStop}
             >
                 <div
                     className="relative h-full w-full rounded-xl"
-                    onClick={onPress}
-                    onDoubleClick={onEdit}
-                    onPointerDown={onDoubleTap}
+                    onPointerDown={onPointerDown}
+                    onPointerMove={onPointerMove}
+                    onPointerUp={onPointerUp}
+                    onPointerCancel={onPointerCancel}
+                    onClick={onClick}
+                    onDoubleClick={onDoubleClick}
                 >
                     <div className="relative h-full w-full overflow-hidden rounded-xl">
                         {children}
@@ -114,7 +139,7 @@ export default function ImageCardView({
                 </div>
             </Rnd>
 
-            {isEditing && (
+            {isSelected && (
                 <ImageToolBar
                     onBringToFront={onBringToFront}
                     onSendToBack={onSendToBack}
