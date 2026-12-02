@@ -155,8 +155,22 @@ body:has(.board-scroll-layer) {
   background-color: transparent;
 }
 
+/* Enter로 나눈 문단은 엔진 기본 테마처럼 0.8em 띄워 여백 없는 Shift+Enter 줄바꿈과 구분한다. */
 .memo-editor-content p {
-  margin: 0.25rem 0;
+  margin: 0.8em 0;
+}
+
+.memo-editor-content p:first-child {
+  margin-top: 0;
+}
+
+.memo-editor-content p:last-child {
+  margin-bottom: 0;
+}
+
+/* AI·Tiptap 형식의 <li><p>는 편집기가 <li>로 바꿔 보여 주므로 보기 화면에서도 문단 여백을 없앤다. */
+.memo-editor-content li > p {
+  margin: 0;
 }
 
 .memo-editor-content p:empty {

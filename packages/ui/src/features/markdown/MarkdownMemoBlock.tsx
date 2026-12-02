@@ -229,7 +229,7 @@ export default function MarkdownMemoBlock({
                     onActivate();
                 }
             } : undefined}
-            className={`linear-markdown-memo-editor rounded-lg px-2 py-1 transition-colors ${
+            className={`linear-markdown-memo-editor rounded-lg border border-transparent px-3 py-2 transition-colors ${
                 canEdit ? "cursor-text hover:bg-neutral-50/90" : ""
             }`}
         >

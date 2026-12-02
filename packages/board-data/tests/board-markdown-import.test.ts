@@ -150,6 +150,16 @@ describe("importMarkdownToBoard", () => {
         expect(snapshot.memos[0].content).toContain("&lt;script&gt;");
     });
 
+    it("removes formatting newlines between blocks but keeps soft breaks and code block text", () => {
+        const md = "# Title\n\nPara one\nsoft line\n\nline  \nnext\n\n- a\n  - b\n\n> quote\n\n```\nx\n\n```";
+        const { snapshot } = importMarkdownToBoard(md, defaultBoard);
+        expect(snapshot.memos[0].content).toBe(
+            '<h1 id="title">Title</h1><p>Para one\nsoft line</p><p>line<br>next</p>'
+                + "<ul><li>a<ul><li>b</li></ul></li></ul><blockquote><p>quote</p></blockquote>"
+                + "<pre><code>x\n\n</code></pre>",
+        );
+    });
+
     it("reserves full minimum height for tall GFM tables so following sections do not overlap", () => {
         const rows = Array.from({ length: 17 }, (_, index) => `| Row ${index + 1} | Detail ${index + 1} |`);
         const md = [
