@@ -103,6 +103,30 @@ test.describe("보드 작업 화면", () => {
         await expect(canvasImage).toHaveJSProperty("naturalWidth", 1);
     });
 
+    test("Markdown 편집기에서 적용한 카드는 새로고침 전후 같은 위치에 그린다", async ({ page }) => {
+        const cardPositions = () => page.locator('[class*="memo-rnd-"], [class*="table-rnd-"]').evaluateAll(
+            (cards) => cards.map((card) => `${card.className.match(/\w+-rnd-\d+/)?.[0]} ${(card as HTMLElement).style.transform}`).sort(),
+        );
+
+        await getBoardMenuButton(page).click();
+        await page.getByRole("button", { name: "Markdown Editor" }).click();
+        const editor = page.getByLabel("Markdown Editor");
+        await editor.getByRole("button", { name: "Add first section" }).click();
+        await page.keyboard.type("First section");
+        await editor.getByRole("button", { name: "Add table to section 1" }).click();
+        await editor.getByRole("button", { name: "Apply Markdown changes" }).click();
+        await expect(editor.getByRole("button", { name: "Apply Markdown changes" })).toBeDisabled();
+        await editor.getByRole("button", { name: "Close Markdown view" }).click();
+
+        // 스마트폰에서는 편집기가 캔버스를 가린 채 카드가 다시 마운트되므로 저장된 위치와 화면 위치가 같은지 본다.
+        await expect(page.locator('[class*="table-rnd-"]')).toHaveCount(1);
+        const appliedPositions = await cardPositions();
+        await expect.poll(() => boardDatabaseContainsText(page, "First section")).toBe(true);
+        await page.reload();
+        await expect(page.locator('[class*="table-rnd-"]')).toHaveCount(1);
+        expect(await cardPositions()).toEqual(appliedPositions);
+    });
+
     test("Mermaid 소스 변경을 새로고침 없이 렌더링한다", async ({ page }) => {
         await getBoardToolButton(page, "lucide-workflow").click();
         await page.locator('[class*="mermaid-rnd-"][data-card-mode="selected"]').dblclick();

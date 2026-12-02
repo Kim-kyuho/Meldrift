@@ -97,7 +97,9 @@ describe("BoardSplitLayout 동작", () => {
         );
 
         expect(container.querySelector("[data-split-pane='markdown-compact']")).not.toBeNull();
-        expect(screen.getByTestId("canvas").parentElement).toHaveClass("hidden");
+        // display:none이 아니라 자리를 유지한 채 숨겨야 그 안의 카드가 위치를 제대로 잰다.
+        expect(screen.getByTestId("canvas").parentElement).toHaveClass("invisible");
+        expect(screen.getByTestId("canvas").parentElement).not.toHaveClass("hidden");
 
         scroller.scrollLeft = 0;
         scroller.scrollTop = 0;
