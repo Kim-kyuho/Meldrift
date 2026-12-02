@@ -196,9 +196,10 @@ export default function BoardSplitLayout({
             <div
                 data-split-pane={isSplitOpen ? "canvas" : undefined}
                 aria-hidden={isCompactOpen ? true : undefined}
+                // display:none이면 이 안에서 새로 마운트되는 카드(react-rnd)가 부모 위치를 0으로 재서 어긋난 자리에 그려지므로 자리는 유지하고 보이지만 않게 한다.
                 className={
                     isCompactOpen
-                        ? "hidden"
+                        ? "invisible relative h-full w-full overflow-hidden"
                         : isSplitOpen
                             ? "board-split-canvas-pane relative h-full min-w-0 shrink-0 overflow-hidden"
                             : "relative h-full w-full overflow-hidden"

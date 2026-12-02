@@ -58,8 +58,14 @@ const fenceOpenPattern = /^ {0,3}(`{3,}|~{3,})([^\n]*)$/;
 const atxHeadingPattern = /^ {0,3}(#{1,6})(?:[ \t]+(.*?))?[ \t]*#*$/;
 const wideCharacterPattern = /[\u1100-\u11FF\u2E80-\uA4CF\uAC00-\uD7A3\uF900-\uFAFF\uFE30-\uFE4F\uFF00-\uFF60]/;
 const headingHeightScale: Record<number, number> = { 1: 2, 2: 1.7, 3: 1.4, 4: 1.2, 5: 1.1, 6: 1 };
+const blockTagNewlinePattern = /\n*(<\/?(?:p|h[1-6]|ul|ol|li|blockquote|pre|hr|br|nav|aside|section)\b[^>]*>)\n*/g;
 
 const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max);
+
+// compileMarkdown은 블록 태그마다 줄바꿈을 넣는다. 메모는 공백을 그대로 보여 주므로(pre-wrap) 지우지 않으면 보기 화면에만 빈 줄이 생긴다.
+function compileMemoContent(markdown: string): string {
+    return compileMarkdown(markdown).replace(blockTagNewlinePattern, "$1");
+}
 
 function isFenceClose(line: string, markerChar: string, markerLength: number): boolean {
     const trimmed = line.replace(/^ {0,3}/, "");
@@ -531,7 +537,7 @@ export function importMarkdownToBoard(markdown: string, targetBoard: BoardInfo):
 
         const memoX = Math.round(columnX + layout.memoOffsetX);
         const memoY = Math.round(cursorY);
-        const content = section.markdown ? compileMarkdown(section.markdown) : "";
+        const content = section.markdown ? compileMemoContent(section.markdown) : "";
 
         memos.push({
             id: nextMemoId,

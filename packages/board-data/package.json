@@ -18,7 +18,7 @@
   },
   "dependencies": {
     "@meldrift/core": "*",
-    "@meldrift/markdown-engine": "^0.4.1",
+    "@meldrift/markdown-engine": "^0.4.3",
     "@sqlite.org/sqlite-wasm": "3.50.4-build1",
     "turndown": "^7.2.5",
     "zod": "^4.6.7"
