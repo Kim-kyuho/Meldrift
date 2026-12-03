@@ -26,7 +26,7 @@ flowchart LR
 | --- | --- | --- | --- |
 | **Memo** | Rich Markdown notes & document sections | Memo button or `m` | Ordered headings & body sections |
 | **Image** | Visual screenshots & diagrams | Camera button, `i`, or drag & drop | Embedded asset (`./images/...` in ZIP) |
-| **Table** | Structured grids & comparisons | Table button or `t` | GitHub-Flavored Markdown table |
+| **Table** | Structured grids & comparisons. Cells format inline Markdown such as **bold**, `code` and links as you type, like a Memo | Table button or `t` | GitHub-Flavored Markdown table |
 | **Mermaid** | Flowcharts, sequences & architecture | Mermaid button or `d` | Fenced `mermaid` code block |
 
 > **Card Controls:** Click or tap any card once to select it — drag anywhere on the card to move it or pull its edges to resize. Double-click or double-tap a **Memo**, **Table**, or **Mermaid** card to edit its contents.

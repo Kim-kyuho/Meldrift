@@ -12,7 +12,7 @@ type TableGridProps = {
 
 const CELL_SELECTOR = "td.meldrift-table-cell, th.meldrift-table-column";
 const NON_CELL_CONTROL_SELECTOR =
-    "input, button, textarea, .meldrift-table-grip, .meldrift-table-column-resize, .meldrift-table-row-resize";
+    "input, button, .meldrift-table-editor, .meldrift-table-grip, .meldrift-table-column-resize, .meldrift-table-row-resize";
 const TOUCH_DRAG_THRESHOLD = 6;
 
 const sameCell = (a: CellRef, b: CellRef) => a.rowId === b.rowId && a.columnId === b.columnId;
@@ -167,7 +167,7 @@ function attachTouchCellSelection(table: Table): () => void {
         if (wasDragging) {
             // 드래그 직후 뒤따르는 합성 click이 범위 선택을 단일 셀로 되돌리지 않게 막는다.
             suppressNextClick();
-            root.querySelector<HTMLTextAreaElement>(".meldrift-table-editor")?.focus({ preventScroll: true });
+            root.querySelector<HTMLElement>(".meldrift-table-editor")?.focus({ preventScroll: true });
         }
     };
 
@@ -250,6 +250,7 @@ export default function TableGrid({ source, isEditing, onChange }: TableGridProp
         const table = createTable(container, {
             source: sourceRef.current,
             editable: isEditingRef.current,
+            markdown: true,
             onChange: (nextSource) => {
                 sourceRef.current = nextSource;
                 onChangeRef.current(nextSource);
@@ -258,7 +259,20 @@ export default function TableGrid({ source, isEditing, onChange }: TableGridProp
         tableRef.current = table;
         const detachTouchCellSelection = attachTouchCellSelection(table);
 
+        // 셀을 편집하거나 선택한 상태의 Esc는 입력한 값을 남긴 채 셀 선택만 푼다.
+        // 선택한 셀이 없을 때의 Esc는 카드로 넘어가 메모처럼 선택 모드, 선택 해제가 된다.
+        const handleEscape = (event: KeyboardEvent) => {
+            if (event.key !== "Escape" || event.isComposing || event.keyCode === 229 || !table.model.getSelection()) {
+                return;
+            }
+            event.preventDefault();
+            event.stopPropagation();
+            table.model.clearSelection();
+        };
+        container.addEventListener("keydown", handleEscape, true);
+
         return () => {
+            container.removeEventListener("keydown", handleEscape, true);
             detachTouchCellSelection();
             table.destroy();
             tableRef.current = null;

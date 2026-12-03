@@ -7,7 +7,7 @@ import { TableSource } from "@meldrift/core/table-card";
 import { getTableCardMinHeight, getTableCardMinWidth } from "./table-layout";
 import type { CardInteractionMode } from "../../shared/card-interaction";
 import { useCardPointerGesture } from "../../shared/useCardPointerGesture";
-import { useCardKeyboard } from "../../shared/useCardKeyboard";
+import { useCardKeyboard, type NavigationDirection } from "../../shared/useCardKeyboard";
 
 type UseTableCardOptions<T extends BoardTable> = {
     table: T;
@@ -23,6 +23,7 @@ type UseTableCardOptions<T extends BoardTable> = {
     onDelete: (id: number) => void;
     onGeometryChange?: (geometry: SelectionRect) => void;
     onGeometryPreview?: (geometry: SelectionRect) => void;
+    onNavigateMemo?: (direction: NavigationDirection) => boolean;
 };
 
 export function useTableCard<T extends BoardTable>({
@@ -38,6 +39,7 @@ export function useTableCard<T extends BoardTable>({
     onDelete,
     onGeometryChange,
     onGeometryPreview,
+    onNavigateMemo,
 }: UseTableCardOptions<T>) {
     const isSelected = mode === "selected";
     const isContentEditing = mode === "editing";
@@ -141,9 +143,8 @@ export function useTableCard<T extends BoardTable>({
             saveTable();
             onEditingClear();
         },
+        onNavigate: isSelected ? onNavigateMemo : undefined,
         onEnter: isSelected ? editTable : undefined,
-        // 셀 편집 중 Escape는 먼저 테이블 엔진의 셀 취소로 넘긴다.
-        escapeIgnoreSelector: isContentEditing ? "input, textarea" : undefined,
     });
 
     const gesture = useCardPointerGesture({

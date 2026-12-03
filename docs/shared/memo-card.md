@@ -18,6 +18,7 @@
 | `onUpdate` | 동일 시그니처 | 기존 메모일 때 |
 | `onDelete` | `(id: number) => void` | `confirmDelete`에서 |
 | `onBringToFront`/`onSendToBack` | `() => void` | `MemoToolBar`로 전달 |
+| `onNavigateMemo` | `(direction: "prev" \| "next") => boolean` (선택) | 선택 상태에서 `<`·`>`. `true`면 저장 후 선택 해제 |
 
 ## `useMemoCard` State (65~80줄)
 

@@ -46,6 +46,48 @@ describe("useBoardMemoFocus 동작", () => {
         expect(result.current.memoMessage).toBe("Prev memo does not exist.");
     });
 
+    it("기준 메모가 없으면 이전은 첫 메모, 다음은 마지막 메모로 이동한다", () => {
+        const { result } = renderHook(() =>
+            useBoardMemoFocus([{ id: 1, sortOrder: 1 }, { id: 3, sortOrder: 2 }, { id: 5, sortOrder: 3 }]));
+
+        let movedId: number | null = null;
+        act(() => {
+            movedId = result.current.focusAdjacentMemo(null, "prev");
+        });
+        expect(movedId).toBe(1);
+        act(() => {
+            movedId = result.current.focusAdjacentMemo(null, "next");
+        });
+        expect(movedId).toBe(5);
+        expect(result.current.focusedMemoId).toBe(5);
+    });
+
+    it("기준 메모 옆으로 이동하고, 끝에서는 알리고 null을 돌려준다", () => {
+        const { result } = renderHook(() =>
+            useBoardMemoFocus([{ id: 1, sortOrder: 1 }, { id: 3, sortOrder: 2 }, { id: 5, sortOrder: 3 }]));
+
+        let movedId: number | null = null;
+        act(() => {
+            movedId = result.current.focusAdjacentMemo(3, "prev");
+        });
+        expect(movedId).toBe(1);
+        act(() => {
+            movedId = result.current.focusAdjacentMemo(3, "next");
+        });
+        expect(movedId).toBe(5);
+        act(() => {
+            movedId = result.current.focusAdjacentMemo(1, "prev");
+        });
+        expect(movedId).toBeNull();
+        expect(result.current.memoMessage).toBe("Prev memo does not exist.");
+        act(() => {
+            movedId = result.current.focusAdjacentMemo(5, "next");
+        });
+        expect(movedId).toBeNull();
+        expect(result.current.memoMessage).toBe("Next memo does not exist.");
+        expect(result.current.focusedMemoId).toBe(5);
+    });
+
     it("메모가 없는 탐색 상태를 알린다", () => {
         const { result } = renderHook(() => useBoardMemoFocus([]));
 
@@ -53,6 +95,13 @@ describe("useBoardMemoFocus 동작", () => {
         expect(result.current.memoMessage).toBe("No memos exist.");
         act(() => result.current.handleFocusNextMemo());
         expect(result.current.memoMessage).toBe("No memo exist.");
+
+        let movedId: number | null = 0;
+        act(() => {
+            movedId = result.current.focusAdjacentMemo(null, "next");
+        });
+        expect(movedId).toBeNull();
+        expect(result.current.memoMessage).toBe("No memos exist.");
     });
 
     it("정렬된 메모 번호로 초점을 이동하고 잘못된 번호를 알린다", () => {

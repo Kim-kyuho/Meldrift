@@ -87,6 +87,36 @@ describe("카드 훅", () => {
             expect(onEditingClear).toHaveBeenCalledOnce();
         });
 
+        it("선택 상태에서 다른 메모로 넘어가면 바꾼 색을 저장하고 선택을 푼다", () => {
+            const onNavigateMemo = vi.fn(() => true);
+            const { result, onUpdate, onEditingClear } = setup({ mode: "selected", onNavigateMemo });
+            act(() => result.current.setMemoColor("#dbeafe"));
+            act(() => {
+                document.dispatchEvent(new KeyboardEvent("keydown", { key: ">", shiftKey: true }));
+            });
+            expect(onNavigateMemo).toHaveBeenCalledWith("next");
+            expect(onUpdate).toHaveBeenCalledWith(1, 5, "memo", 10, 20, 300, 200, "#dbeafe");
+            expect(onEditingClear).toHaveBeenCalledOnce();
+        });
+
+        it("넘어갈 메모가 없거나 편집 중이면 선택을 유지한다", () => {
+            const onNavigateMemo = vi.fn(() => false);
+            const selected = setup({ mode: "selected", onNavigateMemo });
+            act(() => {
+                document.dispatchEvent(new KeyboardEvent("keydown", { key: "<", shiftKey: true }));
+            });
+            expect(onNavigateMemo).toHaveBeenCalledWith("prev");
+            expect(selected.onEditingClear).not.toHaveBeenCalled();
+            selected.unmount();
+
+            onNavigateMemo.mockClear();
+            setup({ onNavigateMemo });
+            act(() => {
+                document.dispatchEvent(new KeyboardEvent("keydown", { key: "<", shiftKey: true }));
+            });
+            expect(onNavigateMemo).not.toHaveBeenCalled();
+        });
+
         it("임시 메모를 삽입하고 삭제를 확정한다", () => {
             const onInsert = vi.fn();
             const onDelete = vi.fn();
@@ -152,6 +182,29 @@ describe("카드 훅", () => {
             expect(onEditingClear).toHaveBeenCalledOnce();
         });
 
+        it("Esc는 메모처럼 편집 중이면 저장 후 선택 모드로, 선택 모드면 저장 후 선택을 해제한다", () => {
+            const onSelect = vi.fn();
+            const onUpdate = vi.fn();
+            const onEditingClear = vi.fn();
+            const { rerender } = renderHook(({ mode }) => useMermaidCard({
+                mermaid, mode, onSelect, onEditing: vi.fn(), onEditingClear,
+                onUpdate, onInsert: vi.fn(), onDelete: vi.fn(),
+            }), { initialProps: { mode: "editing" as "editing" | "selected" } });
+
+            act(() => {
+                document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+            });
+            expect(onSelect).toHaveBeenCalledOnce();
+            expect(onUpdate).toHaveBeenCalledOnce();
+            expect(onEditingClear).not.toHaveBeenCalled();
+
+            rerender({ mode: "selected" });
+            act(() => {
+                document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+            });
+            expect(onEditingClear).toHaveBeenCalledOnce();
+        });
+
         it("누르기가 카드 안에서 시작되면 저장하지 않는다", () => {
             const onUpdate = vi.fn();
             renderHook(() => useMermaidCard({
@@ -207,6 +260,30 @@ describe("카드 훅", () => {
             expect(onUpdate).toHaveBeenCalledWith(expect.objectContaining({
                 id: 4, source, x: 26, y: 36, width: 700, height: 450,
             }));
+        });
+
+        it("Esc는 메모처럼 편집 중이면 저장 후 선택 모드로, 선택 모드면 저장 후 선택을 해제한다", () => {
+            const onSelect = vi.fn();
+            const onUpdate = vi.fn();
+            const onEditingClear = vi.fn();
+            const { rerender } = renderHook(({ mode }) => useTableCard({
+                table, mode, onEditing: vi.fn(), onEditingClear, onSelect,
+                onInsert: vi.fn(), onUpdate, onDelete: vi.fn(),
+            }), { initialProps: { mode: "editing" as "editing" | "selected" } });
+
+            act(() => {
+                document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+            });
+            expect(onSelect).toHaveBeenCalledOnce();
+            expect(onUpdate).toHaveBeenCalledOnce();
+            expect(onEditingClear).not.toHaveBeenCalled();
+
+            rerender({ mode: "selected" });
+            act(() => {
+                document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+            });
+            expect(onEditingClear).toHaveBeenCalledOnce();
+            expect(onUpdate).toHaveBeenCalledTimes(2);
         });
 
         it("확인 대화상자 누르기는 무시하고 명시적으로 삭제를 확정한다", () => {

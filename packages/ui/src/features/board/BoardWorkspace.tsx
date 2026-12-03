@@ -45,6 +45,7 @@ import { useBoardPointerActive } from "../history/useBoardPointerActive";
 import BoardHistoryToolbar from "../history/BoardHistoryToolbar";
 import BoardCornerLinksLayer from "./BoardCornerLinksLayer";
 import { createCardDragFrameStore, roundCardFrame } from "./card-drag-frame";
+import type { NavigationDirection } from "../../shared/useCardKeyboard";
 import BoardControls from "./BoardControls";
 import type { BoardStorage } from "../persistence/board-storage";
 import HelpOverlay from "../guide/HelpOverlay";
@@ -222,6 +223,7 @@ export default function BoardWorkspace({
         memoCount,
         handleFocusPrevMemo,
         handleFocusNextMemo,
+        focusAdjacentMemo,
     } = useBoardMemoFocus(memos);
 
     const {
@@ -775,12 +777,26 @@ export default function BoardWorkspace({
         }
         handleToggleSelectionMode();
     });
+    // 선택한 메모 기준으로 이전·다음 메모를 선택한다. 카드가 선택돼 있으면 그 카드가 먼저 저장하고 선택을 푼다.
+    const navigateMemo = (direction: NavigationDirection) => {
+        const selectedMemoId = activeCard?.type === "memo" ? activeCard.id : null;
+        const memoId = focusAdjacentMemo(selectedMemoId, direction);
+        if (memoId === null) {
+            return false;
+        }
+        activateCard("memo", memoId, "selected");
+        return true;
+    };
 
     useBoardShortcuts({
         enabled: !interactionLocked && !isCardActive && !menuOpen && !markdownViewOpen && !reorderOpen && !aiPanelOpen,
         actions: {
             "1": toggleSelection,
             "2": toggleDrawing,
+            ...(!drawingMode ? {
+                "<": () => navigateMemo("prev"),
+                ">": () => navigateMemo("next"),
+            } : {}),
             ...(!drawingMode && !cardsSelected ? {
                 m: withPermission(createTempMemo),
                 i: withPermission(handleImageUploadClick),
@@ -1086,6 +1102,7 @@ export default function BoardWorkspace({
                                     onUpdate={handleUpdateImage}
                                     onGeometryChange={(geometry) => handleGeometryChange("image", image.imageId, geometry)}
                                     onGeometryPreview={(geometry) => handleGeometryPreview("image", image.imageId, geometry)}
+                                    onNavigateMemo={navigateMemo}
                                     onDelete={handleDeleteImage}
                                     onBringToFront={() => handleCardLayer("image", image.imageId, "front")}
                                     onSendToBack={() => handleCardLayer("image", image.imageId, "back")}
@@ -1108,6 +1125,7 @@ export default function BoardWorkspace({
                                     onUpdate={handleUpdateMemo}
                                     onGeometryChange={(geometry) => handleGeometryChange("memo", memo.id, geometry)}
                                     onGeometryPreview={(geometry) => handleGeometryPreview("memo", memo.id, geometry)}
+                                    onNavigateMemo={navigateMemo}
                                     onDelete={handleDeleteMemo}
                                     onBringToFront={() => handleCardLayer("memo", memo.id, "front")}
                                     onSendToBack={() => handleCardLayer("memo", memo.id, "back")}
@@ -1129,6 +1147,7 @@ export default function BoardWorkspace({
                                     onUpdate={handleUpdateMermaid}
                                     onGeometryChange={(geometry) => handleGeometryChange("mermaid", mermaid.id, geometry)}
                                     onGeometryPreview={(geometry) => handleGeometryPreview("mermaid", mermaid.id, geometry)}
+                                    onNavigateMemo={navigateMemo}
                                     onDelete={handleDeleteMermaid}
                                     onBringToFront={() => handleCardLayer("mermaid", mermaid.id, "front")}
                                     onSendToBack={() => handleCardLayer("mermaid", mermaid.id, "back")}
@@ -1150,6 +1169,7 @@ export default function BoardWorkspace({
                                     onUpdate={handleUpdateTable}
                                     onGeometryChange={(geometry) => handleGeometryChange("table", table.id, geometry)}
                                     onGeometryPreview={(geometry) => handleGeometryPreview("table", table.id, geometry)}
+                                    onNavigateMemo={navigateMemo}
                                     onDelete={handleDeleteTable}
                                     onBringToFront={() => handleCardLayer("table", table.id, "front")}
                                     onSendToBack={() => handleCardLayer("table", table.id, "back")}

@@ -2,6 +2,7 @@ import { useRef } from "react";
 import { Rnd } from "react-rnd";
 import { noop } from "../../internal/noop";
 import type { CardInteractionMode } from "../../shared/card-interaction";
+import type { NavigationDirection } from "../../shared/useCardKeyboard";
 import ConfirmDialog from "../../shared/ConfirmDialog";
 import { MemoCardData, useMemoCard } from "./useMemoCard";
 import { ACTIVE_CARD_Z, type SelectionOffset, type SelectionRect } from "@meldrift/core/cards";
@@ -46,6 +47,7 @@ type MemoCardProps = {
     onDelete: (id: number) => void;
     onGeometryChange?: (geometry: SelectionRect) => void;
     onGeometryPreview?: (geometry: SelectionRect) => void;
+    onNavigateMemo?: (direction: NavigationDirection) => boolean;
     onBringToFront: () => void;
     onSendToBack: () => void;
 };
@@ -67,6 +69,7 @@ export default function MemoCard(props: MemoCardProps) {
         onDelete,
         onGeometryChange,
         onGeometryPreview,
+        onNavigateMemo,
         onBringToFront,
         onSendToBack,
     } = props;
@@ -103,6 +106,7 @@ export default function MemoCard(props: MemoCardProps) {
         onDelete,
         onGeometryChange,
         onGeometryPreview,
+        onNavigateMemo,
     });
 
     const memoEditorRef = useRef<MemoEditorHandle>(null);

@@ -305,6 +305,25 @@ test.describe("보드 작업 화면", () => {
         }
     });
 
+    test("Mermaid 카드는 메모처럼 편집 중 Esc로 선택 모드, 다시 Esc로 저장 후 선택 해제한다", async ({ page }) => {
+        const cards = page.locator('[class*="mermaid-rnd-"]');
+        const count = await cards.count();
+        await page.keyboard.press("d");
+        const selected = page.locator('[class*="mermaid-rnd-"][data-card-mode="selected"]');
+        await expect(selected).toHaveCount(1);
+        await page.keyboard.press("Enter");
+        const editing = page.locator('[class*="mermaid-rnd-"][data-editing="true"]');
+        await expect(editing).toHaveCount(1);
+
+        await page.keyboard.press("Escape");
+        await expect(editing).toHaveCount(0);
+        await expect(selected).toHaveCount(1);
+
+        await page.keyboard.press("Escape");
+        await expect(page.locator('[class*="mermaid-rnd-"][data-card-active="true"]')).toHaveCount(0);
+        await expect(cards).toHaveCount(count + 1);
+    });
+
     test("Mermaid 소스는 카드 크기를 맞추고 Rnd 리사이즈는 노드 배율만 바꾼다", async ({ page }) => {
         await getBoardToolButton(page, "lucide-workflow").click();
         await page.locator('[class*="mermaid-rnd-"][data-card-mode="selected"]').dblclick();

@@ -3,6 +3,7 @@
 import { Rnd } from "react-rnd";
 import { noop } from "../../internal/noop";
 import type { CardInteractionMode } from "../../shared/card-interaction";
+import type { NavigationDirection } from "../../shared/useCardKeyboard";
 import ConfirmDialog from "../../shared/ConfirmDialog";
 import { useIsMobile } from "../../shared/useIsMobile";
 import { MermaidCardData, useMermaidCard } from "./useMermaidCard";
@@ -63,6 +64,7 @@ type MermaidCardProps = {
     onDelete: (id: number) => void;
     onGeometryChange?: (geometry: SelectionRect) => void;
     onGeometryPreview?: (geometry: SelectionRect) => void;
+    onNavigateMemo?: (direction: NavigationDirection) => boolean;
     onBringToFront: () => void;
     onSendToBack: () => void;
 };
@@ -82,6 +84,7 @@ export default function MermaidCard({
     onDelete,
     onGeometryChange,
     onGeometryPreview,
+    onNavigateMemo,
     onBringToFront,
     onSendToBack,
 }: MermaidCardProps) {
@@ -115,6 +118,7 @@ export default function MermaidCard({
         onDelete,
         onGeometryChange,
         onGeometryPreview,
+        onNavigateMemo,
     });
     const isMobile = useIsMobile();
     const { setRendererHost, setEditorHost, setPaletteHost } = useMermaidDiagram({

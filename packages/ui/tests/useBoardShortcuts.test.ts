@@ -11,6 +11,21 @@ describe("useBoardShortcuts 동작", () => {
         expect(action).toHaveBeenCalledOnce();
     });
 
+    it.each(["<", ">"] as const)("Shift와 함께 입력한 %s 키에 해당하는 동작을 실행한다", (key) => {
+        const action = vi.fn();
+        renderHook(() => useBoardShortcuts({ enabled: true, actions: { [key]: action } }));
+
+        expect(fireEvent.keyDown(document, { key, shiftKey: true })).toBe(false);
+        expect(action).toHaveBeenCalledOnce();
+    });
+
+    it.each([{ ctrlKey: true }, { metaKey: true }, { altKey: true }, { repeat: true }])("메모 이동 키도 다른 수정키·반복 입력은 무시한다: %j", (flags) => {
+        const action = vi.fn();
+        renderHook(() => useBoardShortcuts({ enabled: true, actions: { ">": action } }));
+        fireEvent.keyDown(document, { key: ">", shiftKey: true, ...flags });
+        expect(action).not.toHaveBeenCalled();
+    });
+
     it.each([
         { repeat: true }, { isComposing: true }, { keyCode: 229 },
         { ctrlKey: true }, { metaKey: true }, { altKey: true }, { shiftKey: true },

@@ -6,6 +6,7 @@ import { ImageCardData, useImageCard } from "./useImageCard";
 import { imageBytesToBlob } from "@meldrift/board-data/image-file";
 import type { SelectionOffset, SelectionRect } from "@meldrift/core/cards";
 import type { CardInteractionMode } from "../../shared/card-interaction";
+import type { NavigationDirection } from "../../shared/useCardKeyboard";
 
 type ImageCardProps = {
     image: ImageCardData;
@@ -27,6 +28,7 @@ type ImageCardProps = {
     onDelete: (imageId: number) => void;
     onGeometryChange?: (geometry: SelectionRect) => void;
     onGeometryPreview?: (geometry: SelectionRect) => void;
+    onNavigateMemo?: (direction: NavigationDirection) => boolean;
     onBringToFront: () => void;
     onSendToBack: () => void;
 };
@@ -44,6 +46,7 @@ export default function ImageCard({
     onDelete,
     onGeometryChange,
     onGeometryPreview,
+    onNavigateMemo,
     onBringToFront,
     onSendToBack,
 }: ImageCardProps) {
@@ -70,6 +73,7 @@ export default function ImageCard({
         onDelete,
         onGeometryChange,
         onGeometryPreview,
+        onNavigateMemo,
     });
     const imageElementRef = useRef<HTMLImageElement | null>(null);
 

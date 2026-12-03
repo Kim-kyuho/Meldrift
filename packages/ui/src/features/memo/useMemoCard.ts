@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useOutsideCardPress } from "../../shared/useOutsideCardPress";
 import { useCardPointerGesture } from "../../shared/useCardPointerGesture";
-import { useCardKeyboard } from "../../shared/useCardKeyboard";
+import { useCardKeyboard, type NavigationDirection } from "../../shared/useCardKeyboard";
 import type { CardInteractionMode } from "../../shared/card-interaction";
 import { DraggableData, RndDragEvent, RndResizeCallback } from "react-rnd";
 import type { MemoCardData, SelectionRect } from "@meldrift/core/cards";
@@ -42,6 +42,7 @@ type UseMemoCardOptions = {
     onDelete: (id: number) => void;
     onGeometryChange?: (geometry: SelectionRect) => void;
     onGeometryPreview?: (geometry: SelectionRect) => void;
+    onNavigateMemo?: (direction: NavigationDirection) => boolean;
 };
 
 export function useMemoCard({
@@ -58,6 +59,7 @@ export function useMemoCard({
     onDelete,
     onGeometryChange,
     onGeometryPreview,
+    onNavigateMemo,
 }: UseMemoCardOptions) {
     const isSelected = mode === "selected";
     const isContentEditing = mode === "editing";
@@ -204,6 +206,7 @@ export function useMemoCard({
             saveMemo();
             onEditingClear();
         },
+        onNavigate: isSelected ? onNavigateMemo : undefined,
         onEnter: isSelected ? editMemo : undefined,
     });
 

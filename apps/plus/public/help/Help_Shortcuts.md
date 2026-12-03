@@ -2,7 +2,7 @@
 
 All available keyboard shortcuts in **Meldrift+** are listed below.
 
-> Single-key canvas shortcuts (`1`, `2`, `m`, `i`, `t`, `d`) are active only when no card editor, text input, menu, or modal dialog is focused.
+> Canvas shortcuts (`1`, `2`, `m`, `i`, `t`, `d`, `Shift + ,`, `Shift + .`) are active only when no card editor, text input, menu, or modal dialog is focused.
 
 ## Global & Dialogs
 
@@ -11,7 +11,7 @@ All available keyboard shortcuts in **Meldrift+** are listed below.
 | `Ctrl + Shift + P` / `Cmd + Shift + P` | Open Help modal | Works globally, including while editing a memo |
 | `Esc` | Close active dialog or menu | Closes Help, About, Markdown Preview, or Help quick actions |
 
-## Canvas Modes & Card Creation
+## Canvas Modes, Card Creation & Memo Navigation
 
 | Key | Action | Notes |
 | --- | --- | --- |
@@ -21,6 +21,8 @@ All available keyboard shortcuts in **Meldrift+** are listed below.
 | `i` | Open Image upload picker | Disabled while drawing or multi-selecting |
 | `t` | Create a Table card | Disabled while drawing or multi-selecting |
 | `d` | Create a Mermaid diagram card | Disabled while drawing or multi-selecting |
+| `Shift + ,` (`<`) | Select the memo before the selected memo | With no memo selected, jumps to the first memo. Not while editing |
+| `Shift + .` (`>`) | Select the memo after the selected memo | With no memo selected, jumps to the last memo. Not while editing |
 
 ## Memo Markdown Editor
 
@@ -36,7 +38,7 @@ Active when editing inside a Memo card.
 | Insert / Edit Link | `Cmd + K` | `Ctrl + K` |
 | Highlight | `Cmd + Shift + H` | `Ctrl + Shift + H` |
 | Inline Code | ``Cmd + Shift + ` `` or ``Ctrl + ` `` | ``Ctrl + Shift + ` `` |
-| Strikethrough | ``Ctrl + Shift + ` `` | `Alt + Shift + 5` |
+| Strikethrough | `Ctrl + T` | `Alt + Shift + 5` |
 | Clear Formatting | `Cmd + \` | `Ctrl + \` |
 | Undo (Editor) | `Cmd + Z` | `Ctrl + Z` |
 
@@ -46,12 +48,12 @@ Active when editing inside a Memo card.
 | --- | --- | --- |
 | Heading 1 – 6 | `Ctrl + 1`..`6` or `Cmd + Option + 1`..`6` | `Ctrl + Alt + 1`..`6` |
 | Paragraph | `Ctrl + 0` or `Cmd + Option + 0` | `Ctrl + Alt + 0` |
-| Increase / Decrease Heading | `Cmd + =` / `Cmd + -` | `Ctrl + =` / `Ctrl + -` |
-| Blockquote | `Cmd + Option + Q` | `Ctrl + Shift + Q` |
-| Code Block | `Cmd + Option + C` | `Ctrl + Shift + K` |
-| Ordered List | `Cmd + Option + O` | `Ctrl + Shift + [` |
-| Bullet List | `Cmd + Option + U` | `Ctrl + Shift + ]` |
-| Task List | `Cmd + Option + X` | `Ctrl + Shift + X` |
+| Increase / Decrease Heading | `Ctrl + W` / `Ctrl + E` | `Ctrl + =` / `Ctrl + -` |
+| Blockquote | `Ctrl + Q` | `Ctrl + Shift + Q` |
+| Code Block | `Ctrl + C` | `Ctrl + Shift + K` |
+| Ordered List | `Ctrl + O` | `Ctrl + Shift + [` |
+| Bullet List | `Ctrl + U` | `Ctrl + Shift + ]` |
+| Task List | `Ctrl + X` | `Ctrl + Shift + X` |
 | Horizontal Rule | `Cmd + Option + -` | `Ctrl + Shift + -` |
 | Indent / Outdent List | `Tab` / `Shift + Tab` (`Cmd + ]` / `[`) | `Tab` / `Shift + Tab` (`Ctrl + ]` / `[`) |
 | Soft Line Break | `Shift + Enter` | `Shift + Enter` |
@@ -68,7 +70,8 @@ Active when editing a Table card.
 | `Home` / `End` | Jump to start / end of row (`Cmd/Ctrl` jumps to first / last cell) |
 | `Enter` or `F2` | Edit focused cell; `Enter` commits edit and moves down |
 | `Alt + Enter` | Insert newline inside a table cell |
-| `Esc` | Cancel cell edit or collapse selection |
+| Inline Formatting keys | While editing a cell, the same keys as the Memo editor's Inline Formatting (no block shortcuts) |
+| `Esc` | Keep the cell's text and clear the cell selection. With no cell selected, `Esc` goes to select mode, then deselects the card, like a Memo |
 | `Delete` / `Backspace` | Clear selected cells |
 | `Cmd + A` / `Ctrl + A` | Select all cells |
 | `Cmd/Ctrl + C` / `X` / `V` | Copy, cut, and paste cells (TSV format) |
