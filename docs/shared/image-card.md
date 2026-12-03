@@ -2,7 +2,7 @@
 
 ## 이력 연결
 
-선택 prop `onGeometryChange`는 이동·리사이즈 종료 시 반올림된 위치·크기만 공통 보드 상태에 전달한다. 이미지 바이너리를 복제하거나 재업로드하지 않는다. 삭제 후 Undo는 원래 바이너리 참조를 복원하고 표시용 Blob URL을 다시 만든다. 복원 시 `contentVersion`으로 카드 내부 상태를 재초기화한다. [보드 이력](./board-history.md)을 참조한다.
+선택 prop `onGeometryChange`는 이동·리사이즈 종료 시 반올림된 위치·크기만 공통 보드 상태에 전달한다. 끄는 중의 좌표는 `onGeometryPreview`로만 알리며 보드 상태에는 반영하지 않는다. 이미지 바이너리를 복제하거나 재업로드하지 않는다. 삭제 후 Undo는 원래 바이너리 참조를 복원하고 표시용 Blob URL을 다시 만든다. 복원 시 `contentVersion`으로 카드 내부 상태를 재초기화한다. [보드 이력](./board-history.md)을 참조한다.
 
 소스: `packages/ui/src/features/image/ImageCard.tsx`, `packages/ui/src/features/image/useImageCard.ts`, `packages/ui/src/features/image/useBoardImages.ts`
 

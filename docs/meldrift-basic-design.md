@@ -8,7 +8,7 @@
 
 ## 1. 목적과 제품 개요
 
-Meldrift는 **공간적 캔버스 편집**과 **선형 Markdown 문서 입출력**을 연결하는 웹 기반 워크스페이스다. 메모·이미지·표·Mermaid 다이어그램·자유 드로잉을 무한에 가까운 2D 보드(`7680 × 4320`)에 자유롭게 배치한 뒤, 메모의 논리 순서(`sortOrder`)와 50px 꼭짓점 접점 규칙(`cornerLinkRadius`)을 통해 단일 Markdown 문서(`.md` 또는 이미지 포함 `.zip`)로 컴파일하며, 반대로 기존 Markdown 파일을 불러와 헤딩별 메모 카드와 표·Mermaid 카드로 자동 변환·배치한다.
+Meldrift는 **공간적 캔버스 편집**과 **선형 Markdown 문서 입출력**을 연결하는 웹 기반 워크스페이스다. 메모·이미지·표·Mermaid 다이어그램·자유 드로잉을 무한에 가까운 2D 보드(Free 기본 `15360 × 8640`)에 자유롭게 배치한 뒤, 메모의 논리 순서(`sortOrder`)와 50px 꼭짓점 접점 규칙(`cornerLinkRadius`)을 통해 단일 Markdown 문서(`.md` 또는 이미지 포함 `.zip`)로 컴파일하며, 반대로 기존 Markdown 파일을 불러와 헤딩별 메모 카드와 표·Mermaid 카드로 자동 변환·배치한다.
 
 ### 핵심 기능 요약
 
@@ -119,7 +119,7 @@ flowchart TD
 
 ## 6. 좌표계, 뷰포트 및 50px 코너 연결
 
-- **논리 보드 크기**: 기본 `7680 × 4320` (원점 좌상단). 카드 좌표(`x`, `y`, `width`, `height`)는 줌 전 보드 좌표 기준 정수 반올림 값이다.
+- **논리 보드 크기**: Free 기본 `15360 × 8640` (원점 좌상단). Plus는 보드 생성 때 고른 크기를 쓴다. 카드 좌표(`x`, `y`, `width`, `height`)는 줌 전 보드 좌표 기준 정수 반올림 값이다.
 - **3단 레이어 구조**: `board-scroll-layer`(스크롤 뷰포트) → `board-size-layer`(`boardWidth × zoom`, `boardHeight × zoom`) → `meldrift-board`(`transform: scale(zoom)`).
 - **핀치 줌 최적화**: 터치 핀치 중에는 DOM 변환과 스크롤을 동기 갱신해 React 매 프레임 리렌더를 줄인다. 스크롤·줌은 Undo 이력에 포함하지 않는다.
 - **50px 코너 연결(`cornerLinkRadius = 50`)**:

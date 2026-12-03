@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { defaultTableSource } from "@meldrift/core/table-card";
 import {
-    assignSnapshotToBoard, createEmptyBoardSnapshot,
+    assignSnapshotToBoard, createEmptyBoardSnapshot, defaultBoard, expandToDefaultBoardSize,
     type BoardImage, type BoardInfo, type BoardMemo, type BoardMermaid, type BoardTable,
 } from "../src/board-state";
 
@@ -49,5 +49,29 @@ describe("assignSnapshotToBoard 동작", () => {
         const assigned = assignSnapshotToBoard(snapshot, targetBoard);
 
         expect(assigned.memos[0]).toEqual({ ...memo, boardId: 7 });
+    });
+});
+
+describe("expandToDefaultBoardSize 동작", () => {
+    it("기본 크기보다 작은 보드는 기본 크기로 넓히고 카드는 그대로 둔다", () => {
+        const snapshot = {
+            ...createEmptyBoardSnapshot(),
+            board: { ...defaultBoard, width: 7680, height: 4320 },
+            memos: [memo],
+        };
+
+        const expanded = expandToDefaultBoardSize(snapshot);
+
+        expect(expanded.board).toEqual({ ...defaultBoard, width: 15360, height: 8640 });
+        expect(expanded.memos).toBe(snapshot.memos);
+    });
+
+    it("이미 기본 크기 이상이면 같은 스냅샷을 돌려준다", () => {
+        const snapshot = {
+            ...createEmptyBoardSnapshot(),
+            board: { ...defaultBoard, width: 20000, height: 8640 },
+        };
+
+        expect(expandToDefaultBoardSize(snapshot)).toBe(snapshot);
     });
 });

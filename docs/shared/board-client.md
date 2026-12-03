@@ -139,6 +139,8 @@ main
 
 네 카드의 `onGeometryChange`는 이동·리사이즈 종료마다 위치·크기만 컬렉션에 반영한다. 내용은 카드의 편집 완료 콜백에서 반영한다. 음수 ID 임시 카드와 AI 제안은 확정 전 기록을 보류한다.
 
+끄는 중의 좌표는 `onGeometryPreview`로 받아 `card-drag-frame.ts`의 외부 store에만 넣는다. 보드 상태는 바꾸지 않으므로 드래그 프레임마다 보드 전체가 다시 렌더링되지 않는다. 이 store는 `BoardCornerLinksLayer`만 구독해 50px 코너 연결 점선을 실시간으로 다시 계산한다. `onGeometryChange`가 커밋할 때 store를 비운다. 튜토리얼에 넘기는 `cornerLinks`는 커밋된 좌표 기준이다.
+
 지우개의 이동 프레임은 `onInteractionChange`로 한 입력으로 묶는다. 물리 포인터의 활성 여부는 버튼 실행 차단에 별도로 사용한다. 기록과 영속 저장의 보류 조건은 같지 않다.
 
 `applyContent`는 공통 복원 경로다. 컬렉션과 획을 교체하고 `contentVersion`을 올리며 편집 ID·포커스·선택을 비운다. `initialSnapshot`이 새 서버 상태로 교체되면 화면과 이력도 초기화한다. 복원한 상태는 `snapshot`으로 다시 저장 계층에 전달된다.

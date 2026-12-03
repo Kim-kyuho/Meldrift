@@ -17,6 +17,7 @@
 | `onUpdate` | `(table: BoardTable) => void` | `saveTable`에서 기존 행일 때 |
 | `onDelete` | `(id: number) => void` | `confirmDelete`에서 호출 |
 | `onGeometryChange` | `(geometry: SelectionRect) => void` (선택) | 이동·리사이즈 종료 때 위치·크기만 부모에 반영 |
+| `onGeometryPreview` | `(geometry: SelectionRect) => void` (선택) | 이동·리사이즈 중 프레임마다 위치·크기를 알림. 부모는 보드 상태에 반영하지 않는다 |
 | `onBringToFront` / `onSendToBack` | `() => void` | `TableToolBar`에 그대로 전달 |
 
 ## `useTableCard` State (29~180줄)
@@ -52,8 +53,8 @@
 | `editTable()` (71~77줄) | `canEdit`이 false면 `onPermissionDenied()` 후 종료, true면 `onEditing()` |
 | `handleDoubleTap` (79~85줄) | `event.pointerType !== "touch"`면 무시. 터치이고 이전 탭과 300ms 미만이면 `editTable()` 호출(더블탭으로 편집 진입) |
 | `handleTablePress` (135~137줄) | `event.stopPropagation()`만 수행 — 보드 레벨 클릭 핸들러로 이벤트가 전파되는 것을 차단 |
-| `handleDragStop` | `cardState`와 ref 갱신 후 `onGeometryChange`로 반올림된 위치·크기 전달 |
-| `handleResizeStop` | 최소 높이를 적용한 크기와 위치로 state·ref 갱신 후 `onGeometryChange` 호출 |
+| `handleDrag` / `handleDragStop` | `moveTo`로 `cardState`와 ref를 갱신한 뒤, 끄는 중에는 `onGeometryPreview`, 놓을 때는 `onGeometryChange` 호출 |
+| `handleResize` / `handleResizeStop` | `resizeTo`로 최소 높이를 적용한 크기와 위치를 state·ref에 반영한 뒤, 조절 중에는 `onGeometryPreview`, 끝나면 `onGeometryChange` 호출 |
 | `confirmDelete` (156~160줄) | `onDelete(table.id)` → `onEditingClear()` → `setDeleteDialogOpen(false)` 순서로 실행 |
 
 ## TableCard 렌더 구조 (68~126줄)

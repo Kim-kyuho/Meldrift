@@ -43,6 +43,7 @@ type UseImageCardOptions = {
     ) => void;
     onDelete: (imageId: number) => void;
     onGeometryChange?: (geometry: SelectionRect) => void;
+    onGeometryPreview?: (geometry: SelectionRect) => void;
 };
 
 export function useImageCard({
@@ -55,6 +56,7 @@ export function useImageCard({
     onUpdate,
     onDelete,
     onGeometryChange,
+    onGeometryPreview,
 }: UseImageCardOptions) {
     // 이미지 카드는 콘텐츠 편집이 없으므로 selected 단일 활성 상태만 가진다.
     const isSelected = mode !== "idle";
@@ -131,15 +133,15 @@ export function useImageCard({
         onEdit: canEdit ? undefined : onPermissionDenied,
     });
 
-    const handleDragStop = (_event: RndDragEvent, data: DraggableData) => {
+    const moveTo = (data: DraggableData) => {
         gesture.trackDrag(data);
         const nextImageState = { ...imageStateRef.current, x: data.x, y: data.y };
         imageStateRef.current = nextImageState;
         setImageState(nextImageState);
-        onGeometryChange?.(nextImageState);
+        return nextImageState;
     };
 
-    const handleResizeStop: RndResizeCallback = (_event, _direction, ref, _delta, position) => {
+    const resizeTo = (ref: HTMLElement, position: { x: number; y: number }) => {
         const nextImageState = {
             x: position.x,
             y: position.y,
@@ -148,7 +150,27 @@ export function useImageCard({
         };
         imageStateRef.current = nextImageState;
         setImageState(nextImageState);
-        onGeometryChange?.(nextImageState);
+        return nextImageState;
+    };
+
+    const handleDrag = (_event: RndDragEvent, data: DraggableData) => {
+        const next = moveTo(data);
+        onGeometryPreview?.(next);
+    };
+
+    const handleDragStop = (_event: RndDragEvent, data: DraggableData) => {
+        const next = moveTo(data);
+        onGeometryChange?.(next);
+    };
+
+    const handleResize: RndResizeCallback = (_event, _direction, ref, _delta, position) => {
+        const next = resizeTo(ref, position);
+        onGeometryPreview?.(next);
+    };
+
+    const handleResizeStop: RndResizeCallback = (_event, _direction, ref, _delta, position) => {
+        const next = resizeTo(ref, position);
+        onGeometryChange?.(next);
     };
 
     const openDeleteDialog = () => {
@@ -170,7 +192,9 @@ export function useImageCard({
         imageState,
         deleteDialogOpen,
         gesture,
+        handleDrag,
         handleDragStop,
+        handleResize,
         handleResizeStop,
         openDeleteDialog,
         confirmDelete,

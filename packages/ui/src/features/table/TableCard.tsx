@@ -26,6 +26,7 @@ type TableCardProps<T extends BoardTable> = {
     onUpdate: (table: T) => void;
     onDelete: (id: number) => void;
     onGeometryChange?: (geometry: SelectionRect) => void;
+    onGeometryPreview?: (geometry: SelectionRect) => void;
     onBringToFront: () => void;
     onSendToBack: () => void;
 };
@@ -44,6 +45,7 @@ export default function TableCard<T extends BoardTable>({
     onUpdate,
     onDelete,
     onGeometryChange,
+    onGeometryPreview,
     onBringToFront,
     onSendToBack,
 }: TableCardProps<T>) {
@@ -56,7 +58,9 @@ export default function TableCard<T extends BoardTable>({
         cardState,
         deleteDialogOpen,
         gesture,
+        handleDrag,
         handleDragStop,
+        handleResize,
         handleResizeStop,
         openDeleteDialog,
         closeDeleteDialog,
@@ -73,6 +77,7 @@ export default function TableCard<T extends BoardTable>({
         onUpdate,
         onDelete,
         onGeometryChange,
+        onGeometryPreview,
     });
     const minWidth = getTableCardMinWidth(source.columns.length);
     const minHeight = getTableCardMinHeight(source.rows);
@@ -99,10 +104,10 @@ export default function TableCard<T extends BoardTable>({
                 minWidth={minWidth}
                 minHeight={minHeight}
                 onDragStart={gesture.handleDragStart}
-                onDrag={handleDragStop}
+                onDrag={handleDrag}
                 onDragStop={handleDragStop}
                 onResizeStart={gesture.markDragged}
-                onResize={handleResizeStop}
+                onResize={handleResize}
                 onResizeStop={handleResizeStop}
             >
                 <div

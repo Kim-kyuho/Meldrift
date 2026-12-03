@@ -22,6 +22,7 @@ type UseTableCardOptions<T extends BoardTable> = {
     onUpdate: (table: T) => void;
     onDelete: (id: number) => void;
     onGeometryChange?: (geometry: SelectionRect) => void;
+    onGeometryPreview?: (geometry: SelectionRect) => void;
 };
 
 export function useTableCard<T extends BoardTable>({
@@ -36,6 +37,7 @@ export function useTableCard<T extends BoardTable>({
     onUpdate,
     onDelete,
     onGeometryChange,
+    onGeometryPreview,
 }: UseTableCardOptions<T>) {
     const isSelected = mode === "selected";
     const isContentEditing = mode === "editing";
@@ -151,15 +153,15 @@ export function useTableCard<T extends BoardTable>({
         onEdit: editTable,
     });
 
-    const handleDragStop = (_event: RndDragEvent, data: DraggableData) => {
+    const moveTo = (data: DraggableData) => {
         gesture.trackDrag(data);
         const next = { ...cardStateRef.current, x: data.x, y: data.y };
         cardStateRef.current = next;
         setCardState(next);
-        onGeometryChange?.(next);
+        return next;
     };
 
-    const handleResizeStop: RndResizeCallback = (_event, _direction, ref, _delta, position) => {
+    const resizeTo = (ref: HTMLElement, position: { x: number; y: number }) => {
         const next = {
             x: position.x,
             y: position.y,
@@ -168,6 +170,26 @@ export function useTableCard<T extends BoardTable>({
         };
         cardStateRef.current = next;
         setCardState(next);
+        return next;
+    };
+
+    const handleDrag = (_event: RndDragEvent, data: DraggableData) => {
+        const next = moveTo(data);
+        onGeometryPreview?.(next);
+    };
+
+    const handleDragStop = (_event: RndDragEvent, data: DraggableData) => {
+        const next = moveTo(data);
+        onGeometryChange?.(next);
+    };
+
+    const handleResize: RndResizeCallback = (_event, _direction, ref, _delta, position) => {
+        const next = resizeTo(ref, position);
+        onGeometryPreview?.(next);
+    };
+
+    const handleResizeStop: RndResizeCallback = (_event, _direction, ref, _delta, position) => {
+        const next = resizeTo(ref, position);
         onGeometryChange?.(next);
     };
 
@@ -187,7 +209,9 @@ export function useTableCard<T extends BoardTable>({
         deleteDialogOpen,
         editTable,
         gesture,
+        handleDrag,
         handleDragStop,
+        handleResize,
         handleResizeStop,
         openDeleteDialog: () => {
             setDeleteDialogOpen(true);

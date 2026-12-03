@@ -62,6 +62,7 @@ type MermaidCardProps = {
     ) => void;
     onDelete: (id: number) => void;
     onGeometryChange?: (geometry: SelectionRect) => void;
+    onGeometryPreview?: (geometry: SelectionRect) => void;
     onBringToFront: () => void;
     onSendToBack: () => void;
 };
@@ -80,6 +81,7 @@ export default function MermaidCard({
     onUpdate,
     onDelete,
     onGeometryChange,
+    onGeometryPreview,
     onBringToFront,
     onSendToBack,
 }: MermaidCardProps) {
@@ -92,7 +94,9 @@ export default function MermaidCard({
         deleteDialogOpen,
         finishEditing,
         gesture,
+        handleDrag,
         handleDragStop,
+        handleResize,
         handleResizeStop,
         fitCard,
         openDeleteDialog,
@@ -110,6 +114,7 @@ export default function MermaidCard({
         onUpdate,
         onDelete,
         onGeometryChange,
+        onGeometryPreview,
     });
     const isMobile = useIsMobile();
     const { setRendererHost, setEditorHost, setPaletteHost } = useMermaidDiagram({
@@ -159,10 +164,10 @@ export default function MermaidCard({
                 enableResizing={canManipulateCard}
                 cancel={isContentEditing ? MERMAID_INTERACTIVE_CANCEL : undefined}
                 onDragStart={gesture.handleDragStart}
-                onDrag={handleDragStop}
+                onDrag={handleDrag}
                 onDragStop={handleDragStop}
                 onResizeStart={gesture.markDragged}
-                onResize={handleResizeStop}
+                onResize={handleResize}
                 onResizeStop={handleResizeStop}
             >
                 <div
