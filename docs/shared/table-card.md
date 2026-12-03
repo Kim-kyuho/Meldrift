@@ -19,6 +19,7 @@
 | `onGeometryChange` | `(geometry: SelectionRect) => void` (선택) | 이동·리사이즈 종료 때 위치·크기만 부모에 반영 |
 | `onGeometryPreview` | `(geometry: SelectionRect) => void` (선택) | 이동·리사이즈 중 프레임마다 위치·크기를 알림. 부모는 보드 상태에 반영하지 않는다 |
 | `onBringToFront` / `onSendToBack` | `() => void` | `TableToolBar`에 그대로 전달 |
+| `onNavigateMemo` | `(direction: "prev" \| "next") => boolean` (선택) | 선택 상태에서 `<`·`>`. `true`면 저장 후 선택 해제 |
 
 ## `useTableCard` State (29~180줄)
 

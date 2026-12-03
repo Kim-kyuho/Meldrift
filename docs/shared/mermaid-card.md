@@ -91,6 +91,8 @@
 
 이동·리사이즈 종료는 `onGeometryChange`로 반올림된 위치·크기만 부모 상태에 즉시 반영한다. 끄는 중의 좌표는 `onGeometryPreview`로만 알리며 부모 상태는 바뀌지 않는다. 아직 확정하지 않은 소스까지 함께 저장하지 않는다. 내용 확정과 geometry 변경은 [공통 보드 이력](./board-history.md)의 기록 대상이다.
 
+선택 prop `onNavigateMemo`는 카드가 선택만 된 상태(편집 아님)에서 `<`·`>`를 누르면 방향을 넘긴다. `true`가 돌아오면 Escape와 같은 경로로 카드를 저장하고 선택을 푼다([보드 단축키](./board-shortcuts.md#메모-이동)).
+
 ## Markdown 미리보기
 
 `MermaidDiagramView`가 엔진 렌더러를 읽기 전용(`palette`·`draggable`·`editable` 끔)으로 띄운다. 저장된 노드 위치는 읽기 전용에서도 적용된다.

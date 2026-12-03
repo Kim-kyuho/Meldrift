@@ -181,9 +181,9 @@ flowchart TD
 | `Ctrl + Shift + P` (Win/Linux)<br>`Cmd + Shift + P` (macOS) | Help 모달 열기 | `window` 캡처 단계 리스너(`useHelpShortcut`). 메모 편집 중에도 동작 |
 | `Esc` | 활성 모달·메뉴·오버레이 닫기 | Help 모달, Markdown 미리보기, `HelpCanvasMenu`, Mermaid 선택 해제 |
 
-### 10.2 캔버스 모드 및 카드 생성 (`useBoardShortcuts`)
+### 10.2 캔버스 모드, 카드 생성 및 메모 이동 (`useBoardShortcuts`)
 
-> 입력 요소(`input`, `textarea`, `select`, `[contenteditable]`, `.cm-editor`), 모달(`[aria-modal="true"]`, `dialog[open]`), 키 반복(`repeat`), IME 조합 중(`isComposing` / `keyCode === 229`), 수정키 동시 입력 시 자동 차단된다.
+> 입력 요소(`input`, `textarea`, `select`, `[contenteditable]`, `.cm-editor`), 모달(`[aria-modal="true"]`, `dialog[open]`), 키 반복(`repeat`), IME 조합 중(`isComposing` / `keyCode === 229`), 수정키 동시 입력 시 자동 차단된다. `Shift`는 `<`·`>`에만 허용한다.
 
 | 키 | 동작 | 제약 |
 | --- | --- | --- |
@@ -193,6 +193,8 @@ flowchart TD
 | `i` | 이미지 업로드 선택창 열기 | 드로잉·다중 선택 중 비활성, `canEdit` 필요 |
 | `t` | 표 카드 생성 | 드로잉·다중 선택 중 비활성, `canEdit` 필요 |
 | `d` | Mermaid 다이어그램 카드 생성 | 드로잉·다중 선택 중 비활성, `canEdit` 필요 |
+| `Shift + ,` (`<`) | 선택한 메모의 이전 메모로 이동하고 선택 | 편집 중 비활성. 선택한 메모가 없으면 첫 메모. 선택된 카드는 저장 후 해제(`useCardKeyboard`), 선택은 `canEdit` 필요 |
+| `Shift + .` (`>`) | 선택한 메모의 다음 메모로 이동하고 선택 | 편집 중 비활성. 선택한 메모가 없으면 마지막 메모. 선택된 카드는 저장 후 해제(`useCardKeyboard`), 선택은 `canEdit` 필요 |
 
 ### 10.3 메모 Markdown 에디터 (`@meldrift/markdown-engine`)
 

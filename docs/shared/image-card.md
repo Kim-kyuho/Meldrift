@@ -21,6 +21,7 @@
 | `onUpdate` | `(imageId, boardId, x, y, z, width, height) => void` | 좌표·크기 저장 |
 | `onDelete` | `(imageId) => void` | 삭제 |
 | `onBringToFront`/`onSendToBack` | `() => void` | 레이어 변경 |
+| `onNavigateMemo` | `(direction: "prev" \| "next") => boolean` (선택) | 선택 상태에서 `<`·`>`. `true`면 저장 후 선택 해제 |
 
 `onUpdate`에 이미지 내용 인자가 없다. 이미지 카드는 만든 뒤 바이트가 바뀌지 않는다.
 

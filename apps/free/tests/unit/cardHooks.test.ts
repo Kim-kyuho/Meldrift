@@ -87,6 +87,36 @@ describe("카드 훅", () => {
             expect(onEditingClear).toHaveBeenCalledOnce();
         });
 
+        it("선택 상태에서 다른 메모로 넘어가면 바꾼 색을 저장하고 선택을 푼다", () => {
+            const onNavigateMemo = vi.fn(() => true);
+            const { result, onUpdate, onEditingClear } = setup({ mode: "selected", onNavigateMemo });
+            act(() => result.current.setMemoColor("#dbeafe"));
+            act(() => {
+                document.dispatchEvent(new KeyboardEvent("keydown", { key: ">", shiftKey: true }));
+            });
+            expect(onNavigateMemo).toHaveBeenCalledWith("next");
+            expect(onUpdate).toHaveBeenCalledWith(1, 5, "memo", 10, 20, 300, 200, "#dbeafe");
+            expect(onEditingClear).toHaveBeenCalledOnce();
+        });
+
+        it("넘어갈 메모가 없거나 편집 중이면 선택을 유지한다", () => {
+            const onNavigateMemo = vi.fn(() => false);
+            const selected = setup({ mode: "selected", onNavigateMemo });
+            act(() => {
+                document.dispatchEvent(new KeyboardEvent("keydown", { key: "<", shiftKey: true }));
+            });
+            expect(onNavigateMemo).toHaveBeenCalledWith("prev");
+            expect(selected.onEditingClear).not.toHaveBeenCalled();
+            selected.unmount();
+
+            onNavigateMemo.mockClear();
+            setup({ onNavigateMemo });
+            act(() => {
+                document.dispatchEvent(new KeyboardEvent("keydown", { key: "<", shiftKey: true }));
+            });
+            expect(onNavigateMemo).not.toHaveBeenCalled();
+        });
+
         it("임시 메모를 삽입하고 삭제를 확정한다", () => {
             const onInsert = vi.fn();
             const onDelete = vi.fn();

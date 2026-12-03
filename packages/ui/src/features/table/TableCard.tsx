@@ -4,6 +4,7 @@ import { Rnd } from "react-rnd";
 import { noop } from "../../internal/noop";
 import type { TableCardData as BoardTable } from "@meldrift/core/cards";
 import type { CardInteractionMode } from "../../shared/card-interaction";
+import type { NavigationDirection } from "../../shared/useCardKeyboard";
 import { useTableCard } from "./useTableCard";
 import { ACTIVE_CARD_Z, type SelectionOffset, type SelectionRect } from "@meldrift/core/cards";
 import ConfirmDialog from "../../shared/ConfirmDialog";
@@ -27,6 +28,7 @@ type TableCardProps<T extends BoardTable> = {
     onDelete: (id: number) => void;
     onGeometryChange?: (geometry: SelectionRect) => void;
     onGeometryPreview?: (geometry: SelectionRect) => void;
+    onNavigateMemo?: (direction: NavigationDirection) => boolean;
     onBringToFront: () => void;
     onSendToBack: () => void;
 };
@@ -46,6 +48,7 @@ export default function TableCard<T extends BoardTable>({
     onDelete,
     onGeometryChange,
     onGeometryPreview,
+    onNavigateMemo,
     onBringToFront,
     onSendToBack,
 }: TableCardProps<T>) {
@@ -78,6 +81,7 @@ export default function TableCard<T extends BoardTable>({
         onDelete,
         onGeometryChange,
         onGeometryPreview,
+        onNavigateMemo,
     });
     const minWidth = getTableCardMinWidth(source.columns.length);
     const minHeight = getTableCardMinHeight(source.rows);

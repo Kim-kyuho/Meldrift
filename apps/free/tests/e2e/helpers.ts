@@ -29,6 +29,24 @@ export function getBoardToolButton(page: Page, iconClassName: string) {
     }).first();
 }
 
+export async function createMemo(page: Page, text: string) {
+    await getBoardToolButton(page, "lucide-square-pen").click();
+
+    const selectedCard = page.locator('[data-card-mode="selected"]');
+    await expect(selectedCard).toBeVisible();
+    await selectedCard.dblclick();
+    const editingCard = page.locator('[data-editing="true"]');
+    await expect(editingCard).toBeVisible();
+    await editingCard.locator('[contenteditable="true"]').click();
+    await page.keyboard.type(text);
+
+    // 보드 빈 곳에서 시작하고 끝난 포인터 입력만 저장으로 인정한다. 카드는 화면 중앙에 생기므로
+    // 바로 위쪽이 어느 화면 크기에서나 비어 있다.
+    const cardBox = (await editingCard.boundingBox())!;
+    await page.mouse.click(cardBox.x + cardBox.width / 2, cardBox.y - 40);
+    await expect(page.locator('[data-card-active="true"]')).toHaveCount(0);
+}
+
 export function boardDatabaseContainsText(page: Page, text: string) {
     return page.evaluate(async (expectedText) => {
         const databaseBytes = await new Promise<Uint8Array>((resolve, reject) => {

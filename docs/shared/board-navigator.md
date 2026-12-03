@@ -13,6 +13,8 @@
 | `currentMemoNumber` | `number` | `focusedMemoOrder`에서 전달받은 1부터 시작하는 현재 메모 순서 |
 | `memoCount` | `number` | 전체 메모 수 표시 |
 | `onPrev` / `onNext` | `() => void` | 기존 이전·다음 메모 포커스 핸들러 |
+
+보드 단축키 `Shift + ,`·`Shift + .`는 같은 정렬을 쓰는 `focusAdjacentMemo(memoId, direction)`을 쓴다. 기준은 포커스가 아니라 선택한 메모이고, 기준이 없으면 이전은 첫 메모, 다음은 마지막 메모로 간다. 이동한 메모 ID를, 이동하지 못하면 `null`을 돌려준다([보드 단축키](./board-shortcuts.md#메모-이동)).
 | `onMemoNumberChange` | `(memoNumber: number) => void` | 입력된 연번으로 즉시 이동 |
 
 ## 렌더 구조

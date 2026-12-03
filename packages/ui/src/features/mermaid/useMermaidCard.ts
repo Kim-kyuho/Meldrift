@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useOutsideCardPress } from "../../shared/useOutsideCardPress";
 import { useCardPointerGesture } from "../../shared/useCardPointerGesture";
-import { useCardKeyboard } from "../../shared/useCardKeyboard";
+import { useCardKeyboard, type NavigationDirection } from "../../shared/useCardKeyboard";
 import type { CardInteractionMode } from "../../shared/card-interaction";
 import { DraggableData, RndDragEvent, RndResizeCallback } from "react-rnd";
 import type { DiagramFit } from "./mermaid-layout";
@@ -41,6 +41,7 @@ type UseMermaidCardOptions = {
     onDelete: (id: number) => void;
     onGeometryChange?: (geometry: SelectionRect) => void;
     onGeometryPreview?: (geometry: SelectionRect) => void;
+    onNavigateMemo?: (direction: NavigationDirection) => boolean;
 };
 
 export function useMermaidCard({
@@ -56,6 +57,7 @@ export function useMermaidCard({
     onDelete,
     onGeometryChange,
     onGeometryPreview,
+    onNavigateMemo,
 }: UseMermaidCardOptions) {
     const isSelected = mode === "selected";
     const isContentEditing = mode === "editing";
@@ -176,6 +178,7 @@ export function useMermaidCard({
         enabled: isSelected && !deleteDialogOpen,
         onEscape: finishEditing,
         onEnter: editMermaid,
+        onNavigate: isSelected ? onNavigateMemo : undefined,
     });
 
     const gesture = useCardPointerGesture({

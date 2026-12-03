@@ -6,7 +6,7 @@ import {
 } from "react";
 import { useOutsideCardPress } from "../../shared/useOutsideCardPress";
 import { useCardPointerGesture } from "../../shared/useCardPointerGesture";
-import { useCardKeyboard } from "../../shared/useCardKeyboard";
+import { useCardKeyboard, type NavigationDirection } from "../../shared/useCardKeyboard";
 import type { CardInteractionMode } from "../../shared/card-interaction";
 import { DraggableData, RndDragEvent, RndResizeCallback } from "react-rnd";
 import type { SelectionRect } from "@meldrift/core/cards";
@@ -44,6 +44,7 @@ type UseImageCardOptions = {
     onDelete: (imageId: number) => void;
     onGeometryChange?: (geometry: SelectionRect) => void;
     onGeometryPreview?: (geometry: SelectionRect) => void;
+    onNavigateMemo?: (direction: NavigationDirection) => boolean;
 };
 
 export function useImageCard({
@@ -57,6 +58,7 @@ export function useImageCard({
     onDelete,
     onGeometryChange,
     onGeometryPreview,
+    onNavigateMemo,
 }: UseImageCardOptions) {
     // 이미지 카드는 콘텐츠 편집이 없으므로 selected 단일 활성 상태만 가진다.
     const isSelected = mode !== "idle";
@@ -124,6 +126,7 @@ export function useImageCard({
             saveImageDraft();
             onEditingClear();
         },
+        onNavigate: isSelected ? onNavigateMemo : undefined,
     });
 
     const gesture = useCardPointerGesture({

@@ -2,7 +2,7 @@
 
 All available keyboard shortcuts in **Meldrift+** are listed below.
 
-> Single-key canvas shortcuts (`1`, `2`, `m`, `i`, `t`, `d`) are active only when no card editor, text input, menu, or modal dialog is focused.
+> Canvas shortcuts (`1`, `2`, `m`, `i`, `t`, `d`, `Shift + ,`, `Shift + .`) are active only when no card editor, text input, menu, or modal dialog is focused.
 
 ## Global & Dialogs
 
@@ -11,7 +11,7 @@ All available keyboard shortcuts in **Meldrift+** are listed below.
 | `Ctrl + Shift + P` / `Cmd + Shift + P` | Open Help modal | Works globally, including while editing a memo |
 | `Esc` | Close active dialog or menu | Closes Help, About, Markdown Preview, or Help quick actions |
 
-## Canvas Modes & Card Creation
+## Canvas Modes, Card Creation & Memo Navigation
 
 | Key | Action | Notes |
 | --- | --- | --- |
@@ -21,6 +21,8 @@ All available keyboard shortcuts in **Meldrift+** are listed below.
 | `i` | Open Image upload picker | Disabled while drawing or multi-selecting |
 | `t` | Create a Table card | Disabled while drawing or multi-selecting |
 | `d` | Create a Mermaid diagram card | Disabled while drawing or multi-selecting |
+| `Shift + ,` (`<`) | Select the memo before the selected memo | With no memo selected, jumps to the first memo. Not while editing |
+| `Shift + .` (`>`) | Select the memo after the selected memo | With no memo selected, jumps to the last memo. Not while editing |
 
 ## Memo Markdown Editor
 
