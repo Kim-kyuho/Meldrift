@@ -14,7 +14,7 @@ Meldrift는 **공간적 캔버스 편집**과 **선형 Markdown 문서 입출력
 
 | 분류 | 주요 기능 |
 | --- | --- |
-| **카드 4종** | Memo(실시간 Markdown 서식·8색 팔레트), Image(로컬/드롭 WebP 압축·알파 보존), Table(스프레드시트형 그리드·Excel/Sheets TSV 복붙), Mermaid(34종 다이어그램·시각 편집 + 코드 편집) |
+| **카드 4종** | Memo(실시간 Markdown 서식·8색 팔레트), Image(로컬/드롭 WebP 압축·알파 보존), Table(스프레드시트형 그리드·셀 인라인 Markdown·Excel/Sheets TSV 복붙), Mermaid(34종 다이어그램·시각 편집 + 코드 편집) |
 | **캔버스 조작** | 패닝·줌·터치 핀치 줌, 다중 카드 선택(일괄 이동·삭제), Z-레이어 변경, 자유 드로잉(마우스·터치·Apple Pencil) 및 부분 지우개, 최근 50단계 Undo/Redo |
 | **문서화 (양방향)** | `50px` 코너 연결 시각화(`BoardCornerLinksLayer`), 메모 검색·연번 탐색·드래그 순서 변경(`Reorder Memos`), **Markdown 컴파일/미리보기/다운로드**, **단일 Import(SQLite / Markdown 자동 분기)** |
 | **실시간 협업 (v2.0)** | **P2P WebRTC DataChannel** 기반 실시간 협업 — 접속자·실시간 커서·카드 잠금·끌기 미리보기·원격 패치 (Free 초대형 최대 8명 / Plus 협업 보드 자동 입장·호스트 승계) |
@@ -53,7 +53,7 @@ Meldrift (npm workspace monorepo)
 | 영역 | 사용 기술 및 버전 |
 | --- | --- |
 | **프레임워크 · 언어** | Next.js App Router, React 19, TypeScript 7, Tailwind CSS 4 |
-| **자체 편집 엔진** | `@meldrift/markdown-engine` (Typora형 실시간 Markdown 에디터 + `compileMarkdown`), `@meldrift/table-engine` (그리드/TSV 편집), `@meldrift/diagram-engine` (Mermaid 12·ZenUML 34종 렌더러 + CodeMirror 6) |
+| **자체 편집 엔진** | `@meldrift/markdown-engine` (Typora형 실시간 Markdown 에디터 + `compileMarkdown`·`compileInlineMarkdown`), `@meldrift/table-engine` (그리드/TSV 편집, 인라인 Markdown 셀), `@meldrift/diagram-engine` (Mermaid 12·ZenUML 34종 렌더러 + CodeMirror 6) |
 | **카드 인터랙션** | `react-rnd` (보드 좌표 이동·리사이즈), `lucide-react` 아이콘 |
 | **로컬 저장소** | Web Worker + `@sqlite.org/sqlite-wasm` (SQLite3 WASM), 브라우저 IndexedDB, Web Locks API (Free 탭 쓰기 소유권) |
 | **서버 저장소 (Plus)** | Neon PostgreSQL, Drizzle ORM (`drizzle-orm/neon-http`), PostgreSQL `bytea` 청크/미리보기 저장 |
@@ -136,7 +136,7 @@ flowchart TD
 | **Memo** | HTML(`content`), 배경색(`color`, 8종 팔레트), `sortOrder` | `300 × 200` | `180 × 180` | `@meldrift/markdown-engine` Typora형 실시간 Markdown 입력, 제목 `H1`~`H6`, 목록·체크리스트·인용·코드블록·구분선·하이라이트·취소선·링크, 툴바 서식 토글 |
 | **Image** | 바이너리(`Uint8Array`), `mimeType`, `label`, `assetId` | 비율 유지, 최대 `400 × 300` | `48 × 48` | 파일 선택·드래그 앤 드롭(`BoardImageDropOverlay`), 입력 최대 `25 MiB` → 긴 변 `1920px` 이하 · 최대 `5 MiB` 압축 (WebP 우선, 미지원 시 불투명 JPEG / 투명 PNG 알파 보존) |
 | **Mermaid** | 문법 문자열(`source`, 노드 좌표 `%% meldrift-layout` 포함) | `480 × 360` | `180 × 180` | `@meldrift/diagram-engine` 34종 다이어그램 템플릿, 문맥 자동완성, 손그림 스타일, 도형 팔레트, 시각적 노드 드래그/연결/이름·화살표 편집, SVG 자동 맞춤(`fitDiagramBounds`) + Rnd 배율 조절 |
-| **Table** | `TableSource` (`columns`, `rows`, 열 너비·행 높이) | `560 × 360` | 폭: 열 수 기반, 높이: `max(128, 94 + Σ 행높이)` | `@meldrift/table-engine` 셀 선택·범위 편집, 열 이름 편집, 행·열 추가/삭제/이동, 열 너비·행 높이 조절(하한 `37px`), Excel/Google Sheets TSV 복사·붙여넣기 |
+| **Table** | `TableSource` (`columns`, `rows`, 열 너비·행 높이) | `560 × 360` | 폭: 열 수 기반, 높이: `max(128, 94 + Σ 행높이)` | `@meldrift/table-engine` 셀 선택·범위 편집, 열 이름 편집, 행·열 추가/삭제/이동, 열 너비·행 높이 조절(하한 `37px`), Excel/Google Sheets TSV 복사·붙여넣기, 셀·열 이름의 인라인 Markdown(메모처럼 입력하는 동안 적용, 블록 문법 제외) |
 
 ### 카드 공통 수명주기와 인터랙션 · 패널 배치
 
@@ -144,6 +144,7 @@ flowchart TD
   - **Memo · Table**: `editing` 진입 시 `.card-selected` 테두리와 이동·리사이즈를 끄고 본문/셀 편집에 집중한다. 빈 Memo가 `selected` 상태일 때는 비영속 안내 `"Double-tap to edit text"`를 표시한다.
   - **Image**: 별도 텍스트 편집이 없으므로 2회 클릭해도 `selected` 상태를 유지한다.
   - **Mermaid**: `editing` 진입 시 `MermaidEditorPanel`을 열면서 `.card-selected` 테두리·카드 이동(SVG 노드·핸들 제외)·리사이즈를 유지한다.
+  - **Esc (Memo · Table · Mermaid 공통)**: `editing`에서 저장 후 `selected`, `selected`에서 저장 후 선택 해제(`useCardKeyboard`). 임시 카드는 선택 해제 때 삽입한다. Table은 셀을 편집하거나 선택한 상태면 첫 Esc가 입력한 값을 남긴 채 셀 선택만 풀고(`TableGrid`), Mermaid는 노드 선택·이름 입력 중이면 렌더러가 먼저 그 선택·입력을 취소한다.
 - Memo·Mermaid·Table은 생성 시 임시 음수 ID(`-Date.now()`)로 `selected` 상태에 진입하고, 빈 보드 클릭(포인터 시작·종료 모두 빈 보드) 또는 닫기 버튼으로 로컬 양수 ID를 부여해 확정한다. 서버 동기화·협업은 불변 UUID `syncId`로 식별한다.
 - **Mermaid 편집 패널 반응형 배치**:
   - 데스크톱·태블릿(`>= 768px`): 좌측 고정 패널(에디터 + 도형 팔레트 + 최소화 토글; 최소화 시 엔진 인스턴스·커서 유지).
@@ -210,7 +211,7 @@ flowchart TD
 | 링크 삽입/편집 | `Cmd + K` | `Ctrl + K` |
 | 하이라이트 (Highlight) | `Cmd + Shift + H` | `Ctrl + Shift + H` |
 | 인라인 코드 | ``Cmd + Shift + ` `` 또는 ``Ctrl + ` `` | ``Ctrl + Shift + ` `` |
-| 취소선 (Strikethrough) | ``Ctrl + Shift + ` `` | `Alt + Shift + 5` |
+| 취소선 (Strikethrough) | `Ctrl + T` | `Alt + Shift + 5` |
 | 서식 지우기 | `Cmd + \` | `Ctrl + \` |
 | 에디터 실행 취소 / 다시 실행 | `Cmd + Z` / `Cmd + Shift + Z` | `Ctrl + Z` / `Ctrl + Shift + Z` |
 
@@ -220,12 +221,12 @@ flowchart TD
 | --- | --- | --- |
 | 제목 1 ~ 6 (`H1`~`H6`) | `Cmd + 1`..`6`, `Ctrl + 1`..`6` 또는 `Cmd + Option + 1`..`6` | `Ctrl + 1`..`6` 또는 `Ctrl + Alt + 1`..`6` |
 | 일반 문단 (`P`) | `Cmd + 0`, `Ctrl + 0` 또는 `Cmd + Option + 0` | `Ctrl + 0` 또는 `Ctrl + Alt + 0` |
-| 제목 단계 올리기 / 내리기 | `Cmd + =` / `Cmd + -` | `Ctrl + =` / `Ctrl + -` |
-| 인용문 (Blockquote) | `Cmd + Option + Q` | `Ctrl + Shift + Q` |
-| 코드 블록 (Code Block) | `Cmd + Option + C` | `Ctrl + Shift + K` |
-| 순서 있는 목록 (`OL`) | `Cmd + Option + O` | `Ctrl + Shift + [` |
-| 순서 없는 목록 (`UL`) | `Cmd + Option + U` | `Ctrl + Shift + ]` |
-| 체크리스트 (Task List) | `Cmd + Option + X` | `Ctrl + Shift + X` |
+| 제목 단계 올리기 / 내리기 | `Ctrl + W` / `Ctrl + E` | `Ctrl + =` / `Ctrl + -` |
+| 인용문 (Blockquote) | `Ctrl + Q` | `Ctrl + Shift + Q` |
+| 코드 블록 (Code Block) | `Ctrl + C` | `Ctrl + Shift + K` |
+| 순서 있는 목록 (`OL`) | `Ctrl + O` | `Ctrl + Shift + [` |
+| 순서 없는 목록 (`UL`) | `Ctrl + U` | `Ctrl + Shift + ]` |
+| 체크리스트 (Task List) | `Ctrl + X` | `Ctrl + Shift + X` |
 | 구분선 (`HR`) | `Cmd + Option + -` | `Ctrl + Shift + -` |
 | 목록 들여쓰기 / 내어쓰기 | `Tab` / `Shift + Tab` (`Cmd + ]` / `[`) | `Tab` / `Shift + Tab` (`Ctrl + ]` / `[`) |
 | 줄바꿈 (`<br>`) | `Shift + Enter` | `Shift + Enter` |
@@ -242,7 +243,8 @@ flowchart TD
 | `Home` / `End` | 행 시작 / 끝 이동 (`Cmd/Ctrl` 조합 시 전체 첫/마지막 셀) |
 | `Enter` 또는 `F2` | 포커스된 셀 편집 진입 (`Enter`는 확정 후 아래 셀 이동) |
 | `Alt + Enter` | 셀 내부 줄바꿈 삽입 |
-| `Esc` | 셀 편집 취소 또는 다중 선택 해제 |
+| 인라인 서식 단축키 | 셀 편집 중 메모 에디터의 인라인 서식 단축키와 같음(블록 단축키 제외) |
+| `Esc` | 입력한 값을 남기고 셀 선택 해제. 선택한 셀이 없으면 메모처럼 선택 모드, 다시 누르면 선택 해제 |
 | `Delete` / `Backspace` | 선택된 셀 내용 비우기 |
 | `Cmd + A` / `Ctrl + A` | 전체 셀 선택 |
 | `Cmd/Ctrl + C` / `X` / `V` | 선택 셀 복사 · 잘라내기 · 붙여넣기 (TSV 포맷, Excel/Sheets 호환) |
@@ -255,7 +257,7 @@ Mermaid 카드 편집 중 다이어그램 캔버스에서 노드·화살표를 �
 | --- | --- |
 | `Enter` | 선택한 노드·화살표 텍스트 인라인 편집 시작 (편집 중 `Enter` 확정) |
 | `Delete` / `Backspace` | 선택한 노드·화살표 삭제 |
-| `Esc` | 인라인 편집 취소 또는 노드·화살표 선택 해제 |
+| `Esc` | 인라인 편집 취소 또는 노드·화살표 선택 해제. 선택이 없으면 메모처럼 카드 선택 모드, 다시 누르면 선택 해제 |
 
 ---
 

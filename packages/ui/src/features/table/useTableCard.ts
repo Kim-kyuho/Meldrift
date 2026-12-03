@@ -145,8 +145,6 @@ export function useTableCard<T extends BoardTable>({
         },
         onNavigate: isSelected ? onNavigateMemo : undefined,
         onEnter: isSelected ? editTable : undefined,
-        // 셀 편집 중 Escape는 먼저 테이블 엔진의 셀 취소로 넘긴다.
-        escapeIgnoreSelector: isContentEditing ? "input, textarea" : undefined,
     });
 
     const gesture = useCardPointerGesture({

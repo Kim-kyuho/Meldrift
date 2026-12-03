@@ -173,11 +173,21 @@ export function useMermaidCard({
         }
     });
 
-    // 편집 중 Escape는 코드 편집기가 먼저 처리하므로 selected 상태에서만 받는다.
+    // 메모처럼 편집 중 Esc는 저장 후 선택 모드로, 선택 모드의 Esc는 저장 후 선택 해제한다.
+    // 그림의 노드 선택·이름 입력 취소처럼 렌더러가 먼저 처리한 Esc는 넘어오지 않는다.
     useCardKeyboard({
-        enabled: isSelected && !deleteDialogOpen,
-        onEscape: finishEditing,
-        onEnter: editMermaid,
+        enabled: isActive && !deleteDialogOpen,
+        onEscape: () => {
+            if (isContentEditing && onSelect) {
+                if (mermaid.id > 0) {
+                    saveMermaidDraft();
+                }
+                onSelect();
+                return;
+            }
+            finishEditing();
+        },
+        onEnter: isSelected ? editMermaid : undefined,
         onNavigate: isSelected ? onNavigateMemo : undefined,
     });
 

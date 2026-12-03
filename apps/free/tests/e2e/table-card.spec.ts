@@ -36,6 +36,56 @@ test("선택한 셀에 입력한 텍스트를 저장한다", async ({ page }) =>
     await expect(tableCard(page).locator("td.meldrift-table-cell").first()).toHaveText("Hello");
 });
 
+test("셀에 입력하는 동안 메모처럼 인라인 Markdown 서식을 바로 적용하고, 링크를 눌러도 페이지를 떠나지 않는다", async ({ page }) => {
+    await openNewTable(page);
+    const firstCell = tableCard(page).locator("td.meldrift-table-cell").first();
+    const editor = tableCard(page).getByLabel("Cell editor");
+    await firstCell.click();
+    await page.keyboard.type("**Bold** ==mark== `code` [Docs](https://example.com)");
+
+    await expect(editor.locator("strong")).toHaveText("Bold");
+    await expect(editor.locator("mark")).toHaveText("mark");
+    await expect(editor.locator("code")).toHaveText("code");
+    await expect(editor.locator("a")).toHaveText("Docs");
+    await page.keyboard.press("Enter");
+
+    await expect(firstCell.locator("strong")).toHaveText("Bold");
+    const link = firstCell.getByRole("link", { name: "Docs" });
+    await expect(link).toHaveAttribute("href", "https://example.com");
+    await expect(firstCell).toHaveText("Bold mark code Docs");
+
+    const url = page.url();
+    await link.click();
+    expect(page.url()).toBe(url);
+    await expect(firstCell).toHaveClass(/is-active/);
+
+    await page.keyboard.press("Enter");
+    await expect(editor.locator("strong")).toHaveText("Bold");
+});
+
+test("Esc는 메모처럼 셀 선택 해제(입력 유지), 선택 모드, 선택 해제 순서로 빠져나온다", async ({ page }) => {
+    await openNewTable(page);
+    const card = tableCard(page);
+    const firstCell = card.locator("td.meldrift-table-cell").first();
+    await firstCell.click();
+    await page.keyboard.type("**Draft**");
+    await expect(firstCell).toHaveClass(/is-editing/);
+
+    await page.keyboard.press("Escape");
+    await expect(card.locator(".is-active, .is-editing")).toHaveCount(0);
+    await expect(firstCell.locator("strong")).toHaveText("Draft");
+    await expect(card).toHaveAttribute("data-editing", "true");
+
+    await page.keyboard.press("Escape");
+    await expect(card).toHaveAttribute("data-card-mode", "selected");
+    await expect(card).not.toHaveAttribute("data-editing", "true");
+
+    await page.keyboard.press("Escape");
+    await expect(card).not.toHaveAttribute("data-card-active", "true");
+    await expect(tableCard(page)).toHaveCount(1);
+    await expect(firstCell.locator("strong")).toHaveText("Draft");
+});
+
 test("최소 카드 크기에서도 스크롤바 없이 모든 행을 표시한다", async ({ page }) => {
     await openNewTable(page);
     for (let index = 0; index < 3; index++) {

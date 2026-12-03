@@ -37,6 +37,6 @@
   },
   "dependencies": {
     "@meldrift/diagram-engine": "^0.2.2",
-    "@meldrift/markdown-engine": "^0.4.3"
+    "@meldrift/markdown-engine": "^0.5.0"
   }
 }
