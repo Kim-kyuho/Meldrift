@@ -1,4 +1,10 @@
-import { defaultBoard, type BoardInfo, type BoardSnapshot, type SnapshotImageMode } from "../board-state";
+import {
+    defaultBoard,
+    expandToDefaultBoardSize,
+    type BoardInfo,
+    type BoardSnapshot,
+    type SnapshotImageMode,
+} from "../board-state";
 import type {
     BrowserDbPayload, BrowserDbRequest, BrowserDbResponse, OutboxBatch, OutboxState, RemoteApplied, StoredAsset,
     StoredBoard, TransferredAsset,
@@ -112,10 +118,10 @@ const freeStorage = "meldrift-free";
 const freeDatabase = createBoardDatabase(freeStorage, defaultBoard);
 export function loadBoardState(readOnly = false) {
     if (!readOnly) {
-        return freeDatabase.load();
+        return freeDatabase.load().then(expandToDefaultBoardSize);
     }
     const reader = createBoardDatabase(freeStorage, defaultBoard);
-    return reader.load({ readOnly: true }).finally(reader.close);
+    return reader.load({ readOnly: true }).then(expandToDefaultBoardSize).finally(reader.close);
 }
 export const closeBoardState = freeDatabase.closeWhenIdle;
 export const replaceBoardState = (snapshot: BoardSnapshot) => freeDatabase.replace(snapshot);

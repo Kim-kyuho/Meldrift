@@ -45,7 +45,7 @@ BoardClient (packages/ui)
 | 1 | `Create & Edit a Memo Card` | 메모 생성(`create-memo` / `m`), Markdown 입력, 빈 보드 클릭 저장을 유도한다 (`memos.length > 0` 및 `!isEditing && id > 0 && content.trim()`) |
 | 2 | `Create Table & Mermaid Cards` | Table(`t`)·Mermaid(`d`) 카드 생성·저장을 유도하고, 로컬 파일에 의존하는 Image 카드는 텍스트로만 설명한다 |
 | 3 | `Meldrift Showcase Board` | 최초 진입 시 `buildTutorialShowcaseSnapshot`으로 Memo 2개(`#1`, `#2`), Image(`guide.mascotUrl`), Table, Mermaid 카드를 자동 생성하고 `Restore Showcase` 복원 버튼을 제공한다 |
-| 4 | `50px Memo Corner Linking` | `TutorialLinkZones`가 보드 캔버스 안에서 모든 메모의 네 모서리에 `r={cornerLinkRadius}`(50px) 분홍 점선 원과 `50px Link Zone` 라벨을 표시하고, 실시간 `cornerLinks.length`를 보여 준다 |
+| 4 | `50px Memo Corner Linking` | `TutorialLinkZones`가 보드 캔버스 안에서 모든 메모의 네 모서리에 `r={cornerLinkRadius}`(50px) 분홍 점선 원과 `50px Link Zone` 라벨을 표시하고, 커밋된 좌표 기준 `cornerLinks.length`를 보여 준다(카드를 놓으면 갱신) |
 | 5 | `Markdown Editor & Download` | `...` → `Markdown Editor` 실행 여부를 추적(`markdownViewOpen`)하고, 미리보기 우측 상단 `Download Markdown` 버튼(`.md`/이미지 포함 `.zip`)을 안내한다 |
 | 6 | `Reorder Memos & Re-Compile` | 진입 시 `getMemoOrderKey(snapshot.memos)`를 기준선으로 기록하고, `Reorder Memos`로 순서 변경 후 다시 `Markdown Editor`을 열면 완료 상태로 전환한다 |
 

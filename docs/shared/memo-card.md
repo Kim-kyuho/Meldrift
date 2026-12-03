@@ -59,6 +59,7 @@
 | --- | --- |
 | `handleDoubleTap` (155~168줄) | 터치 + 300ms 이내 재탭 → `event.preventDefault()` 후 `editMemo()` (다른 카드의 `handleDoubleTap`과 달리 `preventDefault`를 호출한다) |
 | `handleMemoPress` (226~228줄) | `onFocus()`만 호출 — `stopPropagation()`이 없다(다른 카드들의 `handle*Press`는 `stopPropagation`만 하고 포커스/이벤트 콜백이 없는 것과 반대) |
+| `handleDrag`/`handleResize` | 내부 위치·크기를 갱신하고 `onGeometryPreview`로 끄는 중의 geometry를 알림. 보드 상태는 바뀌지 않음 |
 | `handleDragStop`/`handleResizeStop` | 내부 위치·크기를 갱신하고 `onGeometryChange`로 geometry만 부모에 전달. 본문 초안은 편집 완료 때 확정 |
 | `confirmDelete` (247~251줄) | `onDelete(id)` → `onEditingClear()` → `setDeleteDialogOpen(false)` |
 
@@ -86,4 +87,4 @@
 
 ## 이력 연결
 
-선택 prop `onGeometryChange`는 이동·리사이즈 종료 상태를 공통 보드에 전달한다. 입력 문자마다 이력을 기록하지 않으며 본문은 편집 완료 기준으로 기록한다. Undo/Redo는 `contentVersion` 변경으로 카드 내부 에디터 상태까지 재초기화한다. [보드 이력](./board-history.md)을 참조한다.
+선택 prop `onGeometryChange`는 이동·리사이즈 종료 상태를 공통 보드에 전달한다. 끄는 중의 좌표는 `onGeometryPreview`로만 알리며 이력·저장 대상이 아니다. 입력 문자마다 이력을 기록하지 않으며 본문은 편집 완료 기준으로 기록한다. Undo/Redo는 `contentVersion` 변경으로 카드 내부 에디터 상태까지 재초기화한다. [보드 이력](./board-history.md)을 참조한다.

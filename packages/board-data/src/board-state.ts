@@ -49,8 +49,8 @@ export type BoardSnapshot = {
 export const defaultBoard: BoardInfo = {
     boardId: defaultBoardId,
     title: "Meldrift Free Board",
-    width: 7680,
-    height: 4320,
+    width: 15360,
+    height: 8640,
 };
 
 export const createEmptyBoardSnapshot = (): BoardSnapshot => ({
@@ -61,6 +61,20 @@ export const createEmptyBoardSnapshot = (): BoardSnapshot => ({
     tables: [],
     strokes: [],
 });
+
+/** 기본 크기보다 작게 저장된 Free 보드를 넓힌다. 카드 좌표는 그대로 둔다. */
+export function expandToDefaultBoardSize(snapshot: BoardSnapshot): BoardSnapshot {
+    const width = Math.max(snapshot.board.width, defaultBoard.width);
+    const height = Math.max(snapshot.board.height, defaultBoard.height);
+    if (width === snapshot.board.width && height === snapshot.board.height) {
+        return snapshot;
+    }
+
+    return {
+        ...snapshot,
+        board: { ...snapshot.board, width, height },
+    };
+}
 
 const positiveInteger = z.number().int().positive();
 const integer = z.number().int();

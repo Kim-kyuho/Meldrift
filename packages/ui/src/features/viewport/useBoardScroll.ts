@@ -6,7 +6,6 @@ type BoardPanState = {
     startY: number;
     scrollLeft: number;
     scrollTop: number;
-    pressedAt: number;
     isDragging: boolean;
 };
 
@@ -73,7 +72,6 @@ export function useBoardScroll({ cardEditing, boardScrollRef }: UseBoardScrollOp
             startY: event.clientY,
             scrollLeft: event.currentTarget.scrollLeft,
             scrollTop: event.currentTarget.scrollTop,
-            pressedAt: event.timeStamp,
             isDragging: false,
         };
     };
@@ -82,10 +80,6 @@ export function useBoardScroll({ cardEditing, boardScrollRef }: UseBoardScrollOp
         const panState = boardPanRef.current;
 
         if (!panState || panState.pointerId !== event.pointerId) {
-            return;
-        }
-        
-        if (event.timeStamp - panState.pressedAt < 160) {
             return;
         }
 

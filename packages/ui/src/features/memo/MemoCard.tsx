@@ -45,6 +45,7 @@ type MemoCardProps = {
     ) => void;
     onDelete: (id: number) => void;
     onGeometryChange?: (geometry: SelectionRect) => void;
+    onGeometryPreview?: (geometry: SelectionRect) => void;
     onBringToFront: () => void;
     onSendToBack: () => void;
 };
@@ -65,6 +66,7 @@ export default function MemoCard(props: MemoCardProps) {
         onUpdate,
         onDelete,
         onGeometryChange,
+        onGeometryPreview,
         onBringToFront,
         onSendToBack,
     } = props;
@@ -80,7 +82,9 @@ export default function MemoCard(props: MemoCardProps) {
         setMemoContent,
         deleteDialogOpen,
         gesture,
+        handleDrag,
         handleDragStop,
+        handleResize,
         handleResizeStop,
         openDeleteDialog,
         closeDeleteDialog,
@@ -98,6 +102,7 @@ export default function MemoCard(props: MemoCardProps) {
         onUpdate,
         onDelete,
         onGeometryChange,
+        onGeometryPreview,
     });
 
     const memoEditorRef = useRef<MemoEditorHandle>(null);
@@ -137,10 +142,10 @@ export default function MemoCard(props: MemoCardProps) {
                 disableDragging={!canManipulateCard}
                 enableResizing={canManipulateCard}
                 onDragStart={gesture.handleDragStart}
-                onDrag={handleDragStop}
+                onDrag={handleDrag}
                 onDragStop={handleDragStop}
                 onResizeStart={gesture.markDragged}
-                onResize={handleResizeStop}
+                onResize={handleResize}
                 onResizeStop={handleResizeStop}
             >
                 <div className="relative h-full w-full">

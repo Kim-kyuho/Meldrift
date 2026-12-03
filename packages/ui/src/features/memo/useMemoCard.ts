@@ -41,6 +41,7 @@ type UseMemoCardOptions = {
     ) => void;
     onDelete: (id: number) => void;
     onGeometryChange?: (geometry: SelectionRect) => void;
+    onGeometryPreview?: (geometry: SelectionRect) => void;
 };
 
 export function useMemoCard({
@@ -56,6 +57,7 @@ export function useMemoCard({
     onUpdate,
     onDelete,
     onGeometryChange,
+    onGeometryPreview,
 }: UseMemoCardOptions) {
     const isSelected = mode === "selected";
     const isContentEditing = mode === "editing";
@@ -215,15 +217,15 @@ export function useMemoCard({
         onEdit: editMemo,
     });
 
-    const handleDragStop = (_event: RndDragEvent, data: DraggableData) => {
+    const moveTo = (data: DraggableData) => {
         gesture.trackDrag(data);
         const next = { ...memoStateRef.current, x: data.x, y: data.y };
         memoStateRef.current = next;
         setMemoState(next);
-        onGeometryChange?.(next);
+        return next;
     };
 
-    const handleResizeStop: RndResizeCallback = (_event, _direction, ref, _delta, position) => {
+    const resizeTo = (ref: HTMLElement, position: { x: number; y: number }) => {
         const next = {
             x: position.x,
             y: position.y,
@@ -232,6 +234,26 @@ export function useMemoCard({
         };
         memoStateRef.current = next;
         setMemoState(next);
+        return next;
+    };
+
+    const handleDrag = (_event: RndDragEvent, data: DraggableData) => {
+        const next = moveTo(data);
+        onGeometryPreview?.(next);
+    };
+
+    const handleDragStop = (_event: RndDragEvent, data: DraggableData) => {
+        const next = moveTo(data);
+        onGeometryChange?.(next);
+    };
+
+    const handleResize: RndResizeCallback = (_event, _direction, ref, _delta, position) => {
+        const next = resizeTo(ref, position);
+        onGeometryPreview?.(next);
+    };
+
+    const handleResizeStop: RndResizeCallback = (_event, _direction, ref, _delta, position) => {
+        const next = resizeTo(ref, position);
         onGeometryChange?.(next);
     };
 
@@ -262,7 +284,9 @@ export function useMemoCard({
         deleteDialogOpen,
         editMemo,
         gesture,
+        handleDrag,
         handleDragStop,
+        handleResize,
         handleResizeStop,
         openDeleteDialog,
         confirmDelete,

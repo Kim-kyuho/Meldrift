@@ -14,7 +14,9 @@
 | --- | --- | --- |
 | `defaultBoardId` | `1` | Free가 쓰는 보드 id. Plus는 서버가 발급한 id를 쓴다 |
 | `schemaVersion` | `6` | 브라우저 DB의 `PRAGMA user_version`. 서버 전송 형식 버전과는 별개 |
-| `defaultBoard` | `{ boardId: 1, title: "Meldrift Free Board", width: 7680, height: 4320 }` | Free 초기화 시 넣는 보드. 기존 데이터의 크기는 강제 교체하지 않음 |
+| `defaultBoard` | `{ boardId: 1, title: "Meldrift Free Board", width: 15360, height: 8640 }` | Free 초기화 시 넣는 보드. Drive Explorer 캔버스와 튜토리얼 보드도 이 크기를 쓴다 |
+
+Free의 `loadBoardState`는 불러온 보드에 `expandToDefaultBoardSize`를 적용한다. 기본 크기보다 작게 저장된 기존 보드(예: 이전 기본값 7680×4320)는 가로·세로를 각각 기본 크기까지 넓히고, 카드 좌표는 그대로 둔다. 넓힌 크기는 다음 저장 때 브라우저 SQLite에 기록된다. 이미 더 큰 보드는 줄이지 않는다.
 
 ## 타입
 

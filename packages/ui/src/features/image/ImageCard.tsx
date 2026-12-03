@@ -26,6 +26,7 @@ type ImageCardProps = {
     ) => void;
     onDelete: (imageId: number) => void;
     onGeometryChange?: (geometry: SelectionRect) => void;
+    onGeometryPreview?: (geometry: SelectionRect) => void;
     onBringToFront: () => void;
     onSendToBack: () => void;
 };
@@ -42,6 +43,7 @@ export default function ImageCard({
     onUpdate,
     onDelete,
     onGeometryChange,
+    onGeometryPreview,
     onBringToFront,
     onSendToBack,
 }: ImageCardProps) {
@@ -50,7 +52,9 @@ export default function ImageCard({
         imageState,
         deleteDialogOpen,
         gesture,
+        handleDrag,
         handleDragStop,
+        handleResize,
         handleResizeStop,
         openDeleteDialog,
         confirmDelete,
@@ -65,6 +69,7 @@ export default function ImageCard({
         onUpdate,
         onDelete,
         onGeometryChange,
+        onGeometryPreview,
     });
     const imageElementRef = useRef<HTMLImageElement | null>(null);
 
@@ -91,8 +96,10 @@ export default function ImageCard({
             deleteDialogOpen={deleteDialogOpen}
             pointerHandlers={gesture.pointerHandlers}
             onDragStart={gesture.handleDragStart}
+            onDrag={handleDrag}
             onDragStop={handleDragStop}
             onResizeStart={gesture.markDragged}
+            onResize={handleResize}
             onResizeStop={handleResizeStop}
             onBringToFront={onBringToFront}
             onSendToBack={onSendToBack}

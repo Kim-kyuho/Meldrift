@@ -44,6 +44,7 @@ import { useBoardHistory, type BoardContent } from "../history/useBoardHistory";
 import { useBoardPointerActive } from "../history/useBoardPointerActive";
 import BoardHistoryToolbar from "../history/BoardHistoryToolbar";
 import BoardCornerLinksLayer from "./BoardCornerLinksLayer";
+import { createCardDragFrameStore, roundCardFrame } from "./card-drag-frame";
 import BoardControls from "./BoardControls";
 import type { BoardStorage } from "../persistence/board-storage";
 import HelpOverlay from "../guide/HelpOverlay";
@@ -142,6 +143,7 @@ export default function BoardWorkspace({
     const [contentVersion, setContentVersion] = useState(0);
     const [drawingInputActive, setDrawingInputActive] = useState(false);
     const [activeCard, setActiveCard] = useState<ActiveCardState>(null);
+    const [cardDragFrames] = useState(createCardDragFrameStore);
     const clearSelectionRef = useRef<() => void>(() => {});
     const showPermissionMessage = () => {
         setBoardMessage(permissionMessage);
@@ -479,8 +481,8 @@ export default function BoardWorkspace({
         [groupOffset, selectedCardKeys],
     );
 
-    const cornerLinks = useMemo(() => resolveMemoCornerLinks(
-        displayMemos.map((memo) => {
+    const cornerLinkMemos = useMemo(
+        () => displayMemos.map((memo) => {
             const offset = groupOffsetOf("memo", memo.id);
             return {
                 id: memo.id,
@@ -491,7 +493,10 @@ export default function BoardWorkspace({
                 height: memo.height,
             };
         }),
-        [
+        [displayMemos, groupOffsetOf],
+    );
+    const cornerLinkCards = useMemo(
+        () => [
             ...displayImages.map((image) => {
                 const offset = groupOffsetOf("image", image.imageId);
                 return {
@@ -529,7 +534,12 @@ export default function BoardWorkspace({
                 };
             }),
         ],
-    ), [displayMemos, displayImages, displayMermaids, displayTables, groupOffsetOf]);
+        [displayImages, displayMermaids, displayTables, groupOffsetOf],
+    );
+    const cornerLinks = useMemo(
+        () => resolveMemoCornerLinks(cornerLinkMemos, cornerLinkCards),
+        [cornerLinkMemos, cornerLinkCards],
+    );
 
     const savePaused = isCardActive || drawingMode || hasPendingAiCards || hasPendingMarkdownDraft;
     const pointerActive = useBoardPointerActive(cardLocationRef);
@@ -653,16 +663,18 @@ export default function BoardWorkspace({
     };
     const undo = () => stepHistory("undo");
     const redo = () => stepHistory("redo");
+    const handleGeometryPreview = (type: CardType, id: number, geometry: SelectionRect) => {
+        if (!canEditCard) {
+            return;
+        }
+        cardDragFrames.move({ type, id, ...roundCardFrame(geometry) });
+    };
     const handleGeometryChange = (type: CardType, id: number, geometry: SelectionRect) => {
         if (!canEditCard) {
             return;
         }
-        const frame = {
-            x: Math.round(geometry.x),
-            y: Math.round(geometry.y),
-            width: Math.round(geometry.width),
-            height: Math.round(geometry.height),
-        };
+        const frame = roundCardFrame(geometry);
+        cardDragFrames.clear();
         if (type === "memo") {
             setMemos((previous) => previous.map((card) => card.id === id ? { ...card, ...frame } : card));
         } else if (type === "image") {
@@ -1073,6 +1085,7 @@ export default function BoardWorkspace({
                                     onPermissionDenied={showCanvasBlockedMessage}
                                     onUpdate={handleUpdateImage}
                                     onGeometryChange={(geometry) => handleGeometryChange("image", image.imageId, geometry)}
+                                    onGeometryPreview={(geometry) => handleGeometryPreview("image", image.imageId, geometry)}
                                     onDelete={handleDeleteImage}
                                     onBringToFront={() => handleCardLayer("image", image.imageId, "front")}
                                     onSendToBack={() => handleCardLayer("image", image.imageId, "back")}
@@ -1094,6 +1107,7 @@ export default function BoardWorkspace({
                                     onInsert={handleInsertMemo}
                                     onUpdate={handleUpdateMemo}
                                     onGeometryChange={(geometry) => handleGeometryChange("memo", memo.id, geometry)}
+                                    onGeometryPreview={(geometry) => handleGeometryPreview("memo", memo.id, geometry)}
                                     onDelete={handleDeleteMemo}
                                     onBringToFront={() => handleCardLayer("memo", memo.id, "front")}
                                     onSendToBack={() => handleCardLayer("memo", memo.id, "back")}
@@ -1114,6 +1128,7 @@ export default function BoardWorkspace({
                                     onInsert={handleInsertMermaid}
                                     onUpdate={handleUpdateMermaid}
                                     onGeometryChange={(geometry) => handleGeometryChange("mermaid", mermaid.id, geometry)}
+                                    onGeometryPreview={(geometry) => handleGeometryPreview("mermaid", mermaid.id, geometry)}
                                     onDelete={handleDeleteMermaid}
                                     onBringToFront={() => handleCardLayer("mermaid", mermaid.id, "front")}
                                     onSendToBack={() => handleCardLayer("mermaid", mermaid.id, "back")}
@@ -1134,12 +1149,17 @@ export default function BoardWorkspace({
                                     onInsert={handleInsertTable}
                                     onUpdate={handleUpdateTable}
                                     onGeometryChange={(geometry) => handleGeometryChange("table", table.id, geometry)}
+                                    onGeometryPreview={(geometry) => handleGeometryPreview("table", table.id, geometry)}
                                     onDelete={handleDeleteTable}
                                     onBringToFront={() => handleCardLayer("table", table.id, "front")}
                                     onSendToBack={() => handleCardLayer("table", table.id, "back")}
                                 />
                             )))}
-                            <BoardCornerLinksLayer links={cornerLinks} />
+                            <BoardCornerLinksLayer
+                                memos={cornerLinkMemos}
+                                cards={cornerLinkCards}
+                                dragFrames={cardDragFrames}
+                            />
                             {tutorial?.step === 4 && <TutorialLinkZones memos={displayMemos} />}
                             <DrawingLayer
                                 key={`${contentVersion}:${drawingMode ? "drawing-active" : "drawing-inactive"}`}

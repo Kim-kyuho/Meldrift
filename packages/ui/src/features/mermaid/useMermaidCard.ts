@@ -40,6 +40,7 @@ type UseMermaidCardOptions = {
     ) => void;
     onDelete: (id: number) => void;
     onGeometryChange?: (geometry: SelectionRect) => void;
+    onGeometryPreview?: (geometry: SelectionRect) => void;
 };
 
 export function useMermaidCard({
@@ -54,6 +55,7 @@ export function useMermaidCard({
     onUpdate,
     onDelete,
     onGeometryChange,
+    onGeometryPreview,
 }: UseMermaidCardOptions) {
     const isSelected = mode === "selected";
     const isContentEditing = mode === "editing";
@@ -183,15 +185,15 @@ export function useMermaidCard({
         onEdit: editMermaid,
     });
 
-    const handleDragStop = (_event: RndDragEvent, data: DraggableData) => {
+    const moveTo = (data: DraggableData) => {
         gesture.trackDrag(data);
         const nextCardState = { ...cardStateRef.current, x: data.x, y: data.y };
         cardStateRef.current = nextCardState;
         setCardState(nextCardState);
-        onGeometryChange?.(nextCardState);
+        return nextCardState;
     };
 
-    const handleResizeStop: RndResizeCallback = (_event, _direction, ref, _delta, position) => {
+    const resizeTo = (ref: HTMLElement, position: { x: number; y: number }) => {
         const nextCardState = {
             x: position.x,
             y: position.y,
@@ -201,7 +203,27 @@ export function useMermaidCard({
 
         cardStateRef.current = nextCardState;
         setCardState(nextCardState);
-        onGeometryChange?.(nextCardState);
+        return nextCardState;
+    };
+
+    const handleDrag = (_event: RndDragEvent, data: DraggableData) => {
+        const next = moveTo(data);
+        onGeometryPreview?.(next);
+    };
+
+    const handleDragStop = (_event: RndDragEvent, data: DraggableData) => {
+        const next = moveTo(data);
+        onGeometryChange?.(next);
+    };
+
+    const handleResize: RndResizeCallback = (_event, _direction, ref, _delta, position) => {
+        const next = resizeTo(ref, position);
+        onGeometryPreview?.(next);
+    };
+
+    const handleResizeStop: RndResizeCallback = (_event, _direction, ref, _delta, position) => {
+        const next = resizeTo(ref, position);
+        onGeometryChange?.(next);
     };
 
     const fitCard = useCallback((fit: DiagramFit) => {
@@ -245,7 +267,9 @@ export function useMermaidCard({
         editMermaid,
         finishEditing,
         gesture,
+        handleDrag,
         handleDragStop,
+        handleResize,
         handleResizeStop,
         fitCard,
         openDeleteDialog,

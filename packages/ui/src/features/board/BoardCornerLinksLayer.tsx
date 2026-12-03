@@ -1,9 +1,18 @@
 "use client";
 
-import type { MemoCornerLink } from "@meldrift/core/cards";
+import { useMemo } from "react";
+import {
+    resolveMemoCornerLinks,
+    type CornerLinkableCard,
+    type CornerLinkableMemo,
+    type MemoCornerLink,
+} from "@meldrift/core/cards";
+import { useCardDragFrame, withCardDragFrame, type CardDragFrameStore } from "./card-drag-frame";
 
 type BoardCornerLinksLayerProps = {
-    links: MemoCornerLink[];
+    memos: CornerLinkableMemo[];
+    cards: CornerLinkableCard[];
+    dragFrames: CardDragFrameStore;
 };
 
 const linkPadding = 8;
@@ -34,7 +43,16 @@ function getLinksBounds(links: MemoCornerLink[]) {
     };
 }
 
-export default function BoardCornerLinksLayer({ links }: BoardCornerLinksLayerProps) {
+export default function BoardCornerLinksLayer({ memos, cards, dragFrames }: BoardCornerLinksLayerProps) {
+    const dragFrame = useCardDragFrame(dragFrames);
+    const links = useMemo(
+        () => resolveMemoCornerLinks(
+            memos.map((memo) => withCardDragFrame(memo, "memo", dragFrame)),
+            cards.map((card) => withCardDragFrame(card, card.type, dragFrame)),
+        ),
+        [memos, cards, dragFrame],
+    );
+
     if (links.length === 0) {
         return null;
     }

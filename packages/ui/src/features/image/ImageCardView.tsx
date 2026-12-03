@@ -30,8 +30,10 @@ type ImageCardViewProps = {
     deleteDialogOpen: boolean;
     pointerHandlers: CardPointerHandlers;
     onDragStart?: RndDragCallback;
+    onDrag: RndDragCallback;
     onDragStop: RndDragCallback;
     onResizeStart?: RndResizeStartCallback;
+    onResize: RndResizeCallback;
     onResizeStop: RndResizeCallback;
     onBringToFront: () => void;
     onSendToBack: () => void;
@@ -53,8 +55,10 @@ export default function ImageCardView({
     deleteDialogOpen,
     pointerHandlers,
     onDragStart,
+    onDrag,
     onDragStop,
     onResizeStart,
+    onResize,
     onResizeStop,
     onBringToFront,
     onSendToBack,
@@ -103,10 +107,10 @@ export default function ImageCardView({
                 disableDragging={!canManipulateCard}
                 enableResizing={canManipulateCard}
                 onDragStart={onDragStart}
-                onDrag={onDragStop}
+                onDrag={onDrag}
                 onDragStop={onDragStop}
                 onResizeStart={onResizeStart}
-                onResize={onResizeStop}
+                onResize={onResize}
                 onResizeStop={onResizeStop}
             >
                 <div
