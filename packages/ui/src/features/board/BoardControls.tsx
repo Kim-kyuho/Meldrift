@@ -113,6 +113,10 @@ export default function BoardControls({
             return;
         }
         const kind = await detectBoardImportKind(selected);
+        if (kind === "unsupported") {
+            setMessage("The selected file is not a SQLite save file or a Markdown (.md) file.");
+            return;
+        }
         if (kind === "markdown") {
             setPendingMarkdownFile(selected);
             return;

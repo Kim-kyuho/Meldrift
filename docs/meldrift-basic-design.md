@@ -15,7 +15,7 @@ Meldrift는 **공간적 캔버스 편집**과 **선형 Markdown 문서 입출력
 | 분류 | 주요 기능 |
 | --- | --- |
 | **카드 4종** | Memo(실시간 Markdown 서식·8색 팔레트), Image(로컬/드롭 WebP 압축·알파 보존), Table(스프레드시트형 그리드·셀 인라인 Markdown·Excel/Sheets TSV 복붙), Mermaid(34종 다이어그램·시각 편집 + 코드 편집) |
-| **캔버스 조작** | 패닝·줌·터치 핀치 줌, 다중 카드 선택(일괄 이동·삭제), Z-레이어 변경, 자유 드로잉(마우스·터치·Apple Pencil) 및 부분 지우개, 최근 50단계 Undo/Redo |
+| **캔버스 조작** | 패닝·줌·터치/트랙패드 핀치 줌, 트랙패드 두 손가락·마우스 휠 패닝, 다중 카드 선택(일괄 이동·삭제), Z-레이어 변경, 자유 드로잉(마우스·터치·Apple Pencil) 및 부분 지우개, 최근 50단계 Undo/Redo |
 | **문서화 (양방향)** | `75px` 코너 연결 시각화(`BoardCornerLinksLayer`), 메모 검색·연번 탐색·드래그 순서 변경(`Reorder Memos`), **Markdown 컴파일/미리보기/다운로드**, **단일 Import(SQLite / Markdown 자동 분기)** |
 | **실시간 협업 (v2.0)** | **P2P WebRTC DataChannel** 기반 실시간 협업 — 접속자·실시간 커서·카드 잠금·끌기 미리보기·원격 패치 (Free 초대형 최대 8명 / Plus 협업 보드 자동 입장·호스트 승계) |
 | **Google Drive (Beta 3.0)** | Drive Explorer — `drive.file` 권한으로 내 Drive의 Markdown을 캔버스로 열고 저장, 문서 폴더별 `image/`와 숨김 캔버스 SQLite, 로컬 초안·충돌 감지·중단된 저장 복구, 서버 OAuth 연결 유지(암호화 쿠키) |
@@ -97,7 +97,7 @@ flowchart TD
 | 드로잉 획 · 지우개 · 포인터 캡처 | `useBoardDrawing`, `useDrawingPointer` | `packages/ui/src/features/drawing/` |
 | 사각 다중 선택 · 그룹 이동/삭제 | `useBoardSelection`, `useSelectionPointer` | `packages/ui/src/features/selection/` |
 | 메모 검색 · 연번 탐색 · 순서 변경 | `useBoardSearch`, `useBoardMemoFocus`, `useMemoReorder` | `packages/ui/src/features/navigation/`, `memo/` |
-| 보드 줌 · 패닝 · 터치 핀치 | `useBoardZoom`, `useBoardScroll`, `useBoardPinchZoom` | `packages/ui/src/features/viewport/` |
+| 보드 줌 · 패닝 · 터치/트랙패드 핀치 | `useBoardZoom`, `useBoardScroll`, `useBoardPinchZoom` | `packages/ui/src/features/viewport/` |
 | 최근 50단계 객체 이력 | `useBoardHistory`, `useBoardPointerActive` | `packages/ui/src/features/history/` |
 | 보드 단축키 | `useBoardShortcuts` | `packages/ui/src/features/board/` |
 | 로컬 저장 예약 · 즉시 플러시 | `useBoardPersistence` | `packages/ui/src/features/persistence/` |
@@ -121,7 +121,9 @@ flowchart TD
 
 - **논리 보드 크기**: Free 기본 `15360 × 8640` (원점 좌상단). Plus는 보드 생성 때 고른 크기를 쓴다. 카드 좌표(`x`, `y`, `width`, `height`)는 줌 전 보드 좌표 기준 정수 반올림 값이다.
 - **3단 레이어 구조**: `board-scroll-layer`(스크롤 뷰포트) → `board-size-layer`(`boardWidth × zoom`, `boardHeight × zoom`) → `meldrift-board`(`transform: scale(zoom)`).
-- **핀치 줌 최적화**: 터치 핀치 중에는 DOM 변환과 스크롤을 동기 갱신해 React 매 프레임 리렌더를 줄인다. 스크롤·줌은 Undo 이력에 포함하지 않는다.
+- **핀치 줌 최적화**: 핀치 중에는 DOM 변환과 스크롤을 동기 갱신해 React 매 프레임 리렌더를 줄이고, 핀치가 끝날 때 한 번만 줌 값을 확정한다. 스크롤·줌은 Undo 이력에 포함하지 않는다.
+- **핀치 입력 3종**(`useBoardPinchZoom`): 터치 두 손가락, 트랙패드 핀치가 Chrome·Edge·Firefox에서 들어오는 `ctrlKey` wheel, Safari 트랙패드 핀치의 `gesturestart/change/end`를 같은 핀치 경로로 처리한다. `ctrlKey` wheel은 이벤트가 `150ms` 끊기면 끝난 것으로 보고 확정한다. 손가락이 화면에 있을 때 들어오는 gesture 이벤트(iPhone·iPad)는 무시하고 터치 핀치에 맡긴다.
+- **휠 패닝**(`useBoardScroll`): `ctrlKey`가 없는 wheel(트랙패드 두 손가락 이동·마우스 휠)은 보드 스크롤 레이어를 직접 옮긴다. 선택하지 않은 카드 위에서도 보드가 움직이고, 선택·편집 중인 카드 안에서는 브라우저에 맡겨 카드 내용이 스크롤된다. `Shift` + 마우스 휠은 가로 이동이며, 줄·페이지 단위 이동량은 픽셀로 바꾼다(`wheel-delta.ts`).
 - **75px 코너 연결(`cornerLinkRadius = 75`)**:
   - `resolveMemoCornerLinks`([cards.ts](./shared/core.md))가 모든 메모의 네 꼭짓점(`TL → TR → BL → BR`)에서 반경 `75px` 이내(점과 카드 사각형 간 최단 거리 `<= 75px`)에 있는 Image·Mermaid·Table 중 `z` 내림차순 → `cardTypeOrder`(`image < mermaid < table`) → `id` 오름차순으로 최상위 1장을 선택한다.
   - 한 카드는 문서 전체에서 최초 매칭된 메모 1곳에만 연결된다.
@@ -283,6 +285,7 @@ Mermaid 카드 편집 중 다이어그램 캔버스에서 노드·화살표를 �
 - `BoardControls`는 `detectBoardImportKind`로 파일 앞 16바이트의 SQLite 매직 헤더(`"SQLite format 3\0"`)를 우선 확인한 뒤 확장자·MIME을 판별해 책임을 완전히 분리한다:
   - **SQLite** → `useBoardFileTransfer.importSqliteFile(file)` (최대 50 MiB, 무결성·스키마 검증, `window.confirm`, 교체 후 즉시 저장).
   - **Markdown** → 별도 전담 컴포넌트 `<BoardMarkdownImporter />` (최대 2 MiB, UTF-8 디코딩, `importMarkdownToBoard`, 기존 콘텐츠가 있으면 변환 요약 `ConfirmDialog`, 빈 보드는 즉시 적용, 교체 후 즉시 저장).
+  - **그 밖의 파일** → 가져오지 않고 SQLite 저장 파일이나 Markdown(`.md`) 파일이 아니라는 메시지를 띄운다.
 - `Export`는 대기 중 저장을 먼저 플러시한 뒤 이미지 바이너리가 포함된 `.sqlite` 파일을 내려받는다. `Reset`은 `ConfirmDialog` 확인 후 보드 내용만 비운다. Import·Reset 모두 새로고침 없이 동작하며 단일 Undo 작업으로 기록된다.
 
 ### 11.4 Google Drive Explorer
@@ -313,12 +316,13 @@ Mermaid 카드 편집 중 다이어그램 캔버스에서 노드·화살표를 �
    - 펜스 코드 블록(`` ``` `` / `~~~`) 상태를 추적해 코드 블록 안의 `#`이나 `| --- |`를 오탐하지 않는다.
    - 펜스 밖의 ATX 헤딩(`#` ~ `######`)마다 새 메모 섹션을 시작하고 등장 순서대로 `sortOrder = 1..N`을 부여한다(첫 헤딩 이전 본문은 선행 메모 `#1`).
    - GFM 파이프 표(헤더 + 구분선 + 0..N행)를 `TableSource`로 추출해 `tableSourceSchema`로 검증한다(`\|`, `<br>` 언이스케이프, 불균일 열 정규화, 최대 20열 × 100행).
+   - 표는 `fitTableToContent`가 셀 글자 폭으로 열 너비(셀 글 기준 최대 280px, 열 이름은 다 보이게)와 줄바꿈된 행 높이를 넣어, 처음 렌더링부터 모든 열과 행이 보이는 카드 크기로 만든다.
    - 언어 태그가 `mermaid`인 닫힌 펜스 블록을 Mermaid 카드로 추출한다(일반 코드 블록은 메모 본문에 유지).
 2. **HTML 변환 및 XSS 방어**: 남은 메모 Markdown은 `@meldrift/markdown-engine`의 `compileMarkdown()`으로 변환해 모든 원시 HTML 태그를 이스케이프한다.
 3. **75px 코너 연결 자동 배치**:
    - 한 섹션의 첨부(1~4개)를 `TR` / `TR·BR` / `TR·BL·BR` / `TL·TR·BL·BR` 슬롯에 `24px` 간격(`<= 75px`, 비겹침)으로 배치해 `Markdown Editor` 라운드트립 시 **원본 순서를 100% 보존**한다. 위·아래 첨부가 함께 있으면 위쪽 첨부와 아래쪽 꼭짓점 사이를 `cornerLinkRadius + 24px` 이상 띄워 아래쪽 첨부의 연결을 가로채지 않게 한다.
    - 첨부가 5개 이상인 섹션은 4개 단위로 연속 메모 카드(`<제목> (2)`)를 자동 생성해 모든 카드를 연결한다(전체 섹션 상한 100개).
-   - 섹션 간 세로·열 간격은 `80px`(`> 75px`)을 보장해 인접 메모와의 오연결을 차단한다.
+   - 섹션은 일렬로 쌓지 않고 문서 순서대로 앞 섹션 근처에 무작위로 이어 놓는다(`board-scatter.ts`). 첫 섹션은 첨부까지 보드 왼쪽·위에서 400px 안쪽에 두고, 다음 섹션은 다른 카드와 279px 이상, 앞 섹션과는 600px 이하로 떨어진 자리에서 앞 메모 중심 기준 왼쪽 위 사분면으로 가지 않고, 앞 섹션보다 왼쪽(묶음 중심 기준)이면 앞 섹션 묶음 아래 끝보다 아래, 위면 앞 섹션 묶음 오른쪽 끝보다 오른쪽에 놓인다. 긴 문서가 보드 오른쪽 아래 끝에 닿으면 첫 섹션 근처 빈자리에서 다시 이어 간다. 자리가 없어 마지막 예비 경로로 갈 때도 최소 간격 79px(`scatterMinGap`)은 지켜 인접 메모와의 오연결을 차단하고, Markdown 내용을 난수 시드로 써서 같은 문서는 같은 배치가 된다.
 
 ---
 

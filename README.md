@@ -12,7 +12,7 @@ Ideas do not always begin in a clear order. Meldrift allows memos, images, table
 
 - [New] **Google Drive Integration**: Open Markdown files from your own Google Drive as canvases and save them back, from the Free board menu or the Plus board list. Meldrift requests only the `drive.file` permission, keeps each document's images in an `image` folder beside it, saves only when you choose to, preserves unsaved changes as local drafts, detects changes made elsewhere in Drive, and can reconnect automatically.
 - [New] **Live Collaboration Board**: Collaborate in real time with live presence, cursors, card locks, and drag previews over peer-to-peer WebRTC — available in both Free (invite link, host approval, up to 8 participants) and Plus (shared collaborative boards with automatic host election).
-- [New] **Markdown Import**: Import `.md` / `.markdown` files directly from the unified Import menu, automatically splitting `#`–`######` headings into memo cards and extracting tables and Mermaid diagrams into corner-linked Table and Mermaid cards.
+- [New] **Markdown Import**: Import `.md` / `.markdown` files directly from the unified Import menu, automatically splitting `#`–`######` headings into memo cards and extracting tables and Mermaid diagrams into corner-linked Table and Mermaid cards. Sections are placed freely, each one near the previous section, and Table cards are sized so every column and row is visible.
 - Create and manage multiple boards in Plus, or use a single local board in Free.
 - Write rich text memo cards.
 - Write memos with the Meldrift Markdown Engine, which replaces TipTap and turns Markdown syntax into formatting as you type.
@@ -27,7 +27,7 @@ Ideas do not always begin in a clear order. Meldrift allows memos, images, table
 - Search memos and navigate through them in order.
 - Reorder memos by dragging, which sets both the navigation sequence and the Markdown output order.
 - Zoom and pan across the board.
-- Pinch to zoom on touch devices.
+- Pinch to zoom on touch devices and trackpads, and pan with a two-finger trackpad swipe or the mouse wheel.
 - Undo and redo card and drawing changes, including Import and Reset, from the bottom-center toolbar.
 - Use keyboard shortcuts to switch modes and create cards.
 - Compile board contents into Markdown and download the result.

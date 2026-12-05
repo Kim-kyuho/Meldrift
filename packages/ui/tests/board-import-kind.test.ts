@@ -29,7 +29,8 @@ describe("detectBoardImportKind", () => {
         expect(await detectBoardImportKind(makeFile("notes.txt", "# Hello", "text/markdown"))).toBe("markdown");
     });
 
-    it("falls back to sqlite for unknown extensions", async () => {
-        expect(await detectBoardImportKind(makeFile("board.sqlite", "not-sqlite"))).toBe("sqlite");
+    it("reports files that are neither SQLite nor Markdown as unsupported", async () => {
+        expect(await detectBoardImportKind(makeFile("board.sqlite", "not-sqlite"))).toBe("unsupported");
+        expect(await detectBoardImportKind(makeFile("photo.png", "PNG", "image/png"))).toBe("unsupported");
     });
 });

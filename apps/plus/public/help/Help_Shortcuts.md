@@ -26,6 +26,15 @@ All available keyboard shortcuts in **Meldrift+** are listed below.
 | `Shift + ,` (`<`) | Select the memo before the selected memo | With no memo selected, jumps to the first memo. Not while editing |
 | `Shift + .` (`>`) | Select the memo after the selected memo | With no memo selected, jumps to the last memo. Not while editing |
 
+## Trackpad, Mouse & Touch
+
+| Gesture | Action | Notes |
+| --- | --- | --- |
+| Two-finger swipe (trackpad) / Mouse wheel | Pan the board | Over a selected or editing card, scrolls the card's contents instead |
+| `Shift` + Mouse wheel | Pan the board horizontally | |
+| Pinch (trackpad) / `Ctrl` + Mouse wheel | Zoom in / out around the pointer | Same as pinching on a touch screen |
+| One-finger drag / Two-finger pinch (touch screen) | Pan / Zoom in / out | |
+
 ## Selected Card
 
 Active when a card is selected, not while editing its contents.

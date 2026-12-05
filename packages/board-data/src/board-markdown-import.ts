@@ -1,17 +1,18 @@
 import { compileMarkdown } from "@meldrift/markdown-engine";
 import { cornerLinkRadius } from "@meldrift/core/cards";
 import {
-    boardMargin,
     maxMemoHeight,
     memoWidth,
     mermaidSize,
     minMemoHeight,
+    type Rect,
 } from "@meldrift/core/board-plan";
 import {
     createTableItemId,
     tableSourceSchema,
     type TableSource,
 } from "@meldrift/core/table-card";
+import { createSeededRandom, findSectionPosition, type PreviousSection, type ScatterSection } from "./board-scatter";
 import {
     createSyncId,
     parseBoardSnapshot,
@@ -21,6 +22,7 @@ import {
     type BoardSnapshot,
     type BoardTable,
 } from "./board-state";
+import { fitTableToContent } from "./table-fit";
 
 export const maxMarkdownImportBytes = 2 * 1024 * 1024;
 export const maxImportedSections = 100;
@@ -31,8 +33,6 @@ const linkGap = 24;
 // 위쪽 첨부(TL/TR) 카드 아래 끝과 아래쪽 꼭짓점(BL/BR) 사이의 최소 세로 간격.
 // cornerLinkRadius보다 넓어야 위쪽 카드가 아래쪽 꼭짓점 반경에 잡혀 아래쪽 카드의 연결을 가로채지 않는다.
 const stackedAttachmentGap = cornerLinkRadius + linkGap;
-const sectionGap = 80;
-const columnGap = 80;
 const maxAttachmentsPerMemo = 4;
 
 export type ImportedAttachment =
@@ -371,28 +371,34 @@ function estimateMemoCardHeight(markdown: string): number {
     return clamp(Math.round(estimated), minMemoHeight, maxMemoHeight);
 }
 
-function estimateTableCardSize(source: TableSource): { width: number; height: number } {
-    const minWidth = Math.max(360, 42 + source.columns.length * 80);
-    const minHeight = Math.max(128, 94 + source.rows.length * 37);
+// 표는 모든 열과 행이 보이도록 열 너비·행 높이를 내용에 맞춘 표로 바꿔 카드 크기를 정한다.
+function sizeAttachment(attachment: ImportedAttachment): { attachment: ImportedAttachment; width: number; height: number } {
+    if (attachment.type === "mermaid") {
+        return { attachment, ...mermaidSize };
+    }
+    const fitted = fitTableToContent(attachment.source);
     return {
-        width: Math.max(minWidth, clamp(source.columns.length * 140, 360, 720)),
-        height: Math.max(minHeight, clamp(94 + source.rows.length * 37, 180, 960)),
+        attachment: { type: "table", source: fitted.source },
+        width: fitted.width,
+        height: fitted.height,
     };
-}
-
-function estimateAttachmentSize(attachment: ImportedAttachment): { width: number; height: number } {
-    return attachment.type === "mermaid"
-        ? { ...mermaidSize }
-        : estimateTableCardSize(attachment.source);
 }
 
 type CornerSlot = "TL" | "TR" | "BL" | "BR";
 
 function cornerSlotsForCount(count: number): CornerSlot[] {
-    if (count === 1) return ["TR"];
-    if (count === 2) return ["TR", "BR"];
-    if (count === 3) return ["TR", "BL", "BR"];
-    if (count >= 4) return ["TL", "TR", "BL", "BR"];
+    if (count === 1) {
+        return ["TR"];
+    }
+    if (count === 2) {
+        return ["TR", "BR"];
+    }
+    if (count === 3) {
+        return ["TR", "BL", "BR"];
+    }
+    if (count >= 4) {
+        return ["TL", "TR", "BL", "BR"];
+    }
     return [];
 }
 
@@ -422,9 +428,8 @@ type SectionLayout = {
 function computeSectionLayout(section: ImportedSection): SectionLayout {
     const slots = cornerSlotsForCount(section.attachments.length);
     const sized = section.attachments.map((attachment, index) => ({
-        attachment,
         slot: slots[index],
-        ...estimateAttachmentSize(attachment),
+        ...sizeAttachment(attachment),
     }));
 
     const tl = sized.find((item) => item.slot === "TL");
@@ -497,6 +502,21 @@ function computeSectionLayout(section: ImportedSection): SectionLayout {
     };
 }
 
+// 섹션 배치에 쓰는 크기와, 묶음 왼쪽 위에서 메모 중심까지의 거리.
+function toScatterSection(layout: SectionLayout): ScatterSection {
+    return {
+        width: layout.totalWidth,
+        height: layout.totalHeight,
+        memoCenter: { x: layout.memoOffsetX + layout.memoWidth / 2, y: layout.memoHeight / 2 },
+    };
+}
+
+/**
+ * Markdown을 메모·표·Mermaid 카드로 바꿔 보드에 놓는다.
+ * 섹션(메모와 첨부 카드 묶음)은 일렬로 쌓지 않고, 앞 섹션에서 정해진 간격 안의 빈자리에 무작위로 이어 놓는다.
+ * 첫 섹션은 보드 왼쪽 위에서 안쪽에 두고, 다음 섹션은 앞 섹션 메모의 왼쪽 위로 가지 않는다(findSectionPosition).
+ * 문서 순서는 메모 sortOrder가 정하므로 자리와 상관없다. 난수 시드가 Markdown이라 같은 문서는 같은 배치가 된다.
+ */
 export function importMarkdownToBoard(markdown: string, targetBoard: BoardInfo): MarkdownImportResult {
     const rawSections = parseMarkdownToSections(markdown);
     if (rawSections.length === 0) {
@@ -516,31 +536,40 @@ export function importMarkdownToBoard(markdown: string, targetBoard: BoardInfo):
     const tables: BoardTable[] = [];
     const mermaids: BoardMermaid[] = [];
 
-    let columnX = boardMargin;
-    let columnWidth = 0;
-    let cursorY = boardMargin;
     let nextZ = 1;
     let nextMemoId = 1;
     let nextTableId = 1;
     let nextMermaidId = 1;
 
-    const maxX = targetBoard.width - boardMargin;
-    const maxY = targetBoard.height - boardMargin;
+    const random = createSeededRandom(markdown);
+    const occupied: Rect[] = [];
+    let previous: PreviousSection | null = null;
 
-    for (const { section, layout } of layouts) {
-        if (cursorY > boardMargin && cursorY + layout.totalHeight > maxY) {
-            columnX += columnWidth + columnGap;
-            columnWidth = 0;
-            cursorY = boardMargin;
-        }
+    const scatterSections = layouts.map(({ layout }) => toScatterSection(layout));
 
-        if (columnX + layout.totalWidth > maxX || cursorY + layout.totalHeight > maxY) {
+    for (const [index, { section, layout }] of layouts.entries()) {
+        const scatterSection = scatterSections[index];
+        const position = findSectionPosition(
+            scatterSection,
+            targetBoard,
+            occupied,
+            random,
+            previous,
+            scatterSections[index + 1] ?? null,
+        );
+        if (!position) {
             droppedSections += 1;
             continue;
         }
+        const box = { x: position.x, y: position.y, width: scatterSection.width, height: scatterSection.height };
+        occupied.push(box);
+        previous = {
+            box,
+            memoCenter: { x: position.x + scatterSection.memoCenter.x, y: position.y + scatterSection.memoCenter.y },
+        };
 
-        const memoX = Math.round(columnX + layout.memoOffsetX);
-        const memoY = Math.round(cursorY);
+        const memoX = Math.round(position.x + layout.memoOffsetX);
+        const memoY = Math.round(position.y);
         const content = section.markdown ? compileMemoContent(section.markdown) : "";
 
         memos.push({
@@ -561,8 +590,8 @@ export function importMarkdownToBoard(markdown: string, targetBoard: BoardInfo):
         for (const item of layout.attachments) {
             const placed: PlacedAttachment = {
                 attachment: item.attachment,
-                x: Math.round(columnX + item.offsetX),
-                y: Math.round(cursorY + item.offsetY),
+                x: Math.round(position.x + item.offsetX),
+                y: Math.round(position.y + item.offsetY),
                 width: item.width,
                 height: item.height,
             };
@@ -592,9 +621,6 @@ export function importMarkdownToBoard(markdown: string, targetBoard: BoardInfo):
                 });
             }
         }
-
-        columnWidth = Math.max(columnWidth, layout.totalWidth);
-        cursorY += layout.totalHeight + sectionGap;
     }
 
     if (memos.length === 0) {
