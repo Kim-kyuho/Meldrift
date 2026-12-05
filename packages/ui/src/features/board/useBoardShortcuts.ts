@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { getShortcutKey } from "../../shared/shortcut-key";
 
 type BoardShortcut = "1" | "2" | "m" | "i" | "t" | "d" | "<" | ">";
 
@@ -30,14 +31,15 @@ export function useBoardShortcuts({ enabled, actions }: Options) {
         }
 
         const handleKeyDown = (event: KeyboardEvent) => {
-            if (event.defaultPrevented || event.repeat || event.isComposing || event.keyCode === 229 ||
+            // 입력 요소 밖에서는 글자 조합이 일어나지 않으므로 IME 키(keyCode 229)도 물리 키로 판정한다.
+            if (event.defaultPrevented || event.repeat || event.isComposing ||
                 event.ctrlKey || event.metaKey || event.altKey ||
                 isInput(event.target) || isInput(document.activeElement) ||
                 document.querySelector('[aria-modal="true"], dialog[open]')) {
                 return;
             }
 
-            const key = event.key;
+            const key = getShortcutKey(event);
             if (!isBoardShortcut(key)) {
                 return;
             }

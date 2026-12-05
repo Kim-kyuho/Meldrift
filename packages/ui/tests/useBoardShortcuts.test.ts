@@ -27,7 +27,22 @@ describe("useBoardShortcuts 동작", () => {
     });
 
     it.each([
-        { repeat: true }, { isComposing: true }, { keyCode: 229 },
+        ["m", { key: "ㅡ", code: "KeyM" }],
+        ["m", { key: "も", code: "KeyM" }],
+        ["t", { key: "Process", code: "KeyT", keyCode: 229 }],
+        ["1", { key: "Process", code: "Digit1", keyCode: 229 }],
+        ["<", { key: "Process", code: "Comma", shiftKey: true, keyCode: 229 }],
+        [">", { key: "。", code: "Period", shiftKey: true }],
+    ] as const)("한글·일본어 자판에서도 같은 물리 키로 %s 동작을 실행한다: %j", (shortcut, init) => {
+        const action = vi.fn();
+        renderHook(() => useBoardShortcuts({ enabled: true, actions: { [shortcut]: action } }));
+
+        expect(fireEvent.keyDown(document, init)).toBe(false);
+        expect(action).toHaveBeenCalledOnce();
+    });
+
+    it.each([
+        { repeat: true }, { isComposing: true },
         { ctrlKey: true }, { metaKey: true }, { altKey: true }, { shiftKey: true },
     ])("길게 누른 키·조합 입력·수정키 조합을 무시한다: %j", (flags) => {
         const action = vi.fn();

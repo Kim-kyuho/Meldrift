@@ -117,6 +117,27 @@ describe("카드 훅", () => {
             expect(onNavigateMemo).not.toHaveBeenCalled();
         });
 
+        it("선택 상태에서만 삭제 단축키로 삭제 확인창을 연다", () => {
+            const userAgent = vi.spyOn(window.navigator, "userAgent", "get").mockReturnValue("Mozilla/5.0 (Windows NT 10.0; Win64; x64)");
+            try {
+                const editing = setup();
+                act(() => {
+                    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Delete", code: "Delete" }));
+                });
+                expect(editing.result.current.deleteDialogOpen).toBe(false);
+                editing.unmount();
+
+                const selected = setup({ mode: "selected" });
+                act(() => {
+                    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Delete", code: "Delete" }));
+                });
+                expect(selected.result.current.deleteDialogOpen).toBe(true);
+                expect(selected.onDelete).not.toHaveBeenCalled();
+            } finally {
+                userAgent.mockRestore();
+            }
+        });
+
         it("임시 메모를 삽입하고 삭제를 확정한다", () => {
             const onInsert = vi.fn();
             const onDelete = vi.fn();

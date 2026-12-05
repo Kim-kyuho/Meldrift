@@ -124,8 +124,8 @@ export const memoWidth = 400;
 export const minMemoHeight = 200;
 export const maxMemoHeight = 1200;
 export const attachmentOverlap = 24;
-export const sectionGap = 80;
-export const columnGap = 60;
+export const sectionGap = 100;
+export const columnGap = 80;
 export const boardMargin = 40;
 // scatter 배치에서 카드 사이에 항상 남겨둘 최소 간격.
 // 겹침 판정을 이 값만큼 부풀려서 하므로, 첨부 카드가 남의 메모 꼭짓점 반경(cornerLinkRadius) 안에 들어가는 일도 함께 막힌다.
@@ -574,7 +574,7 @@ const placeTree = (items: LayoutItem[], frame: Frame, pitchX: number) => {
  * 첨부 카드는 자기 메모의 오른쪽 위 꼭짓점을 `attachmentOverlap` 만큼 겹쳐 감싼다.
  * 다음 관계가 세 배치 방식 모두에서 컴파일 정확성을 보장한다.
  * - 가로 간격 `pitchX`가 (메모 폭 - 겹침 + 첨부 폭)보다 크므로 첨부 카드가 옆 칸 메모에 닿지 않는다.
- * - `sectionGap > attachmentOverlap`이므로 첨부 카드가 위 칸 메모의 아래 꼭짓점에 닿지 않는다.
+ * - `sectionGap > cornerLinkRadius + attachmentOverlap`이므로 첨부 카드가 위 칸 메모의 아래 꼭짓점 반경에 들어가지 않는다.
  *
  * 보드 밖으로 나가는 카드는 만들지 않는다. 자리가 없으면 그 항목을 배치하지 않고 null로 남긴다.
  */

@@ -222,7 +222,7 @@ export default function TutorialOverlay({
                         {step === 4 && (
                             <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-rose-50/80 px-2.5 py-1.5 text-[11px] font-semibold text-rose-900">
                                 <span>
-                                    Pink rings show the exact <strong>50px corner zone</strong>. Overlapping cards stay linked even when dashed lines hide.
+                                    Pink rings show the exact <strong>75px corner zone</strong>. Overlapping cards stay linked even when dashed lines hide.
                                 </span>
                                 <span className="rounded-md bg-white px-2 py-0.5 text-rose-600 shadow-xs">
                                     Active links: {cornerLinkCount}

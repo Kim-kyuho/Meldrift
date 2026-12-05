@@ -21,8 +21,9 @@
 - **표 추출**: GFM 파이프 표(헤더 + 구분선 + 본문 행)를 추출해 `tableSourceSchema`로 검증한다(`\|`, `<br>` 언이스케이프).
 - **Mermaid 추출**: 언어 태그가 `mermaid`인 닫힌 펜스 블록을 `BoardMermaid`로 추출한다. 일반 코드 블록은 메모 본문에 유지한다.
 - **HTML 변환 및 보안**: 남은 메모 Markdown은 `@meldrift/markdown-engine`의 `compileMarkdown()`으로 변환해 모든 원시 HTML을 이스케이프한다.
-- **50px 코너 연결 배치**:
-  - 첨부 수(1~4개)에 따라 `TR`, `TR/BR`, `TR/BL/BR`, `TL/TR/BL/BR` 슬롯에 24px 간격(`<= cornerLinkRadius(50px)`)으로 비겹침 배치해 `compileBoardMarkdown`의 `TL → TR → BL → BR` 순서와 100% 일치시킨다.
+- **75px 코너 연결 배치**:
+  - 첨부 수(1~4개)에 따라 `TR`, `TR/BR`, `TR/BL/BR`, `TL/TR/BL/BR` 슬롯에 24px 간격(`<= cornerLinkRadius(75px)`)으로 비겹침 배치해 `compileBoardMarkdown`의 `TL → TR → BL → BR` 순서와 100% 일치시킨다.
+  - 위·아래 첨부가 함께 있으면 위쪽 첨부 아래 끝과 아래쪽 꼭짓점 사이를 `cornerLinkRadius + 24px`(99px) 이상 띄운다. 그래야 z가 더 높은 위쪽 첨부가 아래쪽 꼭짓점 반경에 잡혀 아래쪽 첨부의 연결을 가로채지 않는다. Markdown Editor 섹션 재배치(`relayoutDocumentSections`)도 같은 규칙을 쓴다.
   - 한 섹션에 첨부가 5개 이상이면 4개 단위로 연속 메모 카드(`<제목> (2)`)를 자동 분할해 모든 카드를 연결한다.
-  - 섹션 간 세로·열 간격은 80px(`> 50px`)로 유지해 타 메모와의 오연결을 방지한다.
+  - 섹션 간 세로·열 간격은 80px(`> 75px`)로 유지해 타 메모와의 오연결을 방지한다.
 - **저장 및 이력**: `BoardMarkdownImporter`가 `onCommit(snapshot)`을 호출하면 `BoardControls`의 `replaceBoard`가 즉시 `flushSave()`를 실행하고 `useBoardHistory`가 단일 이력으로 기록해 Undo 복원을 지원한다.

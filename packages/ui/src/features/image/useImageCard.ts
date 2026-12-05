@@ -120,6 +120,20 @@ export function useImageCard({
         }
     });
 
+    const openDeleteDialog = () => {
+        setDeleteDialogOpen(true);
+    };
+
+    const confirmDelete = () => {
+        onDelete(image.imageId);
+        setDeleteDialogOpen(false);
+        onEditingClear();
+    };
+
+    const closeDeleteDialog = () => {
+        setDeleteDialogOpen(false);
+    };
+
     useCardKeyboard({
         enabled: isSelected && !deleteDialogOpen,
         onEscape: () => {
@@ -127,6 +141,7 @@ export function useImageCard({
             onEditingClear();
         },
         onNavigate: isSelected ? onNavigateMemo : undefined,
+        onDelete: isSelected ? openDeleteDialog : undefined,
     });
 
     const gesture = useCardPointerGesture({
@@ -174,20 +189,6 @@ export function useImageCard({
     const handleResizeStop: RndResizeCallback = (_event, _direction, ref, _delta, position) => {
         const next = resizeTo(ref, position);
         onGeometryChange?.(next);
-    };
-
-    const openDeleteDialog = () => {
-        setDeleteDialogOpen(true);
-    };
-
-    const confirmDelete = () => {
-        onDelete(image.imageId);
-        setDeleteDialogOpen(false);
-        onEditingClear();
-    };
-
-    const closeDeleteDialog = () => {
-        setDeleteDialogOpen(false);
     };
 
     return {

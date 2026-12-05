@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import { defaultBoard } from "@meldrift/board-data/board-state";
 import { createBoardDatabase } from "@meldrift/board-data/browser-db/client";
+import { getShortcutKey } from "../../shared/shortcut-key";
 import ExplorerDialog from "./ExplorerDialog";
 import ExplorerTree, { type ExplorerTreeEntry } from "./ExplorerTree";
 import ExplorerWorkspace from "./ExplorerWorkspace";
@@ -155,7 +156,7 @@ export default function DriveExplorer({ homeHref, clientId, sessionEndpoint }: D
         const saveKey = (event.metaKey || event.ctrlKey)
             && !event.shiftKey
             && !event.altKey
-            && event.key.toLowerCase() === "s";
+            && getShortcutKey(event).toLowerCase() === "s";
         if (!active || event.defaultPrevented || event.isComposing || !saveKey) {
             return;
         }

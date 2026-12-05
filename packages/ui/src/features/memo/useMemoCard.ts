@@ -193,6 +193,20 @@ export function useMemoCard({
         }
     });
 
+    const openDeleteDialog = () => {
+        setDeleteDialogOpen(true);
+    };
+
+    const confirmDelete = () => {
+        onDelete(memo.id);
+        onEditingClear();
+        setDeleteDialogOpen(false);
+    };
+
+    const closeDeleteDialog = () => {
+        setDeleteDialogOpen(false);
+    };
+
     useCardKeyboard({
         enabled: isActive && !deleteDialogOpen,
         onEscape: () => {
@@ -208,6 +222,7 @@ export function useMemoCard({
         },
         onNavigate: isSelected ? onNavigateMemo : undefined,
         onEnter: isSelected ? editMemo : undefined,
+        onDelete: isSelected ? openDeleteDialog : undefined,
     });
 
     const gesture = useCardPointerGesture({
@@ -258,20 +273,6 @@ export function useMemoCard({
     const handleResizeStop: RndResizeCallback = (_event, _direction, ref, _delta, position) => {
         const next = resizeTo(ref, position);
         onGeometryChange?.(next);
-    };
-
-    const openDeleteDialog = () => {
-        setDeleteDialogOpen(true);
-    };
-
-    const confirmDelete = () => {
-        onDelete(memo.id);
-        onEditingClear();
-        setDeleteDialogOpen(false);
-    };
-
-    const closeDeleteDialog = () => {
-        setDeleteDialogOpen(false);
     };
 
     return {

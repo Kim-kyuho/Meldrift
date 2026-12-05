@@ -43,9 +43,9 @@ export const TUTORIAL_STEPS: TutorialStepMeta[] = [
     },
     {
         id: 4,
-        title: "50px Memo Corner Linking",
+        title: "75px Memo Corner Linking",
         subtitle: "Step 4 of 6 · Spatial Relationships",
-        summary: "Any Image, Table, or Mermaid card within 50px of a Memo's corner links to that Memo. A black dashed connector line appears when nearby without overlapping, and hides when overlapping. Drag a showcase card near or away from the 50px rings to test it.",
+        summary: "Any Image, Table, or Mermaid card within 75px of a Memo's corner links to that Memo. When nearby without overlapping, a black dashed elbow connector runs from the Memo corner to the nearest facing edge midpoint of the card, and it hides when overlapping. Drag a showcase card near or away from the 75px rings to test it.",
         highlightTargets: [],
     },
     {
@@ -115,7 +115,7 @@ export function buildTutorialShowcaseSnapshot(
                 "<p>Meldrift turns <strong>freeform spatial cards</strong> into structured <strong>Markdown</strong>.</p>",
                 "<ul>",
                 "<li>Place Memos, Images, Tables, and Mermaid diagrams anywhere</li>",
-                "<li>Attach cards within <strong>50px</strong> of any Memo corner</li>",
+                "<li>Attach cards within <strong>75px</strong> of any Memo corner</li>",
                 "</ul>",
             ].join(""),
             color: "#fffadc",
@@ -211,7 +211,7 @@ export function buildTutorialShowcaseSnapshot(
             height: 185,
             source: [
                 "flowchart LR",
-                '    A["Spatial Cards"] --> B["50px Corner Link"]',
+                '    A["Spatial Cards"] --> B["75px Corner Link"]',
                 '    B --> C["Markdown Compile"]',
             ].join("\n"),
         },

@@ -130,6 +130,16 @@ export function useTableCard<T extends BoardTable>({
         }
     });
 
+    const openDeleteDialog = () => {
+        setDeleteDialogOpen(true);
+    };
+
+    const confirmDelete = () => {
+        onDelete(table.id);
+        onEditingClear();
+        setDeleteDialogOpen(false);
+    };
+
     useCardKeyboard({
         enabled: isActive && !deleteDialogOpen,
         onEscape: () => {
@@ -145,6 +155,7 @@ export function useTableCard<T extends BoardTable>({
         },
         onNavigate: isSelected ? onNavigateMemo : undefined,
         onEnter: isSelected ? editTable : undefined,
+        onDelete: isSelected ? openDeleteDialog : undefined,
     });
 
     const gesture = useCardPointerGesture({
@@ -194,12 +205,6 @@ export function useTableCard<T extends BoardTable>({
         onGeometryChange?.(next);
     };
 
-    const confirmDelete = () => {
-        onDelete(table.id);
-        onEditingClear();
-        setDeleteDialogOpen(false);
-    };
-
     return {
         isSelected,
         isContentEditing,
@@ -214,9 +219,7 @@ export function useTableCard<T extends BoardTable>({
         handleDragStop,
         handleResize,
         handleResizeStop,
-        openDeleteDialog: () => {
-            setDeleteDialogOpen(true);
-        },
+        openDeleteDialog,
         closeDeleteDialog: () => setDeleteDialogOpen(false),
         confirmDelete,
     };

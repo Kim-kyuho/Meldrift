@@ -173,6 +173,20 @@ export function useMermaidCard({
         }
     });
 
+    const openDeleteDialog = () => {
+        setDeleteDialogOpen(true);
+    };
+
+    const closeDeleteDialog = () => {
+        setDeleteDialogOpen(false);
+    };
+
+    const confirmDelete = () => {
+        onDelete(mermaid.id);
+        onEditingClear();
+        setDeleteDialogOpen(false);
+    };
+
     // 메모처럼 편집 중 Esc는 저장 후 선택 모드로, 선택 모드의 Esc는 저장 후 선택 해제한다.
     // 그림의 노드 선택·이름 입력 취소처럼 렌더러가 먼저 처리한 Esc는 넘어오지 않는다.
     useCardKeyboard({
@@ -189,6 +203,7 @@ export function useMermaidCard({
         },
         onEnter: isSelected ? editMermaid : undefined,
         onNavigate: isSelected ? onNavigateMemo : undefined,
+        onDelete: isSelected ? openDeleteDialog : undefined,
     });
 
     const gesture = useCardPointerGesture({
@@ -254,20 +269,6 @@ export function useMermaidCard({
         setCardState(nextCardState);
         onGeometryChange?.(nextCardState);
     }, [onGeometryChange]);
-
-    const openDeleteDialog = () => {
-        setDeleteDialogOpen(true);
-    };
-
-    const closeDeleteDialog = () => {
-        setDeleteDialogOpen(false);
-    };
-
-    const confirmDelete = () => {
-        onDelete(mermaid.id);
-        onEditingClear();
-        setDeleteDialogOpen(false);
-    };
 
     return {
         isSelected,

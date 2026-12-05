@@ -1,4 +1,5 @@
 import type { BoardSnapshot } from "@meldrift/board-data/board-state";
+import { isApplePlatform } from "../../shared/platform";
 import type { TutorialStepId } from "./tutorial";
 
 export type BoardGuide = {
@@ -22,8 +23,7 @@ export type BoardTutorialOptions = {
 };
 
 export const getHelpShortcut = (userAgent: string) => {
-    const isApplePlatform = /Macintosh|Mac OS X|iPhone|iPad|iPod/i.test(userAgent);
-    return isApplePlatform
+    return isApplePlatform(userAgent)
         ? { label: "⌘ ⇧ P", ariaLabel: "Help shortcut: Command Shift P" }
         : { label: "Ctrl ⇧ P", ariaLabel: "Help shortcut: Control Shift P" };
 };

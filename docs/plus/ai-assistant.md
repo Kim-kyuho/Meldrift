@@ -90,7 +90,7 @@ lucide-react에는 Gemini 아이콘이 없어 `GeminiIcon`에 별 모양 심볼�
 
 칸은 `grid`와 같이 잡고, 각 섹션을 **자기 칸 안에서만** 무작위로 옮긴다. 좌표를 완전히 무작위로 뽑고 겹치면 다시 뽑는 거부 샘플링과 달리 재시도가 없고 결과가 항상 유효하다.
 
-- 지터 범위는 `min(칸 여유 - scatterMinGap(24), maxScatterJitter(120))`이다.
+- 지터 범위는 `min(칸 여유 - scatterMinGap(cornerLinkRadius + 4 = 79), maxScatterJitter(120))`이다.
 - 섹션이 칸을 벗어나지 않고 칸끼리 겹치지 않으므로 **메모끼리 겹칠 수 없다**. 첨부 카드도 마찬가지다.
 - 칸 사이에 최소 `scatterMinGap`이 남으므로 카드가 맞닿지도 않는다.
 - 지터가 칸 여유로 제한되니 "특정 간격 이내의 무작위"라는 성질이 자동으로 지켜진다.
@@ -107,7 +107,7 @@ lucide-react에는 Gemini 아이콘이 없어 `GeminiIcon`에 별 모양 심볼�
 네 방식 모두 같은 두 불변식 위에서 동작한다.
 
 - 가로 간격 `pitchX`가 (메모 폭 - 겹침 + 첨부 폭)보다 크다 → 첨부 카드가 옆 칸 메모에 닿지 않는다.
-- `sectionGap > attachmentOverlap` → 첨부 카드가 위 칸 메모의 아래 꼭짓점에 닿지 않는다.
+- `sectionGap(100) > cornerLinkRadius(75) + attachmentOverlap(24)` → 첨부 카드가 위 칸 메모의 아래 꼭짓점 반경에 들어가지 않는다.
 
 `tests/unit/ai-board-plan.test.ts`의 `layout modes`가 네 방식 각각에 대해 "카드 하나가 정확히 메모 하나에만 걸린다"와 "보드를 벗어나지 않는다"를 전수 검증한다.
 
@@ -115,7 +115,7 @@ lucide-react에는 Gemini 아이콘이 없어 `GeminiIcon`에 별 모양 심볼�
 
 **카드를 보드 밖에 두지 않는다.** 한 열을 아래로 쌓다가 남은 높이가 부족하면 다음 열로 넘어가고, 열도 더 못 만들면 남은 섹션을 배치하지 않고 `droppedSections`로 돌려준다. 채팅 패널이 그 수를 사용자에게 알린다.
 
-열 간격은 `가장 넓은 (메모 폭 - 겹침 + 첨부 폭) + columnGap`이다. 이 값이 첨부 카드의 오른쪽 끝보다 크므로 첨부 카드가 옆 열 메모의 꼭짓점에 닿지 않는다.
+열 간격은 `가장 넓은 (메모 폭 - 겹침 + 첨부 폭) + columnGap`이다. `columnGap(80) > cornerLinkRadius(75)`이므로 첨부 카드가 옆 열 메모의 꼭짓점 반경에 들어가지 않는다.
 
 `getPlanCapacity(bounds)`는 보드에 들어갈 수 있는 섹션 수를 추정해 모델에게 상한으로 알려준다.
 

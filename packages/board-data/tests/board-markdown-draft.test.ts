@@ -68,7 +68,7 @@ function makeSnapshot(): BoardSnapshot {
 }
 
 describe("buildBoardDocumentSections", () => {
-    it("메모 순서와 50px 꼭짓점 첨부 카드를 섹션 트리로 구성하고 미연결 카드 수를 센다", () => {
+    it("메모 순서와 75px 꼭짓점 첨부 카드를 섹션 트리로 구성하고 미연결 카드 수를 센다", () => {
         const snapshot = makeSnapshot();
         const { sections, unlinkedCardCount } = buildBoardDocumentSections(snapshot);
 

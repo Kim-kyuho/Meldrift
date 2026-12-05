@@ -199,7 +199,7 @@ describe("Meldrift Interactive Tutorial", () => {
         expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     });
 
-    it("walks through Steps 1 to 6 in the tutorial sandbox, including showcase generation, 50px zone overlay, and Markdown compile modal", async () => {
+    it("walks through Steps 1 to 6 in the tutorial sandbox, including showcase generation, 75px zone overlay, and Markdown compile modal", async () => {
         hoisted.setLoadedSnapshot(createEmptyBoardSnapshot());
 
         render(<BoardClient />);
@@ -230,10 +230,10 @@ describe("Meldrift Interactive Tutorial", () => {
             expect(screen.getByText("Structured grid data")).toBeInTheDocument();
         });
 
-        // Step 4: 50px corner linking explanation + SVG 50px rings
+        // Step 4: 75px corner linking explanation + SVG 75px rings
         fireEvent.click(screen.getByRole("button", { name: /Step/ }));
-        expect(screen.getByText("50px Memo Corner Linking")).toBeInTheDocument();
-        expect(screen.getByText("50px Link Zone")).toBeInTheDocument();
+        expect(screen.getByText("75px Memo Corner Linking")).toBeInTheDocument();
+        expect(screen.getByText("75px Link Zone")).toBeInTheDocument();
         expect(screen.getByText(/Active links:/)).toBeInTheDocument();
 
         // Step 5: Markdown Editor download guidance

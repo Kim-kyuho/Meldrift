@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
     getCardCornerAnchor,
+    getCornerLinkPath,
     isCardWithinCornerRadius,
     resolveMemoCornerLinks,
 } from "../src/cards";
@@ -29,7 +30,7 @@ type Rect = { x: number; y: number; width: number; height: number };
 const largeBoard = { width: 7680, height: 4320 };
 
 // compileBoardMarkdownDocument 및 Plus SQL의 접점 판정과 같은 조건.
-// 카드가 꼭짓점 중심 반경 50px 원형 영역과 겹쳐야 한다.
+// 카드가 꼭짓점 중심 반경 75px 원형 영역과 겹쳐야 한다.
 const containsCorner = (card: Rect, corner: { x: number; y: number }) =>
     isCardWithinCornerRadius(card, corner.x, corner.y);
 
@@ -850,7 +851,7 @@ describe("흩뿌리기 배치", () => {
 });
 
 describe("메모 모서리 연결과 카드 모서리 기준점 계산", () => {
-    it("메모 모서리 50px 안의 겹치지 않는 카드 중 z가 가장 높은 카드에만 점선을 표시한다", () => {
+    it("메모 모서리 75px 안의 겹치지 않는 카드 중 z가 가장 높은 카드에만 점선을 표시한다", () => {
         const memos = [
             { id: 1, sortOrder: 1, x: 100, y: 100, width: 200, height: 150 },
         ];
@@ -861,7 +862,7 @@ describe("메모 모서리 연결과 카드 모서리 기준점 계산", () => {
             { type: "image" as const, id: 11, x: 340, y: 80, z: 7, width: 120, height: 100 },
             // 우하단 꼭짓점(300, 250) 안쪽으로 겹치는 카드 (영역이 겹치므로 점선 표시 제외)
             { type: "table" as const, id: 12, x: 276, y: 226, z: 4, width: 150, height: 120 },
-            // 좌상단 꼭짓점(100, 100)에서 60px 떨어진 카드 (연결 안 됨)
+            // 좌상단 꼭짓점(100, 100)에서 약 99px 떨어진 카드 (연결 안 됨)
             { type: "mermaid" as const, id: 13, x: 0, y: 0, z: 99, width: 30, height: 30 },
         ];
 
@@ -874,16 +875,121 @@ describe("메모 모서리 연결과 카드 모서리 기준점 계산", () => {
                 cardType: "image",
                 cardId: 11,
                 from: { x: 300, y: 100 },
-                to: { x: 340, y: 100 },
+                // 카드 좌변 중간점 (340, 130)
+                to: { x: 340, y: 130 },
+                path: [
+                    { x: 300, y: 100 },
+                    { x: 320, y: 100 },
+                    { x: 320, y: 130 },
+                    { x: 340, y: 130 },
+                ],
             },
         ]);
     });
 
-    it("외부 카드 경계에서 가장 가까운 연결 기준점을 계산한다", () => {
+    it("카드 상하좌우 변의 중간점 중 메모 꼭짓점에 가장 가까운 점을 연결 기준점으로 고른다", () => {
         const card = { x: 330, y: 120, width: 120, height: 100 };
-        const anchor = getCardCornerAnchor(card, 300, 100);
 
-        expect(anchor).toEqual({ x: 330, y: 120 });
+        // 꼭짓점이 카드 왼쪽 위에 있으면 좌변 중간점(거리² 5800)이 상변 중간점(거리² 8500)보다 가깝다.
+        expect(getCardCornerAnchor(card, 300, 100)).toEqual({ x: 330, y: 170, axis: "horizontal" });
+        // 꼭짓점이 카드 위쪽 가운데 근처면 상변 중간점
+        expect(getCardCornerAnchor(card, 400, 60)).toEqual({ x: 390, y: 120, axis: "vertical" });
+        // 꼭짓점이 카드 오른쪽이면 우변 중간점
+        expect(getCardCornerAnchor(card, 500, 180)).toEqual({ x: 450, y: 170, axis: "horizontal" });
+        // 꼭짓점이 카드 아래쪽이면 하변 중간점
+        expect(getCardCornerAnchor(card, 380, 260)).toEqual({ x: 390, y: 220, axis: "vertical" });
+    });
+
+    it("거리가 같은 중간점이 여럿이면 상 → 우 → 하 → 좌 순서로 앞선 점을 고른다", () => {
+        const card = { x: 0, y: 0, width: 100, height: 100 };
+
+        // 정사각형 카드의 왼쪽 위 대각선 바깥 꼭짓점은 상변·좌변 중간점과 거리가 같다.
+        expect(getCardCornerAnchor(card, -20, -20)).toEqual({ x: 50, y: 0, axis: "vertical" });
+    });
+
+    it("가장 가까운 중간점이라도 꼭짓점을 바라보지 않는 변이면 고르지 않는다", () => {
+        // 꼭짓점(300, 100)은 세로로 긴 카드의 왼쪽에 있다. 상변 중간점(340, 60)이 더 가깝지만
+        // 그 점에 닿으려면 선이 카드 좌변을 뚫어야 하므로 좌변 중간점을 쓴다.
+        const card = { x: 310, y: 60, width: 60, height: 200 };
+
+        expect(getCardCornerAnchor(card, 300, 100)).toEqual({ x: 310, y: 160, axis: "horizontal" });
+    });
+
+    const linkMemo = { x: 100, y: 100, width: 200, height: 150 };
+
+    it("메모 바깥으로 나가는 방향이면 그 방향으로 출발해 중간에서 두 번 직각으로 꺾인다", () => {
+        // 오른쪽 위 꼭짓점에서 오른쪽 카드의 좌변으로
+        expect(getCornerLinkPath(linkMemo, { x: 300, y: 100 }, { x: 340, y: 160, axis: "horizontal" })).toEqual([
+            { x: 300, y: 100 },
+            { x: 320, y: 100 },
+            { x: 320, y: 160 },
+            { x: 340, y: 160 },
+        ]);
+        // 오른쪽 위 꼭짓점에서 위쪽 카드의 하변으로
+        expect(getCornerLinkPath(linkMemo, { x: 300, y: 100 }, { x: 360, y: 40, axis: "vertical" })).toEqual([
+            { x: 300, y: 100 },
+            { x: 300, y: 70 },
+            { x: 360, y: 70 },
+            { x: 360, y: 40 },
+        ]);
+    });
+
+    it("그 방향이 메모 테두리를 타면 다른 축으로 먼저 나가 한 번 직각으로 꺾인다", () => {
+        // 오른쪽 위 꼭짓점에서 왼쪽 위 카드의 우변으로: 왼쪽으로 가면 메모 윗변을 타므로 위로 먼저 나간다.
+        expect(getCornerLinkPath(linkMemo, { x: 300, y: 100 }, { x: 270, y: 20, axis: "horizontal" })).toEqual([
+            { x: 300, y: 100 },
+            { x: 300, y: 20 },
+            { x: 270, y: 20 },
+        ]);
+        // 오른쪽 위 꼭짓점에서 오른쪽 아래 카드의 상변으로: 아래로 가면 메모 우변을 타므로 오른쪽으로 먼저 나간다.
+        expect(getCornerLinkPath(linkMemo, { x: 300, y: 100 }, { x: 360, y: 130, axis: "vertical" })).toEqual([
+            { x: 300, y: 100 },
+            { x: 360, y: 100 },
+            { x: 360, y: 130 },
+        ]);
+    });
+
+    it("어느 위치·모양의 카드든 연결선은 직각으로만 꺾이고 카드와 메모의 안이나 테두리를 지나지 않는다", () => {
+        type Rect = { x: number; y: number; width: number; height: number };
+        type Point = { x: number; y: number };
+        // 선분이 사각형(테두리 포함)과 한 점보다 길게 겹치면 안을 지나거나 테두리를 탄 것이다.
+        const overlapsRect = (start: Point, end: Point, rect: Rect) => {
+            const left = Math.max(Math.min(start.x, end.x), rect.x);
+            const right = Math.min(Math.max(start.x, end.x), rect.x + rect.width);
+            const top = Math.max(Math.min(start.y, end.y), rect.y);
+            const bottom = Math.min(Math.max(start.y, end.y), rect.y + rect.height);
+            if (left > right || top > bottom) {
+                return false;
+            }
+            return right - left > 0 || bottom - top > 0;
+        };
+        const sizes = [
+            { width: 40, height: 220 },
+            { width: 220, height: 40 },
+            { width: 120, height: 100 },
+        ];
+        let checkedLinks = 0;
+
+        for (const size of sizes) {
+            for (let x = linkMemo.x - size.width - 80; x <= linkMemo.x + linkMemo.width + 80; x += 10) {
+                for (let y = linkMemo.y - size.height - 80; y <= linkMemo.y + linkMemo.height + 80; y += 10) {
+                    const card = { type: "table" as const, id: 1, z: 1, x, y, ...size };
+                    const links = resolveMemoCornerLinks([{ id: 1, sortOrder: 1, ...linkMemo }], [card]);
+
+                    for (const link of links) {
+                        checkedLinks += 1;
+                        link.path.slice(1).forEach((end, index) => {
+                            const start = link.path[index];
+                            expect(start.x === end.x || start.y === end.y).toBe(true);
+                            expect(overlapsRect(start, end, card)).toBe(false);
+                            expect(overlapsRect(start, end, linkMemo)).toBe(false);
+                        });
+                    }
+                }
+            }
+        }
+
+        expect(checkedLinks).toBeGreaterThan(100);
     });
 });
 

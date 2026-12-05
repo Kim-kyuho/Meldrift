@@ -19,6 +19,11 @@ React도 DOM도 쓰지 않는다. 그래서 브라우저 컴포넌트와 서버 
 | `cardTypeOrder` | `memo:0, image:1, mermaid:2, table:3` | `z`가 같을 때의 tiebreak |
 | `ACTIVE_CARD_Z` | `49999` | 편집 중인 카드의 임시 z |
 | `isCardType` / `isCardLayerAction` | 타입 가드 | 서버가 요청 본문을 검사할 때 쓴다 |
+| `cornerLinkRadius` | `75` | 메모 꼭짓점에서 첨부 카드를 연결하는 반경(px). Plus Markdown 라우트 SQL도 이 값을 쓴다 |
+| `isCardWithinCornerRadius` | `(card, cornerX, cornerY, radius?) => boolean` | 꼭짓점과 카드 사각형 사이 최단 거리가 반경 이하인지 판정한다 |
+| `getCardCornerAnchor` | `(card, cornerX, cornerY) => { x, y, axis }` | 점선 연결선이 카드에 닿는 점. 카드 정중앙 십자선이 네 변과 만나는 점(상·우·하·좌 변 중간점) 중 꼭짓점에 가장 가까운 점이며, 선이 카드를 뚫지 않도록 꼭짓점을 바라보는 변(꼭짓점이 변 바깥쪽에 있는 변)만 후보로 둔다. 거리가 같으면 상 → 우 → 하 → 좌 순서. `axis`는 선이 변에 들어가는 방향(상·하 `vertical`, 좌·우 `horizontal`) |
+| `getCornerLinkPath` | `(memo, from, anchor) => Point[]` | 꼭짓점에서 기준점까지 직각으로 꺾이는 경로. 마지막 구간은 항상 변에 수직으로 들어간다. `axis` 방향이 메모 바깥으로 나가면 그 방향으로 출발해 중간에서 두 번 꺾고, 메모 테두리를 타게 되면 다른 축으로 먼저 나가 한 번 꺾는다 |
+| `resolveMemoCornerLinks` | `(memos, cards, radius?) => MemoCornerLink[]` | 화면에 그릴 연결선 목록(`from`, `to`, `path`). 메모와 겹친 카드는 연결은 유지하되 목록에서 뺀다 |
 
 ### `cardTypeOrder`가 상시 동작하는 이유
 
