@@ -180,8 +180,7 @@ test.describe("Meldrift 프리 보드 도움말", () => {
         )).toBeVisible();
         await expect(helpDialog.getByRole("tab", { name: "Introduce" })).toHaveAttribute("aria-selected", "true");
         await expect(helpDialog.getByRole("heading", { name: "Welcome to Meldrift!" })).toBeVisible();
-        await expect(helpDialog.getByRole("img", { name: "Meldrift help 1" })).toBeVisible();
-        await expect(helpDialog.getByRole("img", { name: "Meldrift help 2" })).toBeVisible();
+        await expect(helpDialog.getByRole("img", { name: "Meldrift board and Markdown Editor" })).toBeVisible();
         await expect(helpDialog.getByRole("button", { name: /download/i })).toHaveCount(0);
 
         await helpDialog.getByRole("tab", { name: "Short-cut" }).click();

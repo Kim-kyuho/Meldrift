@@ -31,8 +31,6 @@ flowchart LR
 
 > **Card Controls:** Click or tap any card once to select it — drag anywhere on the card to move it or pull its edges to resize. Double-click or double-tap a **Memo**, **Table**, or **Mermaid** card to edit its contents.
 
-![Meldrift help 1](/help/help1.png)
-
 ## 75px Spatial Linking & Compilation
 
 Any **Image**, **Table**, or **Mermaid** card placed within **75px** of one of a Memo's four corners automatically attaches to that Memo:
@@ -45,7 +43,7 @@ Any **Image**, **Table**, or **Mermaid** card placed within **75px** of one of a
 
 The dashed connector starts at the Memo corner, bends at right angles, and ends at the nearest edge midpoint of the attached card — the top, bottom, left, or right point where a cross through the card's center meets its border. Only edges facing the Memo corner are used, so the line never passes through the card or the Memo.
 
-![Meldrift help 2](/help/help2.png)
+![Meldrift board and Markdown Editor](/help/readme.png)
 
 Open the top-right **`...`** menu to use **Reorder Memos** (change section order `#1`, `#2`, ...) and **Markdown Editor** (edit and download `.md` or `.zip` with images).
 
