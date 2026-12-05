@@ -21,7 +21,8 @@ const sessionCookie = (token: string) => ({
     name: aiSessionCookieName,
     value: token,
     httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
+    // 개발 서버와 E2E 서버는 http로 띄우니까 Secure 붙이면 쿠키가 저장 안 됨
+    secure: process.env.NODE_ENV === "production" && process.env.E2E_TEST_SERVER !== "true",
     sameSite: "strict" as const,
     path: "/",
 });

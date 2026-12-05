@@ -5,6 +5,10 @@ import { aiTestPassword } from "./tests/e2e/helpers";
 // 예: PLAYWRIGHT_BASE_URL=https://your-deployment.example npm run test:e2e
 const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:3100";
 const usesExternalServer = Boolean(process.env.PLAYWRIGHT_BASE_URL);
+// CI는 운영 빌드로 검사한다. 개발 서버는 페이지와 기능을 처음 열 때 컴파일하고 React도 개발 모드라 느려서,
+// 느린 CI에서 시간에 기대는 테스트가 간헐적으로 실패한다. NEXT_PUBLIC_ 값은 빌드할 때 고정되므로 테스트용 env로 빌드한다.
+const productionServer = Boolean(process.env.CI);
+const serverOptions = "--hostname 0.0.0.0 --port 3100";
 
 export default defineConfig({
     // Vitest 파일과 Playwright 파일을 분리해 각 도구가 자신의 테스트만 검색하게 한다.
@@ -60,15 +64,17 @@ export default defineConfig({
         },
     ],
 
-    // 외부 URL이 없을 때만 Next 개발 서버를 실행한다.
-    // 이미 3000 포트 서버가 있다면 로컬에서는 해당 서버를 재사용한다.
+    // 외부 URL이 없을 때만 Next 서버를 실행한다.
+    // 이미 3100 포트 서버가 있다면 로컬에서는 해당 서버를 재사용한다.
     webServer: usesExternalServer
         ? undefined
         : {
-            command: "npm run dev -- --hostname 0.0.0.0 --port 3100",
+            command: productionServer
+                ? `npm run build && npm run start -- ${serverOptions}`
+                : `npm run dev -- ${serverOptions}`,
             url: baseURL,
             reuseExistingServer: !process.env.CI,
-            timeout: 120_000,
+            timeout: productionServer ? 600_000 : 120_000,
 
             // AI 어시스턴트 잠금을 검사하려면 서버에 키와 비밀번호가 있어야 한다.
             // 실제 채팅은 보내지 않으므로 키는 더미로 충분하다. 진짜 키를 CI에 넣지 않는다.
@@ -78,6 +84,8 @@ export default defineConfig({
                 NEXT_PUBLIC_GOOGLE_DRIVE_CLIENT_ID: "e2e-drive-client.apps.googleusercontent.com",
                 // .env.local에 서버 세션용 시크릿이 있어도 테스트는 모킹 가능한 브라우저 토큰 방식으로 연결한다.
                 GOOGLE_DRIVE_CLIENT_SECRET: "",
+                // 운영 빌드에서도 협업 방을 Redis 없이 메모리에 둔다.
+                E2E_TEST_SERVER: "true",
             },
         },
 });

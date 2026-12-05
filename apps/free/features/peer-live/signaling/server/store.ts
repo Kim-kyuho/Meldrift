@@ -106,8 +106,11 @@ class RedisRoomStore implements RoomStore {
 
 const scope = globalThis as typeof globalThis & { meldriftLocalPeerRooms?: MemoryRoomStore };
 
+// 운영 서버는 여러 인스턴스가 방을 나눠 맡으므로 Redis가 있어야 한다. 개발 서버와 운영 빌드로 띄운 E2E 서버는
+// 프로세스 하나라 메모리로 충분하다.
 export function peerLiveConfigured() {
-    return process.env.PEER_LIVE_ENABLED !== "false" && (process.env.NODE_ENV !== "production"
+    const singleProcess = process.env.NODE_ENV !== "production" || process.env.E2E_TEST_SERVER === "true";
+    return process.env.PEER_LIVE_ENABLED !== "false" && (singleProcess
         || Boolean(process.env.PEER_LIVE_REDIS_REST_URL && process.env.PEER_LIVE_REDIS_REST_TOKEN));
 }
 

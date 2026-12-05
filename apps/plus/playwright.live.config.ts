@@ -1,4 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
+import { nextServerCommand, nextServerTimeout } from "./tests/e2e/web-server";
 
 // Live 협업 e2e. 기본 e2e는 /api/**를 가로채는 가짜 서버를 쓰므로, Live 연결이 섞이지 않게 설정을 나눈다.
 // 실제 Next 라우트·고정 데이터베이스(PGlite)에서 여러 브라우저의 직접 연결을 검증한다.
@@ -7,6 +8,8 @@ const liveFixtureEnv = {
     NEON_CONNECTION_STRING: fixtureDb,
     REDIS_URL: "",
     LIVE_TOKEN_SECRET: "meldrift-local-test-secret",
+    // 운영 빌드에서도 고정 데이터베이스로 연결하고 Live 방을 Redis 없이 메모리에 둔다.
+    E2E_TEST_SERVER: "true",
 };
 
 export default defineConfig({
@@ -33,9 +36,9 @@ export default defineConfig({
         url: "http://127.0.0.1:3103/ready",
         env: { FIXTURE_LIVE: "1" },
     }, {
-        command: "npm run dev -- --hostname 0.0.0.0 --port 3101",
+        command: nextServerCommand(3101),
         url: "http://localhost:3101/plus",
-        timeout: 120_000,
+        timeout: nextServerTimeout,
         env: {
             ...liveFixtureEnv,
             PLUS_STANDALONE: "false",
@@ -46,9 +49,9 @@ export default defineConfig({
             NEXT_PUBLIC_PEER_LIVE_STUN_URLS: "",
         },
     }, {
-        command: "npm run dev --workspace=meldrift-free -- --hostname 0.0.0.0 --port 3102",
+        command: nextServerCommand(3102, "meldrift-free"),
         url: "http://localhost:3102/plus",
-        timeout: 120_000,
+        timeout: nextServerTimeout,
         env: { PLUS_ORIGIN: "http://localhost:3101" },
     }],
 });

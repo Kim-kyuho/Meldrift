@@ -113,6 +113,8 @@ test.describe("보드 작업 화면", () => {
         await page.getByRole("button", { name: "Markdown Editor" }).click();
         const editor = page.getByLabel("Markdown Editor");
         await editor.getByRole("button", { name: "Add first section" }).click();
+        // 새 섹션 편집 칸은 마운트된 뒤에 포커스를 받으므로, 포커스가 들어간 다음 입력한다.
+        await expect(editor.locator('.memo-editor-content[contenteditable="true"]')).toBeFocused();
         await page.keyboard.type("First section");
         await editor.getByRole("button", { name: "Add table to section 1" }).click();
         await editor.getByRole("button", { name: "Apply Markdown changes" }).click();
