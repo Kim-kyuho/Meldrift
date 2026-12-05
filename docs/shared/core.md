@@ -116,3 +116,5 @@ AI 어시스턴트가 내놓는 계획과 그 계획을 실제 좌표로 배치�
 | `getPlanCapacity(bounds)` | 보드에 몇 개까지 놓을 수 있는지 |
 | `layoutBoardPlan(...)` | 새 계획을 좌표로 |
 | `layoutArrangement(...)` | 기존 카드 재배치를 좌표로 |
+| `pickScatterPosition(limits, fits, random)` | 범위 안에서 무작위로 80번 뽑고, 못 찾으면 40px 격자를 훑어 `fits`를 만족하는 자리를 돌려준다. scatter 배치와 Markdown 임포트·편집기 배치가 같이 쓴다 |
+| `boxesCollide(a, b)` | 두 사각형이 `scatterMinGap`보다 가까운지 본다 |

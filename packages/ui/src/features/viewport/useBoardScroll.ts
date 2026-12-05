@@ -1,4 +1,5 @@
 import { PointerEvent as ReactPointerEvent, RefObject, useEffect, useRef, useState } from "react";
+import { getWheelDelta } from "./wheel-delta";
 
 type BoardPanState = {
     pointerId: number;
@@ -27,6 +28,10 @@ const isEditableTarget = (target: EventTarget | null) => {
         "input, textarea, [contenteditable]:not([contenteditable='false'])"
     ));
 };
+
+// 선택·편집 중인 카드 안의 wheel은 카드 내용(긴 메모, 표, 다이어그램)이 먼저 스크롤하도록 브라우저에 맡긴다.
+const isInsideActiveCard = (target: EventTarget | null) =>
+    target instanceof Element && Boolean(target.closest("[data-card-active='true'], [data-editing='true']"));
 
 export function useBoardScroll({ cardEditing, boardScrollRef }: UseBoardScrollOptions) {
     const [boardPanning, setBoardPanning] = useState(false);
@@ -137,6 +142,32 @@ export function useBoardScroll({ cardEditing, boardScrollRef }: UseBoardScrollOp
             delete document.documentElement.dataset.boardPanning;
         };
     }, []);
+
+    // 트랙패드 두 손가락 이동과 마우스 휠로 보드를 패닝한다.
+    // 브라우저에 맡기면 커서 아래 카드(메모·표·다이어그램)의 스크롤 영역이 이동을 가져가 보드가 멈추므로 직접 옮긴다.
+    useEffect(() => {
+        const boardScrollElement = boardScrollRef.current;
+        if (!boardScrollElement) {
+            return;
+        }
+
+        const handleWheel = (event: WheelEvent) => {
+            // ctrlKey가 붙은 wheel은 트랙패드 핀치라 useBoardPinchZoom이 줌으로 처리한다.
+            if (event.ctrlKey || event.defaultPrevented || isInsideActiveCard(event.target)) {
+                return;
+            }
+            event.preventDefault();
+
+            const delta = getWheelDelta(event, boardScrollElement);
+            // Windows·Linux의 Shift + 마우스 휠은 세로 이동량만 오므로 가로 이동으로 바꾼다.
+            const horizontalWheel = event.shiftKey && delta.x === 0;
+            boardScrollElement.scrollLeft += horizontalWheel ? delta.y : delta.x;
+            boardScrollElement.scrollTop += horizontalWheel ? 0 : delta.y;
+        };
+
+        boardScrollElement.addEventListener("wheel", handleWheel, { passive: false });
+        return () => boardScrollElement.removeEventListener("wheel", handleWheel);
+    }, [boardScrollRef]);
 
     useEffect(() => {
         const boardScrollElement = boardScrollRef.current;

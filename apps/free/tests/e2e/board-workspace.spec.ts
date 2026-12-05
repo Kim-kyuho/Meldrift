@@ -3,6 +3,7 @@ import {
     boardDatabaseContainsText,
     getBoardMenuButton,
     getBoardToolButton,
+    openNewMermaidEditor,
     openTestBoard,
 } from "./helpers";
 
@@ -128,8 +129,7 @@ test.describe("보드 작업 화면", () => {
     });
 
     test("Mermaid 소스 변경을 새로고침 없이 렌더링한다", async ({ page }) => {
-        await getBoardToolButton(page, "lucide-workflow").click();
-        await page.locator('[class*="mermaid-rnd-"][data-card-mode="selected"]').dblclick();
+        await openNewMermaidEditor(page);
 
         const sourceEditor = page.getByLabel("Mermaid source");
         await expect(sourceEditor).toBeVisible();
@@ -141,8 +141,7 @@ test.describe("보드 작업 화면", () => {
     });
 
     test("Mermaid 에디터를 데스크톱은 왼쪽에, 모바일은 화면 하단에 띄운다", async ({ page }, testInfo) => {
-        await getBoardToolButton(page, "lucide-workflow").click();
-        await page.locator('[class*="mermaid-rnd-"][data-card-mode="selected"]').dblclick();
+        await openNewMermaidEditor(page);
 
         const card = page.locator('[class*="mermaid-rnd-"][data-editing="true"]');
         const panel = page.getByRole("region", { name: "Mermaid editor" });
@@ -229,8 +228,7 @@ test.describe("보드 작업 화면", () => {
     });
 
     test("Mermaid 노드를 놓으면 카드가 그림에 맞춰 커지고 줄어든다", async ({ page }) => {
-        await getBoardToolButton(page, "lucide-workflow").click();
-        await page.locator('[class*="mermaid-rnd-"][data-card-mode="selected"]').dblclick();
+        await openNewMermaidEditor(page);
 
         const card = page.locator('[class*="mermaid-rnd-"][data-editing="true"]');
         const nodes = card.locator(".mermaid-card-diagram g.node");
@@ -273,8 +271,7 @@ test.describe("보드 작업 화면", () => {
     });
 
     test("Mermaid 선택 영역과 핸들은 보드 줌 변경을 따른다", async ({ page }) => {
-        await getBoardToolButton(page, "lucide-workflow").click();
-        await page.locator('[class*="mermaid-rnd-"][data-card-mode="selected"]').dblclick();
+        await openNewMermaidEditor(page);
         const card = page.locator('[class*="mermaid-rnd-"][data-editing="true"]');
         const nodes = card.locator(".mermaid-card-diagram g.node");
         await expect(nodes).toHaveCount(2);
@@ -325,8 +322,7 @@ test.describe("보드 작업 화면", () => {
     });
 
     test("Mermaid 소스는 카드 크기를 맞추고 Rnd 리사이즈는 노드 배율만 바꾼다", async ({ page }) => {
-        await getBoardToolButton(page, "lucide-workflow").click();
-        await page.locator('[class*="mermaid-rnd-"][data-card-mode="selected"]').dblclick();
+        await openNewMermaidEditor(page);
         const card = page.locator('[class*="mermaid-rnd-"][data-editing="true"]');
         const editor = page.getByLabel("Mermaid source");
         await expect(card.locator("g.node")).toHaveCount(2);

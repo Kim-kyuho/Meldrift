@@ -307,9 +307,9 @@ const toPlacement = (item: LayoutItem, x: number, y: number): Placement => ({
         : undefined,
 });
 
-type Frame = { minX: number; maxX: number; minY: number; maxY: number };
+export type Frame = { minX: number; maxX: number; minY: number; maxY: number };
 
-type Rect = { x: number; y: number; width: number; height: number };
+export type Rect = { x: number; y: number; width: number; height: number };
 
 const getFrame = (bounds: BoardBounds, widestItem: number): Frame => ({
     minX: boardMargin,
@@ -331,21 +331,51 @@ const getItemBox = (item: LayoutItem, x: number, y: number) => ({
 
 // scatterMinGap 만큼 부풀려서 겹침을 본다. 간격을 두면 첨부 카드가 남의 메모 꼭짓점에
 // 닿는 일도 같이 막힌다. 꼭짓점은 메모 경계 위의 점이기 때문이다.
-const boxesCollide = (a: Rect, b: Rect) =>
+export const boxesCollide = (a: Rect, b: Rect) =>
     a.x - scatterMinGap < b.x + b.width &&
     b.x - scatterMinGap < a.x + a.width &&
     a.y - scatterMinGap < b.y + b.height &&
     b.y - scatterMinGap < a.y + a.height;
 
+const scatterRandomAttempts = 80;
+const scatterScanStep = 40;
+
 /**
- * scatter: 보드 안에서 좌표를 실제로 무작위로 뽑는다.
+ * 범위 안에서 좌표를 무작위로 뽑아 `fits`를 만족하는 첫 자리를 돌려준다.
  *
- * 뽑은 자리가 이미 놓인 섹션과 겹치면 다시 뽑는다(거부 샘플링). 정해진 횟수 안에 자리를
- * 못 찾으면 격자를 훑어 빈 곳에 넣고, 그것도 실패하면 그 섹션을 버린다.
+ * 뽑은 자리가 맞지 않으면 다시 뽑는다(거부 샘플링). 정해진 횟수 안에 자리를 못 찾으면
+ * 격자를 훑어 빈 곳을 찾고, 그것도 없으면 null을 돌려준다.
  *
  * 격자에 지터만 주는 방식은 칸 순서가 그대로 남아 "삐뚤어진 그리드"로 보인다. 무작위로
  * 뽑아야 행·열이 사라지고 카드 순서와 화면 위치의 상관도 끊긴다.
  */
+export const pickScatterPosition = (
+    limits: Frame,
+    fits: (x: number, y: number) => boolean,
+    random: () => number
+): { x: number; y: number } | null => {
+    for (let attempt = 0; attempt < scatterRandomAttempts; attempt += 1) {
+        const x = Math.round(limits.minX + random() * (limits.maxX - limits.minX));
+        const y = Math.round(limits.minY + random() * (limits.maxY - limits.minY));
+
+        if (fits(x, y)) {
+            return { x, y };
+        }
+    }
+
+    // 무작위로 못 찾으면 격자를 훑는다. 보드가 빽빽할 때도 자리를 놓치지 않는다.
+    for (let y = limits.minY; y <= limits.maxY; y += scatterScanStep) {
+        for (let x = limits.minX; x <= limits.maxX; x += scatterScanStep) {
+            if (fits(x, y)) {
+                return { x, y };
+            }
+        }
+    }
+
+    return null;
+};
+
+/** scatter: 보드 안에서 좌표를 실제로 무작위로 뽑는다. 자리를 못 찾은 섹션은 버린다. */
 const placeScatter = (
     items: LayoutItem[],
     frame: Frame,
@@ -355,9 +385,6 @@ const placeScatter = (
     const placements: (Placement | null)[] = [];
     const placedBoxes: Rect[] = [];
     let droppedCount = 0;
-
-    const randomAttempts = 80;
-    const scanStep = 40;
 
     // 프레임의 maxX는 가장 넓은 섹션 기준이라 좁은 섹션에는 지나치게 빡빡하다.
     // 섹션별로 실제 폭을 써서 보드 오른쪽 끝까지 활용한다.
@@ -387,25 +414,7 @@ const placeScatter = (
             return !placedBoxes.some((placed) => boxesCollide(box, placed));
         };
 
-        let chosen: { x: number; y: number } | null = null;
-
-        for (let attempt = 0; attempt < randomAttempts && !chosen; attempt += 1) {
-            const x = Math.round(limits.minX + random() * (limits.maxX - limits.minX));
-            const y = Math.round(limits.minY + random() * (limits.maxY - limits.minY));
-
-            if (fits(x, y)) {
-                chosen = { x, y };
-            }
-        }
-
-        // 무작위로 못 찾으면 격자를 훑는다. 보드가 빽빽할 때도 자리를 놓치지 않는다.
-        for (let y = limits.minY; y <= limits.maxY && !chosen; y += scanStep) {
-            for (let x = limits.minX; x <= limits.maxX && !chosen; x += scanStep) {
-                if (fits(x, y)) {
-                    chosen = { x, y };
-                }
-            }
-        }
+        const chosen = pickScatterPosition(limits, fits, random);
 
         if (!chosen) {
             placements.push(null);

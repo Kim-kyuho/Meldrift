@@ -242,4 +242,26 @@ describe("BoardControls 메뉴 항목", () => {
         expect(replaced.memos).toHaveLength(1);
         expect(replaced.memos[0].content).toContain("Imported Title");
     });
+
+    it("SQLite도 Markdown도 아닌 파일을 고르면 두 형식을 안내하고 가져오지 않는다", async () => {
+        const storage = createStorage();
+        const props = createProps({ storage });
+        render(<BoardControls {...props} />);
+
+        const bytes = new TextEncoder().encode("plain text");
+        const textFile = new File([bytes], "notes.txt", { type: "text/plain" });
+        Object.defineProperty(textFile, "slice", {
+            value: (start = 0, end = bytes.byteLength) => ({
+                arrayBuffer: async () => bytes.slice(start, end).buffer,
+            }),
+        });
+
+        await act(async () => {
+            fireEvent.change(screen.getByLabelText("Import board database"), { target: { files: [textFile] } });
+        });
+
+        expect(props.setMessage).toHaveBeenCalledWith("The selected file is not a SQLite save file or a Markdown (.md) file.");
+        expect(storage.file!.readFile).not.toHaveBeenCalled();
+        expect(props.replaceSnapshot).not.toHaveBeenCalled();
+    });
 });

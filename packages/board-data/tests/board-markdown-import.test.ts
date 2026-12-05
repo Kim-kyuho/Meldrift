@@ -1,11 +1,35 @@
 import { describe, expect, it } from "vitest";
+import { scatterMinGap } from "@meldrift/core/board-plan";
 import { resolveMemoCornerLinks } from "@meldrift/core/cards";
-import { compileBoardMarkdown } from "../src/board-markdown";
+import { buildBoardDocumentSections, compileBoardMarkdown } from "../src/board-markdown";
 import {
     importMarkdownToBoard,
     parseMarkdownToSections,
 } from "../src/board-markdown-import";
-import { defaultBoard } from "../src/board-state";
+import { defaultBoard, type BoardSnapshot } from "../src/board-state";
+
+type Box = { x: number; y: number; width: number; height: number };
+
+// 섹션마다 메모와 연결된 첨부 카드를 감싸는 사각형.
+function getSectionBoxes(snapshot: BoardSnapshot): Box[] {
+    const cardsByKey = new Map<string, Box>([
+        ...snapshot.tables.map((card) => [`table:${card.id}`, card] as const),
+        ...snapshot.mermaids.map((card) => [`mermaid:${card.id}`, card] as const),
+    ]);
+    return buildBoardDocumentSections(snapshot).sections.map((section) => {
+        const memo = snapshot.memos.find((item) => item.id === section.memoId)!;
+        const cards: Box[] = [memo, ...section.attachments.map((att) => cardsByKey.get(`${att.kind}:${att.id}`)!)];
+        const left = Math.min(...cards.map((card) => card.x));
+        const top = Math.min(...cards.map((card) => card.y));
+        const right = Math.max(...cards.map((card) => card.x + card.width));
+        const bottom = Math.max(...cards.map((card) => card.y + card.height));
+        return { x: left, y: top, width: right - left, height: bottom - top };
+    });
+}
+
+function getPositions(snapshot: BoardSnapshot) {
+    return [...snapshot.memos, ...snapshot.tables, ...snapshot.mermaids].map(({ x, y, width, height }) => ({ x, y, width, height }));
+}
 
 describe("parseMarkdownToSections", () => {
     it("splits ATX headings (# ~ ######) into separate sections while ignoring # inside fenced code blocks", () => {
@@ -170,14 +194,116 @@ describe("importMarkdownToBoard", () => {
             ...rows,
             "",
             "# Next Section",
-            "Should sit below the tall table.",
+            "Should not overlap the tall table.",
         ].join("\n");
 
         const { snapshot } = importMarkdownToBoard(md, defaultBoard);
         expect(snapshot.tables).toHaveLength(1);
         expect(snapshot.memos).toHaveLength(2);
         expect(snapshot.tables[0].height).toBeGreaterThanOrEqual(94 + 17 * 37);
-        expect(snapshot.memos[1].y).toBeGreaterThanOrEqual(snapshot.tables[0].y + snapshot.tables[0].height);
+        const [first, second] = getSectionBoxes(snapshot);
+        const apart = first.x + first.width + scatterMinGap <= second.x
+            || second.x + second.width + scatterMinGap <= first.x
+            || first.y + first.height + scatterMinGap <= second.y
+            || second.y + second.height + scatterMinGap <= first.y;
+        expect(apart).toBe(true);
+    });
+
+    it("keeps the first section and its left attachments 400px inside the board edges", () => {
+        const mermaid = (index: number) => ["```mermaid", "flowchart LR", `  A${index} --> B${index}`, "```", ""];
+        const md = ["# Wide", "Body", "", ...mermaid(1), ...mermaid(2), ...mermaid(3), ...mermaid(4)].join("\n");
+
+        const { snapshot } = importMarkdownToBoard(md, defaultBoard);
+        const [box] = getSectionBoxes(snapshot);
+        expect({ x: box.x, y: box.y }).toEqual({ x: 400, y: 400 });
+        expect(snapshot.memos[0].x).toBe(400 + 480 + 24);
+    });
+
+    it("fits table columns to cell text up to 280px and grows rows for wrapped text so nothing is clipped", () => {
+        const longText = "Supports social login and email login, and keeps the session across devices for thirty days.";
+        const md = [
+            "# Features",
+            "",
+            "| Area | Description | 상태 |",
+            "| --- | --- | --- |",
+            `| Login | ${longText} | 완료 |`,
+            "| Payment | Card | 진행 중 |",
+        ].join("\n");
+
+        const { snapshot } = importMarkdownToBoard(md, defaultBoard);
+        const [table] = snapshot.tables;
+        const [area, description, status] = table.source.columns;
+        expect(description.width).toBe(280);
+        expect(area.width).toBeGreaterThanOrEqual(80);
+        expect(area.width).toBeLessThan(280);
+        expect(status.width).toBeLessThan(280);
+
+        const [loginRow, paymentRow] = table.source.rows;
+        expect(loginRow.height).toBeGreaterThan(37);
+        expect(paymentRow.height).toBeUndefined();
+
+        const columnsWidth = table.source.columns.reduce((sum, column) => sum + column.width!, 0);
+        expect(table.width).toBe(Math.max(360, 42 + columnsWidth));
+        expect(table.height).toBe(94 + loginRow.height! + 37);
+    });
+
+    it("chains sections 279-600px from the previous one, keeps them 279px apart from each other, puts left-moving sections fully below and upward sections fully right, and repeats the same layout for the same Markdown", () => {
+        const md = Array.from({ length: 14 }, (_, index) => [
+            `## Section ${index + 1}`,
+            `Body ${index + 1}`,
+            "",
+            ...(index % 2 === 0 ? ["| Key | Value |", "| --- | --- |", `| K${index} | V${index} |`, ""] : []),
+            ...(index % 3 === 0 ? ["```mermaid", "flowchart LR", `  A${index} --> B${index}`, "```", ""] : []),
+        ].join("\n")).join("\n");
+
+        const { snapshot, droppedSections } = importMarkdownToBoard(md, defaultBoard);
+        expect(droppedSections).toBe(0);
+        expect(new Set(snapshot.memos.map((memo) => memo.x)).size).toBeGreaterThan(1);
+        expect(getPositions(importMarkdownToBoard(md, defaultBoard).snapshot)).toEqual(getPositions(snapshot));
+
+        const boxes = getSectionBoxes(snapshot);
+        const minSectionGap = scatterMinGap + 200;
+        for (let i = 0; i < boxes.length; i += 1) {
+            for (let j = i + 1; j < boxes.length; j += 1) {
+                const apart = boxes[i].x + boxes[i].width + minSectionGap <= boxes[j].x
+                    || boxes[j].x + boxes[j].width + minSectionGap <= boxes[i].x
+                    || boxes[i].y + boxes[i].height + minSectionGap <= boxes[j].y
+                    || boxes[j].y + boxes[j].height + minSectionGap <= boxes[i].y;
+                expect(apart).toBe(true);
+            }
+        }
+        // 섹션마다 앞 섹션과의 빈 간격(가로·세로 중 큰 값)이 600px 이하로 이어진다
+        for (let index = 1; index < boxes.length; index += 1) {
+            const [a, b] = [boxes[index - 1], boxes[index]];
+            const horizontal = Math.max(0, b.x - (a.x + a.width), a.x - (b.x + b.width));
+            const vertical = Math.max(0, b.y - (a.y + a.height), a.y - (b.y + b.height));
+            expect(Math.max(horizontal, vertical)).toBeLessThanOrEqual(600);
+            // 앞 섹션보다 왼쪽(묶음 중심 기준)으로 가면 묶음 전체가 앞 섹션 묶음 아래 끝보다 아래에 놓인다
+            if (b.x + b.width / 2 < a.x + a.width / 2) {
+                expect(b.y).toBeGreaterThanOrEqual(a.y + a.height);
+            }
+            // 앞 섹션보다 위(묶음 중심 기준)로 가면 묶음 전체가 앞 섹션 묶음 오른쪽 끝보다 오른쪽에 놓인다
+            if (b.y + b.height / 2 < a.y + a.height / 2) {
+                expect(b.x).toBeGreaterThanOrEqual(a.x + a.width);
+            }
+        }
+
+        const sections = buildBoardDocumentSections(snapshot).sections;
+        expect(sections.map((section) => section.attachments.length)).toEqual([2, 0, 1, 1, 1, 0, 2, 0, 1, 1, 1, 0, 2, 0]);
+
+        // 첫 섹션은 보드 왼쪽·위에서 400px 안쪽, 다음 메모는 앞 메모 중심의 왼쪽 위 사분면으로 가지 않는다
+        expect({ x: boxes[0].x, y: boxes[0].y }).toEqual({ x: 400, y: 400 });
+        expect({ x: snapshot.memos[0].x, y: snapshot.memos[0].y }).toEqual({ x: 400, y: 400 });
+        const centers = [...snapshot.memos]
+            .sort((a, b) => a.sortOrder - b.sortOrder)
+            .map((memo) => ({ x: memo.x + memo.width / 2, y: memo.y + memo.height / 2 }));
+        for (let index = 1; index < centers.length; index += 1) {
+            const upperLeft = centers[index].x < centers[index - 1].x && centers[index].y < centers[index - 1].y;
+            expect(upperLeft).toBe(false);
+        }
+        const recompiled = compileBoardMarkdown(snapshot);
+        const headingIndexes = Array.from({ length: 14 }, (_, index) => recompiled.indexOf(`## Section ${index + 1}`));
+        expect(headingIndexes).toEqual([...headingIndexes].sort((a, b) => a - b));
     });
 
     it("throws on empty Markdown input", () => {

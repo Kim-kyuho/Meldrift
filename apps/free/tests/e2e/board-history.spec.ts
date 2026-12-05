@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { readFile } from "node:fs/promises";
-import { getBoardMenuButton, getBoardToolButton, openTestBoard } from "./helpers";
+import { getBoardMenuButton, getBoardToolButton, openTestBoard, waitForMermaidFit } from "./helpers";
 
 const history = (page: Page) => page.getByRole("toolbar", { name: "Board history" });
 const undo = (page: Page) => history(page).getByRole("button", { name: "Undo board change" });
@@ -91,6 +91,9 @@ for (const [key, type] of [["m", "memo"], ["t", "table"], ["d", "mermaid"]]) {
     test(`카드 렌더러에서 ${type} 내용을 복원한다`, async ({ page }) => {
         await page.keyboard.press(key);
         const card = page.locator(`[class*="${type}-rnd-"]`);
+        if (type === "mermaid") {
+            await waitForMermaidFit(card);
+        }
         await card.dblclick();
         await expect(card).toHaveAttribute("data-editing", "true");
         const fill = async (text: string) => {

@@ -324,4 +324,113 @@ describe("useBoardPinchZoom 동작", () => {
         expect(viewport.scrollLeft).toBe(0);
         expect(viewport.scrollTop).toBe(0);
     });
+
+    const wheel = (init: WheelEventInit) => {
+        const event = new WheelEvent("wheel", { bubbles: true, cancelable: true, ...init });
+        act(() => {
+            viewport.dispatchEvent(event);
+        });
+        return event;
+    };
+
+    const gesture = (type: string, values: { clientX?: number; clientY?: number; scale?: number }) => {
+        const event = new Event(type, { bubbles: true, cancelable: true });
+        Object.assign(event, { clientX: 0, clientY: 0, scale: 1, ...values });
+        act(() => {
+            viewport.dispatchEvent(event);
+        });
+        return event;
+    };
+
+    describe("트랙패드 핀치", () => {
+        beforeEach(() => {
+            vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+        });
+
+        afterEach(() => {
+            vi.useRealTimers();
+        });
+
+        it("ctrlKey wheel(Chrome·Edge·Firefox 핀치)로 커서 위치를 기준으로 확대하고, wheel이 멈추면 확정한다", () => {
+            const { setBoardZoom } = setup();
+            const event = wheel({ ctrlKey: true, deltaY: -10, clientX: 100, clientY: 100 });
+
+            expect(event.defaultPrevented).toBe(true);
+            expect(viewport.style.overflow).toBe("hidden");
+            flushFrame();
+            expect(board.style.transform).toBe("translate(-64px, -42.6667px) scale(0.83)");
+            expect(setBoardZoom).not.toHaveBeenCalled();
+
+            act(() => {
+                vi.advanceTimersByTime(150);
+            });
+            expect(setBoardZoom).toHaveBeenCalledExactlyOnceWith(0.83);
+            expect(board.style.transform).toBe("scale(0.83)");
+            expect(size.style.width).toBe("3320px");
+            expect(viewport.scrollLeft).toBe(564);
+            expect(viewport.scrollTop).toBeCloseTo(342.67, 1);
+            expect(viewport.style.overflow).toBe("auto");
+        });
+
+        it("이어지는 wheel 핀치는 한 번의 확대로 쌓고, 작은 이동량도 반올림에 묻히지 않는다", () => {
+            const { setBoardZoom } = setup();
+            for (let i = 0; i < 10; i++) {
+                wheel({ ctrlKey: true, deltaY: 0.5, clientX: 100, clientY: 100 });
+            }
+            act(() => {
+                vi.advanceTimersByTime(150);
+            });
+
+            // 0.75 × e^(-0.05) ≈ 0.713
+            expect(setBoardZoom).toHaveBeenCalledExactlyOnceWith(0.71);
+        });
+
+        it("Ctrl + 마우스 휠 한 칸처럼 큰 이동량은 한 번에 10%만 바꾼다", () => {
+            const { setBoardZoom } = setup();
+            wheel({ ctrlKey: true, deltaY: -100, clientX: 100, clientY: 100 });
+            act(() => {
+                vi.advanceTimersByTime(150);
+            });
+
+            expect(setBoardZoom).toHaveBeenCalledExactlyOnceWith(0.83);
+        });
+
+        it("ctrlKey가 없는 wheel(두 손가락 이동)은 줌으로 처리하지 않는다", () => {
+            const { setBoardZoom } = setup();
+            const event = wheel({ deltaY: -10, clientX: 100, clientY: 100 });
+            act(() => {
+                vi.advanceTimersByTime(150);
+            });
+
+            expect(event.defaultPrevented).toBe(false);
+            expect(viewport.style.overflow).toBe("auto");
+            expect(setBoardZoom).not.toHaveBeenCalled();
+        });
+
+        it("Safari 트랙패드 핀치(gesture 이벤트)로 커서 위치를 기준으로 확대한다", () => {
+            const { setBoardZoom } = setup();
+            expect(gesture("gesturestart", { clientX: 150, clientY: 100 }).defaultPrevented).toBe(true);
+            expect(gesture("gesturechange", { clientX: 150, clientY: 100, scale: 2 }).defaultPrevented).toBe(true);
+            flushFrame();
+            expect(board.style.transform).toBe("translate(-650px, -400px) scale(1.5)");
+
+            gesture("gestureend", { clientX: 150, clientY: 100, scale: 2 });
+            expect(setBoardZoom).toHaveBeenCalledExactlyOnceWith(1.5);
+            expect(viewport.scrollLeft).toBe(1150);
+            expect(viewport.scrollTop).toBe(700);
+            expect(viewport.style.overflow).toBe("auto");
+        });
+
+        it("화면에 손가락이 있으면(iPhone·iPad) gesture 이벤트는 터치 핀치에 맡긴다", () => {
+            const { setBoardZoom } = setup();
+            touch("touchstart", [100]);
+            const start = gesture("gesturestart", { clientX: 150, clientY: 100 });
+            gesture("gesturechange", { clientX: 150, clientY: 100, scale: 2 });
+            gesture("gestureend", { clientX: 150, clientY: 100, scale: 2 });
+
+            expect(start.defaultPrevented).toBe(false);
+            expect(frames.size).toBe(0);
+            expect(setBoardZoom).not.toHaveBeenCalled();
+        });
+    });
 });

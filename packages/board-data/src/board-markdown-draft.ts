@@ -1,9 +1,10 @@
-import { boardMargin, memoWidth, mermaidSize, minMemoHeight } from "@meldrift/core/board-plan";
+import { boardMargin, memoWidth, mermaidSize, minMemoHeight, type Rect } from "@meldrift/core/board-plan";
 import { cornerLinkRadius } from "@meldrift/core/cards";
 import { sortMemosByOrder } from "@meldrift/core/memo-order";
 import { defaultTableSource, type TableSource } from "@meldrift/core/table-card";
 import { buildBoardDocumentSections } from "./board-markdown";
 import type { PreparedImage } from "./image-file";
+import { createSeededRandom, findSectionPosition, isFreeSpot, type PreviousSection } from "./board-scatter";
 import {
     createAssetId,
     createSyncId,
@@ -13,6 +14,7 @@ import {
     type BoardSnapshot,
     type BoardTable,
 } from "./board-state";
+import { getTableMinHeight, getTableMinWidth } from "./table-fit";
 
 export const maxAttachmentsPerMemo = 4;
 
@@ -61,14 +63,6 @@ const linkGap = 24;
 // 위쪽 첨부(TL/TR) 카드 아래 끝과 아래쪽 꼭짓점(BL/BR) 사이의 최소 세로 간격.
 // cornerLinkRadius보다 넓어야 위쪽 카드가 아래쪽 꼭짓점 반경에 잡혀 아래쪽 카드의 연결을 가로채지 않는다.
 const stackedAttachmentGap = cornerLinkRadius + linkGap;
-const sectionGap = 80;
-const columnGap = 80;
-const minTableCardWidth = 360;
-const tableSelectAndBorderWidth = 42;
-const tableColumnMinWidth = 80;
-const tableMinCardHeight = 128;
-const tableChromeHeight = 94;
-const tableRowMinHeight = 37;
 
 type CornerSlot = "TL" | "TR" | "BL" | "BR";
 
@@ -183,21 +177,6 @@ function areArraysEqual(left: number[], right: number[]): boolean {
         }
     }
     return true;
-}
-
-function getTableMinWidth(source: TableSource): number {
-    return Math.max(
-        minTableCardWidth,
-        tableSelectAndBorderWidth + source.columns.length * tableColumnMinWidth,
-    );
-}
-
-function getTableMinHeight(source: TableSource): number {
-    const rowsHeight = source.rows.reduce(
-        (sum, row) => sum + Math.max(row.height ?? tableRowMinHeight, tableRowMinHeight),
-        0,
-    );
-    return Math.max(tableMinCardHeight, tableChromeHeight + rowsHeight);
 }
 
 function maxZOf(snapshot: BoardSnapshot, draft: LinearMarkdownDraft): number {
@@ -328,11 +307,121 @@ type ReflowAttachmentRef =
     | { kind: "mermaid"; id: number; width: number; height: number }
     | { kind: "image"; id: number; width: number; height: number };
 
+type SectionGroup = {
+    memo: BoardMemo;
+    memoOffsetX: number;
+    memoHeight: number;
+    width: number;
+    height: number;
+    attachments: Array<{ item: ReflowAttachmentRef; offsetX: number; offsetY: number }>;
+};
+
 /**
- * 문서 순서(effectiveOrder)와 섹션별 첨부 카드(최대 4개)를 기준으로
- * 메모와 첨부 카드가 서로 겹치지 않고 24px(<= cornerLinkRadius) 꼭짓점 연결을 유지하도록 자동 재배치한다.
+ * 메모와 첨부 카드(최대 4개)를 한 묶음으로 배치한 상대 좌표.
+ * 첨부 카드는 메모 꼭짓점에서 linkGap(<= cornerLinkRadius)만큼 떨어져 연결되고 서로 겹치지 않는다.
  */
-function relayoutDocumentSections(
+function buildSectionGroup(memo: BoardMemo, refs: ReflowAttachmentRef[]): SectionGroup {
+    const slots = cornerSlotsForCount(refs.length);
+    const slotted = refs.map((ref, index) => ({ ...ref, slot: slots[index] }));
+    const tl = slotted.find((item) => item.slot === "TL");
+    const tr = slotted.find((item) => item.slot === "TR");
+    const bl = slotted.find((item) => item.slot === "BL");
+    const br = slotted.find((item) => item.slot === "BR");
+
+    // 상단 첨부(TL/TR)가 하단 첨부(BL/BR)와 겹치거나 하단 꼭짓점 반경에 들어가지 않도록 메모 높이를 확보한다.
+    let memoHeight = memo.height;
+    if (tr && br) {
+        memoHeight = Math.max(memoHeight, tr.height + stackedAttachmentGap);
+    }
+    if (tl && bl) {
+        memoHeight = Math.max(memoHeight, tl.height + stackedAttachmentGap);
+    }
+
+    const leftWidth = Math.max(tl?.width ?? 0, bl?.width ?? 0);
+    const leftWing = leftWidth > 0 ? leftWidth + linkGap : 0;
+    const rightWidth = Math.max(tr?.width ?? 0, br?.width ?? 0);
+    const rightWing = rightWidth > 0 ? rightWidth + linkGap : 0;
+
+    const attachments = slotted.map((item) => {
+        if (item.slot === "TL") {
+            return { item, offsetX: leftWing - linkGap - item.width, offsetY: 0 };
+        }
+        if (item.slot === "TR") {
+            return { item, offsetX: leftWing + memo.width + linkGap, offsetY: 0 };
+        }
+        if (item.slot === "BL") {
+            return { item, offsetX: leftWing - linkGap - item.width, offsetY: memoHeight };
+        }
+        return { item, offsetX: leftWing + memo.width + linkGap, offsetY: memoHeight };
+    });
+
+    return {
+        memo,
+        memoOffsetX: leftWing,
+        memoHeight,
+        width: leftWing + memo.width + rightWing,
+        height: attachments.reduce(
+            (bottom, entry) => Math.max(bottom, entry.offsetY + entry.item.height),
+            memoHeight,
+        ),
+        attachments,
+    };
+}
+
+/** 새로 만든 메모이거나, 첨부를 추가했거나, 첨부 순서를 바꾼 섹션이면 다시 배치한다. */
+function isSectionChanged(snapshot: BoardSnapshot, draft: LinearMarkdownDraft, memoId: number): boolean {
+    if (!snapshot.memos.some((memo) => memo.id === memoId)) {
+        return true;
+    }
+    const hasAddedAttachment = getPendingAddedTables(snapshot, draft).some((item) => item.memoId === memoId)
+        || getPendingAddedMermaids(snapshot, draft).some((item) => item.memoId === memoId)
+        || getPendingAddedImages(snapshot, draft).some((item) => item.memoId === memoId);
+    if (hasAddedAttachment) {
+        return true;
+    }
+    return !areAttachmentRefsEqual(
+        getDefaultSectionAttachments(snapshot, draft, memoId),
+        getEffectiveSectionAttachments(snapshot, draft, memoId),
+    );
+}
+
+/**
+ * 이미 있던 메모는 제자리에 다시 놓아 보고, 자리가 맞지 않거나 새 메모이면 빈자리를 찾는다.
+ * 빈자리는 Markdown 임포트와 같은 규칙(findSectionPosition)으로 찾는다. 문서에서 바로 앞 섹션이 없으면
+ * 첫 섹션 자리를 먼저 시도하고, 있으면 앞 섹션에서 정해진 간격 안에서 앞 메모의 왼쪽 위로 가지 않는다.
+ */
+function placeSectionGroup(
+    group: SectionGroup,
+    baseSnapshot: BoardSnapshot,
+    board: BoardSnapshot["board"],
+    occupied: Rect[],
+    random: () => number,
+    previous: PreviousSection | null,
+): { x: number; y: number } {
+    const size = { width: group.width, height: group.height };
+    const anchor = { x: group.memo.x - group.memoOffsetX, y: group.memo.y };
+    if (baseSnapshot.memos.some((memo) => memo.id === group.memo.id) && isFreeSpot({ ...anchor, ...size }, board, occupied)) {
+        return anchor;
+    }
+
+    const memoCenter = { x: group.memoOffsetX + group.memo.width / 2, y: group.memoHeight / 2 };
+    const found = findSectionPosition({ ...size, memoCenter }, board, occupied, random, previous);
+    if (found) {
+        return found;
+    }
+    // 보드에 빈자리가 없으면 겹치더라도 보드 안쪽에 둔다.
+    return {
+        x: clamp(anchor.x, boardMargin, Math.max(boardMargin, board.width - boardMargin - group.width)),
+        y: clamp(anchor.y, boardMargin, Math.max(boardMargin, board.height - boardMargin - group.height)),
+    };
+}
+
+/**
+ * 바뀐 섹션(isSectionChanged)만 메모와 첨부 카드를 묶어 다시 놓는다. 나머지 카드는 자리를 그대로 둔다.
+ * 바뀐 섹션은 다른 카드와 scatterMinGap 이상 떨어진 자리에 놓이므로 꼭짓점 연결이 남의 메모에 걸리지 않는다.
+ * 같은 초안은 몇 번을 미리 봐도 같은 자리에 놓이도록 메모 syncId로 난수 시드를 정한다.
+ */
+function placeChangedSections(
     snapshot: BoardSnapshot,
     baseSnapshot: BoardSnapshot,
     draft: LinearMarkdownDraft,
@@ -343,21 +432,10 @@ function relayoutDocumentSections(
     const mermaidById = new Map(snapshot.mermaids.map((d) => [d.id, d]));
     const imageById = new Map(snapshot.images.map((i) => [i.imageId, i]));
 
-    const nextMemoGeometry = new Map<number, { x: number; y: number; height: number }>();
-    const nextTablePosition = new Map<number, { x: number; y: number }>();
-    const nextMermaidPosition = new Map<number, { x: number; y: number }>();
-    const nextImagePosition = new Map<number, { x: number; y: number }>();
-
-    const maxX = snapshot.board.width - boardMargin;
-    const maxY = snapshot.board.height - boardMargin;
-
-    let columnX = boardMargin;
-    let columnWidth = 0;
-    let cursorY = boardMargin;
-
+    const groups: SectionGroup[] = [];
     for (const memoId of effectiveOrder) {
         const memo = memoById.get(memoId);
-        if (!memo) {
+        if (!memo || !isSectionChanged(baseSnapshot, draft, memoId)) {
             continue;
         }
 
@@ -386,62 +464,86 @@ function relayoutDocumentSections(
             }
         }
 
-        const slots = cornerSlotsForCount(combinedRefs.length);
-        const slotted = combinedRefs.map((ref, index) => ({ ...ref, slot: slots[index] }));
-        const tl = slotted.find((item) => item.slot === "TL");
-        const tr = slotted.find((item) => item.slot === "TR");
-        const bl = slotted.find((item) => item.slot === "BL");
-        const br = slotted.find((item) => item.slot === "BR");
+        groups.push(buildSectionGroup(memo, combinedRefs));
+    }
 
-        // 상단 첨부(TL/TR)가 하단 첨부(BL/BR)와 겹치거나 하단 꼭짓점 반경에 들어가지 않도록 메모 높이를 확보한다.
-        let layoutMemoHeight = memo.height;
-        if (tr && br) {
-            layoutMemoHeight = Math.max(layoutMemoHeight, tr.height + stackedAttachmentGap);
+    const movingKeys = new Set(groups.flatMap((group) => [
+        `memo:${group.memo.id}`,
+        ...group.attachments.map(({ item }) => `${item.kind}:${item.id}`),
+    ]));
+    const occupied: Rect[] = [
+        ...snapshot.memos.filter((memo) => !movingKeys.has(`memo:${memo.id}`)),
+        ...snapshot.tables.filter((table) => !movingKeys.has(`table:${table.id}`)),
+        ...snapshot.mermaids.filter((mermaid) => !movingKeys.has(`mermaid:${mermaid.id}`)),
+        ...snapshot.images.filter((image) => !movingKeys.has(`image:${image.imageId}`)),
+    ];
+    const random = createSeededRandom(groups.map((group) => group.memo.syncId).join("|"));
+
+    const nextMemoGeometry = new Map<number, { x: number; y: number; height: number }>();
+    const nextTablePosition = new Map<number, { x: number; y: number }>();
+    const nextMermaidPosition = new Map<number, { x: number; y: number }>();
+    const nextImagePosition = new Map<number, { x: number; y: number }>();
+
+    const getCardRect = (kind: DraftAttachmentKind, id: number): Rect | null => {
+        if (kind === "table") {
+            const card = tableById.get(id);
+            return card ? { ...card, ...nextTablePosition.get(id) } : null;
         }
-        if (tl && bl) {
-            layoutMemoHeight = Math.max(layoutMemoHeight, tl.height + stackedAttachmentGap);
+        if (kind === "mermaid") {
+            const card = mermaidById.get(id);
+            return card ? { ...card, ...nextMermaidPosition.get(id) } : null;
         }
+        const card = imageById.get(id);
+        return card ? { ...card, ...nextImagePosition.get(id) } : null;
+    };
 
-        const leftWidth = Math.max(tl?.width ?? 0, bl?.width ?? 0);
-        const leftWing = leftWidth > 0 ? leftWidth + linkGap : 0;
-        const rightWidth = Math.max(tr?.width ?? 0, br?.width ?? 0);
-        const rightWing = rightWidth > 0 ? rightWidth + linkGap : 0;
+    // 문서에서 바로 앞 섹션의 묶음 사각형과 메모 중심. 앞 섹션도 이번에 옮겼으면 옮긴 자리를 쓴다.
+    const getPreviousSection = (memoId: number): PreviousSection | null => {
+        const previousId = effectiveOrder[effectiveOrder.indexOf(memoId) - 1];
+        const memo = previousId === undefined ? undefined : memoById.get(previousId);
+        if (!memo) {
+            return null;
+        }
+        const geometry = nextMemoGeometry.get(memo.id) ?? memo;
+        const memoRect = { x: geometry.x, y: geometry.y, width: memo.width, height: geometry.height };
+        const rects = [memoRect];
+        for (const ref of getEffectiveSectionAttachments(baseSnapshot, draft, memo.id)) {
+            const rect = getCardRect(ref.kind, ref.id);
+            if (rect) {
+                rects.push(rect);
+            }
+        }
+        const left = Math.min(...rects.map((rect) => rect.x));
+        const top = Math.min(...rects.map((rect) => rect.y));
+        return {
+            box: {
+                x: left,
+                y: top,
+                width: Math.max(...rects.map((rect) => rect.x + rect.width)) - left,
+                height: Math.max(...rects.map((rect) => rect.y + rect.height)) - top,
+            },
+            memoCenter: { x: memoRect.x + memoRect.width / 2, y: memoRect.y + memoRect.height / 2 },
+        };
+    };
 
-        const totalWidth = leftWing + memo.width + rightWing;
-        const placedOffsets = slotted.map((item) => {
-            if (item.slot === "TL") {
-                return { item, offsetX: leftWing - linkGap - item.width, offsetY: 0 };
-            }
-            if (item.slot === "TR") {
-                return { item, offsetX: leftWing + memo.width + linkGap, offsetY: 0 };
-            }
-            if (item.slot === "BL") {
-                return { item, offsetX: leftWing - linkGap - item.width, offsetY: layoutMemoHeight };
-            }
-            return { item, offsetX: leftWing + memo.width + linkGap, offsetY: layoutMemoHeight };
-        });
-
-        const totalHeight = placedOffsets.reduce(
-            (bottom, entry) => Math.max(bottom, entry.offsetY + entry.item.height),
-            layoutMemoHeight,
+    for (const group of groups) {
+        const { x: baseX, y: baseY } = placeSectionGroup(
+            group,
+            baseSnapshot,
+            snapshot.board,
+            occupied,
+            random,
+            getPreviousSection(group.memo.id),
         );
+        occupied.push({ x: baseX, y: baseY, width: group.width, height: group.height });
 
-        if (cursorY > boardMargin && cursorY + totalHeight > maxY) {
-            columnX += columnWidth + columnGap;
-            columnWidth = 0;
-            cursorY = boardMargin;
-        }
-
-        const baseX = Math.round(clamp(columnX, boardMargin, Math.max(boardMargin, maxX - totalWidth)));
-        const baseY = Math.round(clamp(cursorY, boardMargin, Math.max(boardMargin, maxY - totalHeight)));
-
-        nextMemoGeometry.set(memoId, {
-            x: Math.round(clamp(baseX + leftWing, 0, Math.max(0, snapshot.board.width - memo.width))),
-            y: Math.round(clamp(baseY, 0, Math.max(0, snapshot.board.height - layoutMemoHeight))),
-            height: Math.round(layoutMemoHeight),
+        nextMemoGeometry.set(group.memo.id, {
+            x: Math.round(clamp(baseX + group.memoOffsetX, 0, Math.max(0, snapshot.board.width - group.memo.width))),
+            y: Math.round(clamp(baseY, 0, Math.max(0, snapshot.board.height - group.memoHeight))),
+            height: Math.round(group.memoHeight),
         });
 
-        for (const { item, offsetX, offsetY } of placedOffsets) {
+        for (const { item, offsetX, offsetY } of group.attachments) {
             const x = Math.round(clamp(baseX + offsetX, 0, Math.max(0, snapshot.board.width - item.width)));
             const y = Math.round(clamp(baseY + offsetY, 0, Math.max(0, snapshot.board.height - item.height)));
             if (item.kind === "table") {
@@ -452,9 +554,6 @@ function relayoutDocumentSections(
                 nextImagePosition.set(item.id, { x, y });
             }
         }
-
-        columnWidth = Math.max(columnWidth, totalWidth);
-        cursorY = baseY + totalHeight + sectionGap;
     }
 
     return {
@@ -1096,7 +1195,7 @@ export function applyLinearDraftToSnapshot(
     const needsRelayout = (draft.autoLayout && hasPendingAdded) || hasReorderedSectionAttachments(snapshot, draft);
 
     if (needsRelayout) {
-        merged = relayoutDocumentSections(merged, snapshot, draft, effectiveOrder);
+        merged = placeChangedSections(merged, snapshot, draft, effectiveOrder);
     }
 
     if (!finalizeIds) {

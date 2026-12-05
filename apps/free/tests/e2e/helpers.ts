@@ -1,4 +1,4 @@
-import { expect, Page } from "@playwright/test";
+import { expect, Locator, Page } from "@playwright/test";
 
 // playwright.config.ts가 개발 서버에 넣어 주는 어시스턴트 비밀번호.
 // 잠금 해제 흐름을 검사하려면 서버와 테스트가 같은 값을 알아야 한다.
@@ -27,6 +27,26 @@ export function getBoardToolButton(page: Page, iconClassName: string) {
     return page.locator(".board-toolbar button").filter({
         has: page.locator(`svg.${iconClassName}`),
     }).first();
+}
+
+// 새 Mermaid 카드는 다이어그램을 그린 다음 프레임에 카드 크기를 그림에 맞춘다. 크기가 바뀌기 전 위치로 더블클릭하면
+// 줄어든 카드를 빗나가므로, 다이어그램이 그려지고 카드 크기가 멈출 때까지 기다린다.
+export async function waitForMermaidFit(card: Locator) {
+    await expect(card.locator(".meldrift-diagram-svg > svg")).toBeVisible();
+    let previous: string | null = null;
+    await expect.poll(async () => {
+        const current = JSON.stringify(await card.boundingBox());
+        const settled = current === previous;
+        previous = current;
+        return settled;
+    }, { intervals: [100] }).toBe(true);
+}
+
+export async function openNewMermaidEditor(page: Page) {
+    await getBoardToolButton(page, "lucide-workflow").click();
+    const card = page.locator('[class*="mermaid-rnd-"][data-card-mode="selected"]');
+    await waitForMermaidFit(card);
+    await card.dblclick();
 }
 
 export async function createMemo(page: Page, text: string) {

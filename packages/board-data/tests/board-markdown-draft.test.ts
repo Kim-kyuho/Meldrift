@@ -141,13 +141,21 @@ describe("board-markdown-draft", () => {
                 expect(doCardRectsOverlap(previewLayoutCards[i], previewLayoutCards[j])).toBe(false);
             }
         }
-        const shiftedSecond = preview.memos.find((m) => m.id === 2)!;
-        expect(shiftedSecond.y).toBeGreaterThan(draftMemo.y + draftMemo.height);
+        // 기존 섹션은 자리를 그대로 두고, 새 섹션만 빈자리에 놓는다
+        const keptFirst = preview.memos.find((m) => m.id === 1)!;
+        const keptSecond = preview.memos.find((m) => m.id === 2)!;
+        expect({ x: keptFirst.x, y: keptFirst.y }).toEqual({ x: 80, y: 80 });
+        expect({ x: keptSecond.x, y: keptSecond.y }).toEqual({ x: 80, y: 400 });
+        // 새 섹션은 문서에서 바로 앞 메모(memo 1)의 왼쪽 위로 가지 않는다
+        const insertedCenter = { x: draftMemo.x + draftMemo.width / 2, y: draftMemo.y + draftMemo.height / 2 };
+        const firstCenter = { x: keptFirst.x + keptFirst.width / 2, y: keptFirst.y + keptFirst.height / 2 };
+        expect(insertedCenter.x < firstCenter.x && insertedCenter.y < firstCenter.y).toBe(false);
 
         // Apply 확정 시 양수 정식 ID 부여 및 순서 유지
         const finalized = applyLinearDraftToSnapshot(snapshot, draft, { finalizeIds: true });
         const savedMemo = finalized.memos.find((m) => m.content === "<h2>Inserted</h2>")!;
         expect(savedMemo.id).toBeGreaterThan(0);
+        expect({ x: savedMemo.x, y: savedMemo.y }).toEqual({ x: draftMemo.x, y: draftMemo.y });
         expect(savedMemo.sortOrder).toBe(2);
         const compiled = compileBoardMarkdown(finalized);
         expect(compiled.indexOf("# First")).toBeLessThan(compiled.indexOf("## Inserted"));
@@ -237,11 +245,70 @@ describe("board-markdown-draft", () => {
         ]);
         expect(links.filter((link) => link.memoId === 1)).toHaveLength(4);
 
-        // 3·4번째 첨부로 좌측 윙이 생겼으므로 memo 1의 x가 오른쪽으로 자동 이동하고, memo 2는 아래로 밀린다
+        // 3·4번째 첨부로 좌측 윙이 생겨 제자리에 들어가지 않으므로 memo 1 섹션은 빈자리로 옮기고, memo 2는 그대로 둔다
         const memo1 = finalized.memos.find((m) => m.id === 1)!;
         const memo2 = finalized.memos.find((m) => m.id === 2)!;
-        expect(memo1.x).toBeGreaterThan(80);
-        expect(memo2.y).toBeGreaterThan(memo1.y + memo1.height);
+        expect({ x: memo1.x, y: memo1.y }).not.toEqual({ x: 80, y: 80 });
+        expect({ x: memo2.x, y: memo2.y }).toEqual({ x: 80, y: 400 });
+        expect(finalized.mermaids.find((m) => m.id === 20)).toMatchObject({ x: 500, y: 400 });
+    });
+
+    it("맨 앞에 넣은 새 섹션은 첫 섹션 자리에, 다음 새 섹션은 앞 섹션과 279~600px 간격에서 앞 메모의 왼쪽 위가 아니고, 왼쪽이면 앞 섹션 아래, 위면 앞 섹션 오른쪽인 빈자리에 놓는다", () => {
+        const snapshot: BoardSnapshot = {
+            ...createEmptyBoardSnapshot(),
+            memos: [
+                {
+                    id: 1, syncId: "memo-1", boardId: 1, content: "<h1>Middle</h1>",
+                    color: "#fffadc", sortOrder: 1, x: 2000, y: 1200, z: 1, width: 400, height: 200,
+                },
+            ],
+        };
+        const first = createDraftMemoSection(snapshot, createEmptyLinearDraft(), 0);
+        const second = createDraftMemoSection(snapshot, first.draft, 2);
+        const applied = applyLinearDraftToSnapshot(snapshot, second.draft, { finalizeIds: true });
+        const [leading, middle, trailing] = [...applied.memos].sort((a, b) => a.sortOrder - b.sortOrder);
+
+        expect({ x: leading.x, y: leading.y }).toEqual({ x: 400, y: 400 });
+        expect({ x: middle.x, y: middle.y }).toEqual({ x: 2000, y: 1200 });
+        const upperLeft = trailing.x + trailing.width / 2 < middle.x + middle.width / 2
+            && trailing.y + trailing.height / 2 < middle.y + middle.height / 2;
+        expect(upperLeft).toBe(false);
+        if (trailing.x + trailing.width / 2 < middle.x + middle.width / 2) {
+            expect(trailing.y).toBeGreaterThanOrEqual(middle.y + middle.height);
+        }
+        if (trailing.y + trailing.height / 2 < middle.y + middle.height / 2) {
+            expect(trailing.x).toBeGreaterThanOrEqual(middle.x + middle.width);
+        }
+        const horizontal = Math.max(0, trailing.x - (middle.x + middle.width), middle.x - (trailing.x + trailing.width));
+        const vertical = Math.max(0, trailing.y - (middle.y + middle.height), middle.y - (trailing.y + trailing.height));
+        expect(Math.max(horizontal, vertical)).toBeGreaterThanOrEqual(279);
+        expect(Math.max(horizontal, vertical)).toBeLessThanOrEqual(600);
+    });
+
+    it("첨부를 추가해도 자리가 남으면 메모를 제자리에 두고 첨부만 꼭짓점에 붙인다", () => {
+        const snapshot: BoardSnapshot = {
+            ...createEmptyBoardSnapshot(),
+            memos: [
+                {
+                    id: 1, syncId: "memo-1", boardId: 1, content: "<h1>First</h1>",
+                    color: "#fffadc", sortOrder: 1, x: 80, y: 80, z: 1, width: 400, height: 200,
+                },
+                {
+                    id: 2, syncId: "memo-2", boardId: 1, content: "<h2>Second</h2>",
+                    color: "#fffadc", sortOrder: 2, x: 80, y: 1200, z: 2, width: 400, height: 200,
+                },
+            ],
+        };
+        const added = createDraftMermaidAttachment(snapshot, createEmptyLinearDraft(), 1)!;
+        const applied = applyLinearDraftToSnapshot(snapshot, added.draft, { finalizeIds: true });
+
+        expect(applied.memos.map(({ id, x, y }) => ({ id, x, y }))).toEqual([
+            { id: 1, x: 80, y: 80 },
+            { id: 2, x: 80, y: 1200 },
+        ]);
+        expect(applied.mermaids[0]).toMatchObject({ x: 504, y: 80 });
+        const sections = buildBoardDocumentSections(applied).sections;
+        expect(sections[0].attachments).toHaveLength(1);
     });
 
     it("기존 첨부와 초안에서 추가한 첨부를 삭제할 수 있고 삭제 시 슬롯이 다시 비워진다", () => {

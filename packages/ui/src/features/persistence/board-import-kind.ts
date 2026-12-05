@@ -1,4 +1,4 @@
-export type BoardImportKind = "markdown" | "sqlite";
+export type BoardImportKind = "markdown" | "sqlite" | "unsupported";
 
 const sqliteMagicHeader = "SQLite format 3\0";
 const markdownExtensionPattern = /\.(?:md|markdown|mdown|mkd)$/i;
@@ -40,5 +40,5 @@ export async function detectBoardImportKind(file: InspectableFile): Promise<Boar
     if (markdownExtensionPattern.test(name) || markdownMimeTypes.has(mimeType)) {
         return "markdown";
     }
-    return "sqlite";
+    return "unsupported";
 }
