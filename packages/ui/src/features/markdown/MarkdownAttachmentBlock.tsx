@@ -368,7 +368,7 @@ export default function MarkdownAttachmentBlock({
                     src={src}
                     alt={alt}
                     onClick={canEdit && !active ? onActivate : undefined}
-                    className={`mx-auto block max-h-[36rem] max-w-full rounded-lg object-contain ${canEdit && !active ? "cursor-pointer" : ""}`}
+                    className={`mx-auto block max-h-144 max-w-full rounded-lg object-contain ${canEdit && !active ? "cursor-pointer" : ""}`}
                 />
                 {active && canEdit && (
                     <figcaption className="mt-1.5 flex justify-center">
