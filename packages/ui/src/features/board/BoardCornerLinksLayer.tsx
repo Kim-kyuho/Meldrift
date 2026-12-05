@@ -81,15 +81,14 @@ export default function BoardCornerLinksLayer({ memos, cards, dragFrames }: Boar
                         key={key}
                         data-corner-link={`${link.memoId}:${link.cornerIndex}->${link.cardType}:${link.cardId}`}
                     >
-                        <line
-                            x1={link.from.x}
-                            y1={link.from.y}
-                            x2={link.to.x}
-                            y2={link.to.y}
+                        <polyline
+                            points={link.path.map((point) => `${point.x},${point.y}`).join(" ")}
+                            fill="none"
                             stroke="#000000"
                             strokeWidth={1}
                             strokeDasharray="4 3"
                             strokeLinecap="round"
+                            strokeLinejoin="round"
                         />
                         <circle
                             cx={link.from.x}

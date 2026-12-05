@@ -1,4 +1,5 @@
 import { compileMarkdown } from "@meldrift/markdown-engine";
+import { cornerLinkRadius } from "@meldrift/core/cards";
 import {
     boardMargin,
     maxMemoHeight,
@@ -27,6 +28,9 @@ const maxTableColumns = 20;
 const maxTableRows = 100;
 const defaultMemoColor = "#fffadc";
 const linkGap = 24;
+// 위쪽 첨부(TL/TR) 카드 아래 끝과 아래쪽 꼭짓점(BL/BR) 사이의 최소 세로 간격.
+// cornerLinkRadius보다 넓어야 위쪽 카드가 아래쪽 꼭짓점 반경에 잡혀 아래쪽 카드의 연결을 가로채지 않는다.
+const stackedAttachmentGap = cornerLinkRadius + linkGap;
 const sectionGap = 80;
 const columnGap = 80;
 const maxAttachmentsPerMemo = 4;
@@ -430,10 +434,10 @@ function computeSectionLayout(section: ImportedSection): SectionLayout {
 
     let height = estimateMemoCardHeight(section.markdown);
     if (tr && br) {
-        height = Math.max(height, tr.height + linkGap);
+        height = Math.max(height, tr.height + stackedAttachmentGap);
     }
     if (tl && bl) {
-        height = Math.max(height, tl.height + linkGap);
+        height = Math.max(height, tl.height + stackedAttachmentGap);
     }
 
     const leftWidth = Math.max(tl?.width ?? 0, bl?.width ?? 0);

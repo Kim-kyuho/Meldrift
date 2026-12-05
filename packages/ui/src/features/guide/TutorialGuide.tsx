@@ -210,7 +210,7 @@ export default function TutorialGuide({
             return {
                 checklist: [
                     {
-                        label: `Cards within 50px of a Memo corner attach automatically (${cornerLinks.length} linked)`,
+                        label: `Cards within 75px of a Memo corner attach automatically (${cornerLinks.length} linked)`,
                         done: cornerLinks.length > 0,
                     },
                 ],
@@ -317,7 +317,7 @@ export function TutorialLinkZones({ memos }: { memos: BoardMemo[] }) {
                     fontSize={11}
                     fontWeight={700}
                 >
-                    50px Link Zone
+                    75px Link Zone
                 </text>
             </g>
         </svg>

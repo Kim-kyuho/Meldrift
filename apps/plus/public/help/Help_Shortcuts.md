@@ -3,6 +3,8 @@
 All available keyboard shortcuts in **Meldrift+** are listed below.
 
 > Canvas shortcuts (`1`, `2`, `m`, `i`, `t`, `d`, `Shift + ,`, `Shift + .`) are active only when no card editor, text input, menu, or modal dialog is focused.
+>
+> Shortcuts follow the key position on a US layout, so they also work while typing in Korean, Japanese, or other non-Latin input modes (for example, the `M` key creates a Memo even when it types `ㅡ`).
 
 ## Global & Dialogs
 
@@ -23,6 +25,14 @@ All available keyboard shortcuts in **Meldrift+** are listed below.
 | `d` | Create a Mermaid diagram card | Disabled while drawing or multi-selecting |
 | `Shift + ,` (`<`) | Select the memo before the selected memo | With no memo selected, jumps to the first memo. Not while editing |
 | `Shift + .` (`>`) | Select the memo after the selected memo | With no memo selected, jumps to the last memo. Not while editing |
+
+## Selected Card
+
+Active when a card is selected, not while editing its contents.
+
+| Action | macOS | Windows / Linux | Notes |
+| --- | --- | --- | --- |
+| Delete the selected card | `Ctrl + D` | `Delete` | Opens the same confirmation as the toolbar's Delete button |
 
 ## Memo Markdown Editor
 

@@ -1,4 +1,5 @@
 import { boardMargin, memoWidth, mermaidSize, minMemoHeight } from "@meldrift/core/board-plan";
+import { cornerLinkRadius } from "@meldrift/core/cards";
 import { sortMemosByOrder } from "@meldrift/core/memo-order";
 import { defaultTableSource, type TableSource } from "@meldrift/core/table-card";
 import { buildBoardDocumentSections } from "./board-markdown";
@@ -57,6 +58,9 @@ export type LinearMarkdownDraft = {
 const defaultMemoColor = "#fffadc";
 const defaultMermaidSource = `flowchart LR\n    A["Start"] --> B["Mermaid Card"]`;
 const linkGap = 24;
+// 위쪽 첨부(TL/TR) 카드 아래 끝과 아래쪽 꼭짓점(BL/BR) 사이의 최소 세로 간격.
+// cornerLinkRadius보다 넓어야 위쪽 카드가 아래쪽 꼭짓점 반경에 잡혀 아래쪽 카드의 연결을 가로채지 않는다.
+const stackedAttachmentGap = cornerLinkRadius + linkGap;
 const sectionGap = 80;
 const columnGap = 80;
 const minTableCardWidth = 360;
@@ -326,7 +330,7 @@ type ReflowAttachmentRef =
 
 /**
  * 문서 순서(effectiveOrder)와 섹션별 첨부 카드(최대 4개)를 기준으로
- * 메모와 첨부 카드가 서로 겹치지 않고 24px(<= 50px) 꼭짓점 연결을 유지하도록 자동 재배치한다.
+ * 메모와 첨부 카드가 서로 겹치지 않고 24px(<= cornerLinkRadius) 꼭짓점 연결을 유지하도록 자동 재배치한다.
  */
 function relayoutDocumentSections(
     snapshot: BoardSnapshot,
@@ -389,13 +393,13 @@ function relayoutDocumentSections(
         const bl = slotted.find((item) => item.slot === "BL");
         const br = slotted.find((item) => item.slot === "BR");
 
-        // 상단 첨부(TL/TR)와 하단 첨부(BL/BR)가 세로로 겹치지 않도록 메모 높이를 확보한다.
+        // 상단 첨부(TL/TR)가 하단 첨부(BL/BR)와 겹치거나 하단 꼭짓점 반경에 들어가지 않도록 메모 높이를 확보한다.
         let layoutMemoHeight = memo.height;
         if (tr && br) {
-            layoutMemoHeight = Math.max(layoutMemoHeight, tr.height + linkGap);
+            layoutMemoHeight = Math.max(layoutMemoHeight, tr.height + stackedAttachmentGap);
         }
         if (tl && bl) {
-            layoutMemoHeight = Math.max(layoutMemoHeight, tl.height + linkGap);
+            layoutMemoHeight = Math.max(layoutMemoHeight, tl.height + stackedAttachmentGap);
         }
 
         const leftWidth = Math.max(tl?.width ?? 0, bl?.width ?? 0);

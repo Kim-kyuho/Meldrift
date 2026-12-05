@@ -12,7 +12,7 @@ flowchart LR
     A["Write Memo Cards"] --> B["Add Image, Table & Mermaid"]
 ```
 
-For example, drag a comparison table within **50px** of a Memo corner. Meldrift attaches the table to that Memo so it appears in the same section when you compile the document.
+For example, drag a comparison table within **75px** of a Memo corner. Meldrift attaches the table to that Memo so it appears in the same section when you compile the document.
 
 ```mermaid
 %%{init: {"look": "handDrawn"}}%%
@@ -33,15 +33,17 @@ flowchart LR
 
 ![Meldrift help 1](/help/help1.png)
 
-## 50px Spatial Linking & Compilation
+## 75px Spatial Linking & Compilation
 
-Any **Image**, **Table**, or **Mermaid** card placed within **50px** of one of a Memo's four corners automatically attaches to that Memo:
+Any **Image**, **Table**, or **Mermaid** card placed within **75px** of one of a Memo's four corners automatically attaches to that Memo:
 
 | Spatial State | Visual Line | Included in Compile? |
 | --- | --- | --- |
-| Within `50px` (non-overlapping) | Black dashed connector | Yes |
-| Within `50px` (overlapping Memo) | Hidden to reduce clutter | Yes |
-| Beyond `50px` from all corners | None | Not attached to a Memo |
+| Within `75px` (non-overlapping) | Black dashed elbow connector | Yes |
+| Within `75px` (overlapping Memo) | Hidden to reduce clutter | Yes |
+| Beyond `75px` from all corners | None | Not attached to a Memo |
+
+The dashed connector starts at the Memo corner, bends at right angles, and ends at the nearest edge midpoint of the attached card — the top, bottom, left, or right point where a cross through the card's center meets its border. Only edges facing the Memo corner are used, so the line never passes through the card or the Memo.
 
 ![Meldrift help 2](/help/help2.png)
 

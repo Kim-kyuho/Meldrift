@@ -4,7 +4,7 @@
 
 ## 목적
 
-처음 접속한 유저에게 Meldrift의 핵심 사용 흐름(카드 작성, 50px 코너 연결, Markdown 컴파일 및 메모 순서 변경)을 실제 조작으로 익히게 하되, 기존 유저의 보드 작업이나 저장 데이터를 방해하지 않는다. Free·Plus가 같은 코드를 쓰며, 공유 BoardClient에 `guide`를 넘기면 켜진다.
+처음 접속한 유저에게 Meldrift의 핵심 사용 흐름(카드 작성, 75px 코너 연결, Markdown 컴파일 및 메모 순서 변경)을 실제 조작으로 익히게 하되, 기존 유저의 보드 작업이나 저장 데이터를 방해하지 않는다. Free·Plus가 같은 코드를 쓰며, 공유 BoardClient에 `guide`를 넘기면 켜진다.
 
 ## 진입 조건과 캔버스 런처
 
@@ -45,14 +45,14 @@ BoardClient (packages/ui)
 | 1 | `Create & Edit a Memo Card` | 메모 생성(`create-memo` / `m`), Markdown 입력, 빈 보드 클릭 저장을 유도한다 (`memos.length > 0` 및 `!isEditing && id > 0 && content.trim()`) |
 | 2 | `Create Table & Mermaid Cards` | Table(`t`)·Mermaid(`d`) 카드 생성·저장을 유도하고, 로컬 파일에 의존하는 Image 카드는 텍스트로만 설명한다 |
 | 3 | `Meldrift Showcase Board` | 최초 진입 시 `buildTutorialShowcaseSnapshot`으로 Memo 2개(`#1`, `#2`), Image(`guide.mascotUrl`), Table, Mermaid 카드를 자동 생성하고 `Restore Showcase` 복원 버튼을 제공한다 |
-| 4 | `50px Memo Corner Linking` | `TutorialLinkZones`가 보드 캔버스 안에서 모든 메모의 네 모서리에 `r={cornerLinkRadius}`(50px) 분홍 점선 원과 `50px Link Zone` 라벨을 표시하고, 커밋된 좌표 기준 `cornerLinks.length`를 보여 준다(카드를 놓으면 갱신) |
+| 4 | `75px Memo Corner Linking` | `TutorialLinkZones`가 보드 캔버스 안에서 모든 메모의 네 모서리에 `r={cornerLinkRadius}`(75px) 분홍 점선 원과 `75px Link Zone` 라벨을 표시하고, 커밋된 좌표 기준 `cornerLinks.length`를 보여 준다(카드를 놓으면 갱신) |
 | 5 | `Markdown Editor & Download` | `...` → `Markdown Editor` 실행 여부를 추적(`markdownViewOpen`)하고, 미리보기 우측 상단 `Download Markdown` 버튼(`.md`/이미지 포함 `.zip`)을 안내한다 |
 | 6 | `Reorder Memos & Re-Compile` | 진입 시 `getMemoOrderKey(snapshot.memos)`를 기준선으로 기록하고, `Reorder Memos`로 순서 변경 후 다시 `Markdown Editor`을 열면 완료 상태로 전환한다 |
 
 ### Step 3 쇼케이스 배치
 
 - 뷰포트 중앙(`viewportRef` 스크롤·배율 기준)에 맞춰 배치하며, 상단 튜토리얼 카드와 겹치지 않도록 `y >= 210`을 하한으로 둔다.
-- Memo `#1`의 우상단(25px 거리)에 Image, 좌하단(28px 거리)에 Table, Memo `#2`의 좌하단(27px 거리)에 Mermaid 카드를 비겹침 거리(`<= 50px`)로 배치해 진입 직후 코너 연결 점선과 Markdown 컴파일 결과를 바로 확인할 수 있게 한다.
+- Memo `#1`의 우상단(25px 거리)에 Image, 좌하단(28px 거리)에 Table, Memo `#2`의 좌하단(27px 거리)에 Mermaid 카드를 비겹침 거리(`<= 75px`)로 배치해 진입 직후 코너 연결 점선과 Markdown 컴파일 결과를 바로 확인할 수 있게 한다.
 - `loadTutorialMascotBytes(guide.mascotUrl)`가 마스코트 바이트를 읽어 이미지 카드에 채워 ZIP 다운로드까지 동작하며, 오프라인/실패 시에는 `data: null` + `url: guide.mascotUrl` 폴백을 사용한다.
 
 ## 시각 강조와 Markdown 미리보기 대응

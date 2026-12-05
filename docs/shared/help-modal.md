@@ -56,7 +56,7 @@ Help 문서는 앱마다 따로 둔다. 저장 방식 안내(`Free Edition Stora
 
 | 탭 | URL | 내용 |
 | --- | --- | --- |
-| `Introduce` | `guide.helpMarkdownUrl` | Meldrift 개념, Mermaid 흐름도, 카드 타입 표, 50px 연결 규칙, 저장 방식 안내 |
+| `Introduce` | `guide.helpMarkdownUrl` | Meldrift 개념, Mermaid 흐름도, 카드 타입 표, 75px 연결 규칙, 저장 방식 안내 |
 | `Short-cut` | `guide.helpShortcutsUrl` | 전역/모달, 캔버스 모드·카드 생성·메모 이동, Memo Markdown 에디터, Table 그리드 단축키 |
 
 - 선택된 탭의 문서를 처음 열 때 `fetch`로 받아 상태(`docs`)에 캐시한다. 재전환 시 다시 요청하지 않는다.

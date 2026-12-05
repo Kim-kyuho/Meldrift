@@ -81,7 +81,7 @@ describe("parseMarkdownToSections", () => {
 });
 
 describe("importMarkdownToBoard", () => {
-    it("places table and mermaid cards within 50px memo corners and preserves order on Markdown round-trip", () => {
+    it("places table and mermaid cards within 75px memo corners and preserves order on Markdown round-trip", () => {
         const md = [
             "# Overview",
             "First memo summary.",

@@ -15,7 +15,7 @@ describe("튜토리얼 스냅샷", () => {
         expect(sandbox.memos).toEqual([]);
     });
 
-    it("쇼케이스 카드는 메모 꼭짓점 50px 안에 붙는다", () => {
+    it("쇼케이스 카드는 메모 꼭짓점 75px 안에 붙는다", () => {
         const showcase = buildTutorialShowcaseSnapshot({ x: 200, y: 240 }, mascotUrl, new Uint8Array([1, 2, 3]));
 
         expect(showcase.memos).toHaveLength(2);

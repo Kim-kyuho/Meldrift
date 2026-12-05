@@ -14,6 +14,7 @@ Free·Plus 공통 단축키다. Fn 키 조합이 아닌 영문 소문자·숫자
 | `d` | 임시 Mermaid 생성 |
 | `Shift + ,` (`<`) | 이전 메모로 이동하고 선택 |
 | `Shift + .` (`>`) | 다음 메모로 이동하고 선택 |
+| `Ctrl + D` (macOS) / `Delete` (그 밖의 OS) | 선택한 카드 삭제 확인창 열기 |
 
 ## 툴바와 같은 동작
 
@@ -37,11 +38,32 @@ Free·Plus 공통 단축키다. Fn 키 조합이 아닌 영문 소문자·숫자
 - 편집 중에는 두 키가 편집기에 글자로 들어간다.
 - 편집 권한이 없으면 화면 이동과 탐색 연번만 바뀌고 선택은 하지 않는다. 선택이 생기지 않으므로 누를 때마다 첫·마지막 메모로 간다.
 
+## 카드 삭제
+
+카드가 선택 상태일 때 macOS는 `Ctrl + D`, 그 밖의 OS는 `Delete`로 그 카드의 삭제 확인창을 연다. 툴바 삭제 버튼과 같은 `openDeleteDialog`를 부르므로 확인 후 삭제되는 흐름도 같다.
+
+- 네 카드 훅(`useMemoCard`, `useImageCard`, `useTableCard`, `useMermaidCard`)이 선택 상태에서만 `useCardKeyboard`에 `onDelete`를 넘긴다. 편집 중에는 넘기지 않아 Ctrl + D(macOS 앞글자 지우기)와 Delete가 편집기에 그대로 간다.
+- 플랫폼은 `shared/platform.ts`의 `isApplePlatform(navigator.userAgent)`로 가른다. Help 단축키 라벨(`getHelpShortcut`)과 같은 기준이다.
+- macOS는 한글 입력 중에도 받도록 `event.code === "KeyD"`로 본다. Windows의 Ctrl + D는 브라우저 북마크와 다른 앱의 복제 단축키와 겹쳐 쓰지 않는다.
+- `Cmd`, `Alt`, `Shift` 조합, Windows의 `Ctrl + Delete`, 키 반복, 입력 요소 안에서 누른 키, 이미 처리된 이벤트는 무시한다. 확인창이 열리면 카드 키보드가 꺼진다.
+- 그룹 선택은 대상이 아니다.
+
 ## 입력 보호
 
 - 카드가 활성(선택·편집)이거나 메뉴, About·Markdown·메모 정렬·AI 패널이 열린 동안 훅을 비활성화한다. 선택된 카드에서의 `<`·`>`는 위의 카드 키보드가 처리한다.
 - 이벤트 대상과 현재 포커스가 input, textarea, select, contenteditable 또는 CodeMirror 안이면 무시한다.
-- `Ctrl`, `Meta`, `Alt` 조합, 키 반복, IME 조합과 이미 처리된 이벤트는 무시한다. `Shift` 조합은 `<`·`>`만 받는다.
+- `Ctrl`, `Meta`, `Alt` 조합, 키 반복, IME 조합 중(`isComposing`)인 키와 이미 처리된 이벤트는 무시한다. `Shift` 조합은 `<`·`>`만 받는다.
+- IME가 처리 중인 키(`keyCode === 229`)는 입력 요소 안에서만 무시한다. 입력 요소 밖에서는 글자 조합이 일어나지 않으므로 단축키로 판정한다.
+
+## 한글·일본어 자판
+
+키는 `event.key` 대신 `getShortcutKey(event)`(`shared/shortcut-key.ts`)로 판정한다.
+
+- `key`가 영문 한 글자면 그대로 쓴다. AZERTY 같은 영문 자판은 자판 배치를 따른다.
+- 아니면(`ㅡ`, `も`, `Process` 등) 물리 키 `code`를 미국 자판 기준 글자로 바꾼다. `KeyM` → `m`, `Digit1` → `1`, `Shift + Comma` → `<`, `Shift + Period` → `>`.
+- `Escape`·`Enter`·`Delete` 같은 이름 키는 그대로 둔다.
+
+보드 단축키, 카드 키보드(`<`·`>`, macOS `Ctrl + D`), Help(`Ctrl/⌘ + Shift + P`), Drive 저장(`Ctrl/⌘ + S`)이 같은 함수를 쓴다. 메모·표 편집기의 단축키는 엔진이 물리 키로 판정한다.
 - `aria-modal=true` 또는 열린 dialog가 있으면 배경 보드를 조작하지 않는다.
 - 등록된 명령만 기본 키 동작을 막고 실행한다. 갱신·언마운트 시 리스너를 해제한다.
 

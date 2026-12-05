@@ -8,7 +8,7 @@
 
 ## 1. 목적과 제품 개요
 
-Meldrift는 **공간적 캔버스 편집**과 **선형 Markdown 문서 입출력**을 연결하는 웹 기반 워크스페이스다. 메모·이미지·표·Mermaid 다이어그램·자유 드로잉을 무한에 가까운 2D 보드(Free 기본 `15360 × 8640`)에 자유롭게 배치한 뒤, 메모의 논리 순서(`sortOrder`)와 50px 꼭짓점 접점 규칙(`cornerLinkRadius`)을 통해 단일 Markdown 문서(`.md` 또는 이미지 포함 `.zip`)로 컴파일하며, 반대로 기존 Markdown 파일을 불러와 헤딩별 메모 카드와 표·Mermaid 카드로 자동 변환·배치한다.
+Meldrift는 **공간적 캔버스 편집**과 **선형 Markdown 문서 입출력**을 연결하는 웹 기반 워크스페이스다. 메모·이미지·표·Mermaid 다이어그램·자유 드로잉을 무한에 가까운 2D 보드(Free 기본 `15360 × 8640`)에 자유롭게 배치한 뒤, 메모의 논리 순서(`sortOrder`)와 75px 꼭짓점 접점 규칙(`cornerLinkRadius`)을 통해 단일 Markdown 문서(`.md` 또는 이미지 포함 `.zip`)로 컴파일하며, 반대로 기존 Markdown 파일을 불러와 헤딩별 메모 카드와 표·Mermaid 카드로 자동 변환·배치한다.
 
 ### 핵심 기능 요약
 
@@ -16,7 +16,7 @@ Meldrift는 **공간적 캔버스 편집**과 **선형 Markdown 문서 입출력
 | --- | --- |
 | **카드 4종** | Memo(실시간 Markdown 서식·8색 팔레트), Image(로컬/드롭 WebP 압축·알파 보존), Table(스프레드시트형 그리드·셀 인라인 Markdown·Excel/Sheets TSV 복붙), Mermaid(34종 다이어그램·시각 편집 + 코드 편집) |
 | **캔버스 조작** | 패닝·줌·터치 핀치 줌, 다중 카드 선택(일괄 이동·삭제), Z-레이어 변경, 자유 드로잉(마우스·터치·Apple Pencil) 및 부분 지우개, 최근 50단계 Undo/Redo |
-| **문서화 (양방향)** | `50px` 코너 연결 시각화(`BoardCornerLinksLayer`), 메모 검색·연번 탐색·드래그 순서 변경(`Reorder Memos`), **Markdown 컴파일/미리보기/다운로드**, **단일 Import(SQLite / Markdown 자동 분기)** |
+| **문서화 (양방향)** | `75px` 코너 연결 시각화(`BoardCornerLinksLayer`), 메모 검색·연번 탐색·드래그 순서 변경(`Reorder Memos`), **Markdown 컴파일/미리보기/다운로드**, **단일 Import(SQLite / Markdown 자동 분기)** |
 | **실시간 협업 (v2.0)** | **P2P WebRTC DataChannel** 기반 실시간 협업 — 접속자·실시간 커서·카드 잠금·끌기 미리보기·원격 패치 (Free 초대형 최대 8명 / Plus 협업 보드 자동 입장·호스트 승계) |
 | **Google Drive (Beta 3.0)** | Drive Explorer — `drive.file` 권한으로 내 Drive의 Markdown을 캔버스로 열고 저장, 문서 폴더별 `image/`와 숨김 캔버스 SQLite, 로컬 초안·충돌 감지·중단된 저장 복구, 서버 OAuth 연결 유지(암호화 쿠키) |
 | **온보딩 · AI** | 2탭 Help 모달(`Introduce` · `Short-cut`), 격리 샌드박스 6단계 인터랙티브 튜토리얼, Gemini Function Calling 기반 보드 생성·수정·재배치·삭제 AI 어시스턴트 |
@@ -34,7 +34,7 @@ Meldrift (npm workspace monorepo)
 ├─ apps/plus            /plus (멀티 보드, 인증·권한, Neon PostgreSQL 델타 동기화, 자동 P2P Live)
 ├─ packages/ui          공통 React 보드 화면, 4종 카드·드로잉·선택·뷰포트·이력·협업·Help·튜토리얼·Markdown 임포터
 ├─ packages/board-data  보드 스냅샷·검증, SQLite WASM Worker·IndexedDB, 델타·원격 패치, 이미지 처리, Markdown 컴파일·임포트
-├─ packages/core        프레임워크 독립 도메인 규칙 (카드·50px 연결 기하·획·표·메모 순서·AI 배치 계획·WebRTC 직접 연결)
+├─ packages/core        프레임워크 독립 도메인 규칙 (카드·75px 연결 기하·획·표·메모 순서·AI 배치 계획·WebRTC 직접 연결)
 ├─ packages/ai          서버 Gemini 어시스턴트, Function Calling 도구 정의, 패스코드 해시·쓰로틀링
 └─ packages/drive-auth  Google Drive OAuth 코드 교환·토큰 갱신·암호화 세션 쿠키 (서버 전용, 두 Edition 공용 Route Handler)
 ```
@@ -72,7 +72,7 @@ flowchart TD
     Free["Free: Web Locks 소유권 확인 + IndexedDB 로드"] --> Editor["공통 BoardClient<br/>카드·드로잉·선택·단축키·Undo/Redo·협업"]
     Plus["Plus: 세션·권한 확인 + 서버 상태/델타 로드"] --> Editor
     Import["단일 Import<br/>detectBoardImportKind"] -->|"SQLite 매직 헤더"| SqImport["useBoardFileTransfer<br/>(SQLite 검증·복원)"] --> Editor
-    Import -->|"Markdown (.md/.markdown)"| MdImport["BoardMarkdownImporter<br/>(파싱·50px 배치·확인 모달)"] --> Editor
+    Import -->|"Markdown (.md/.markdown)"| MdImport["BoardMarkdownImporter<br/>(파싱·75px 배치·확인 모달)"] --> Editor
     Editor <-->|"WebRTC DataChannel<br/>커서·잠금·끌기·스냅샷/변경 알림"| Peers["협업 피어 (최대 8명)<br/>HTTP + Redis 시그널링"]
     Editor -->|"변경 멈춤 150ms / Replace 즉시"| Local["useBoardPersistence"] --> Worker["SQLite WASM Worker"] --> IDB["IndexedDB"]
     IDB -. "Plus delta: 로컬 저장 3초 후" .-> Sync["ChangeSync<br/>diffBoardSnapshots · mergeBoardOperations"]
@@ -117,15 +117,15 @@ flowchart TD
 
 ---
 
-## 6. 좌표계, 뷰포트 및 50px 코너 연결
+## 6. 좌표계, 뷰포트 및 75px 코너 연결
 
 - **논리 보드 크기**: Free 기본 `15360 × 8640` (원점 좌상단). Plus는 보드 생성 때 고른 크기를 쓴다. 카드 좌표(`x`, `y`, `width`, `height`)는 줌 전 보드 좌표 기준 정수 반올림 값이다.
 - **3단 레이어 구조**: `board-scroll-layer`(스크롤 뷰포트) → `board-size-layer`(`boardWidth × zoom`, `boardHeight × zoom`) → `meldrift-board`(`transform: scale(zoom)`).
 - **핀치 줌 최적화**: 터치 핀치 중에는 DOM 변환과 스크롤을 동기 갱신해 React 매 프레임 리렌더를 줄인다. 스크롤·줌은 Undo 이력에 포함하지 않는다.
-- **50px 코너 연결(`cornerLinkRadius = 50`)**:
-  - `resolveMemoCornerLinks`([cards.ts](./shared/core.md))가 모든 메모의 네 꼭짓점(`TL → TR → BL → BR`)에서 반경 `50px` 이내(점과 카드 사각형 간 최단 거리 `<= 50px`)에 있는 Image·Mermaid·Table 중 `z` 내림차순 → `cardTypeOrder`(`image < mermaid < table`) → `id` 오름차순으로 최상위 1장을 선택한다.
+- **75px 코너 연결(`cornerLinkRadius = 75`)**:
+  - `resolveMemoCornerLinks`([cards.ts](./shared/core.md))가 모든 메모의 네 꼭짓점(`TL → TR → BL → BR`)에서 반경 `75px` 이내(점과 카드 사각형 간 최단 거리 `<= 75px`)에 있는 Image·Mermaid·Table 중 `z` 내림차순 → `cardTypeOrder`(`image < mermaid < table`) → `id` 오름차순으로 최상위 1장을 선택한다.
   - 한 카드는 문서 전체에서 최초 매칭된 메모 1곳에만 연결된다.
-  - 연결된 카드가 메모와 **겹치지 않으면** `BoardCornerLinksLayer`가 메모 꼭짓점과 카드 최단 경계점(`getCardCornerAnchor`) 사이에 검은 점선 연결선을 표시한다. 겹쳐 있으면 화면 복잡도를 줄이기 위해 점선만 숨기고 컴파일 연결은 유지한다.
+  - 연결된 카드가 메모와 **겹치지 않으면** `BoardCornerLinksLayer`가 메모 꼭짓점과 카드 기준점(`getCardCornerAnchor`) 사이에 직각으로 꺾이는 검은 점선 연결선(`getCornerLinkPath`)을 표시한다. 기준점은 카드 정중앙을 지나는 십자선이 네 변과 만나는 점(상·우·하·좌 변의 중간점) 중 꼭짓점에 가장 가까운 점이며, 선이 카드를 뚫지 않도록 꼭짓점을 바라보는 변만 후보로 둔다. 선은 항상 변에 수직으로 들어간다. 그 방향으로 꼭짓점을 나가면 메모 바깥이면 같은 방향으로 출발해 중간에서 두 번 꺾고, 메모 테두리를 타게 되면 다른 축으로 먼저 나가 한 번 꺾는다. 그래서 선이 카드와 메모의 안이나 테두리를 지나지 않는다. 연결 판정(최단 거리)과 선이 닿는 점(변 중간점)은 서로 다른 기준이다. 겹쳐 있으면 화면 복잡도를 줄이기 위해 점선만 숨기고 컴파일 연결은 유지한다.
 
 ---
 
@@ -184,7 +184,8 @@ flowchart TD
 
 ### 10.2 캔버스 모드, 카드 생성 및 메모 이동 (`useBoardShortcuts`)
 
-> 입력 요소(`input`, `textarea`, `select`, `[contenteditable]`, `.cm-editor`), 모달(`[aria-modal="true"]`, `dialog[open]`), 키 반복(`repeat`), IME 조합 중(`isComposing` / `keyCode === 229`), 수정키 동시 입력 시 자동 차단된다. `Shift`는 `<`·`>`에만 허용한다.
+> 입력 요소(`input`, `textarea`, `select`, `[contenteditable]`, `.cm-editor`), 모달(`[aria-modal="true"]`, `dialog[open]`), 키 반복(`repeat`), IME 조합 중(`isComposing`), 수정키 동시 입력 시 자동 차단된다. `Shift`는 `<`·`>`에만 허용한다.
+> 키는 `getShortcutKey`(`shared/shortcut-key.ts`)로 판정한다. 영문 자판은 입력 글자(`key`)를 따르고, 한글·일본어처럼 `key`가 영문이 아니면(`ㅡ`, `も`, `Process`) 물리 키(`code`)를 미국 자판 기준 글자로 바꿔 쓴다. 그래서 입력 언어와 상관없이 같은 키 자리로 동작한다. Help(`Ctrl/⌘ + Shift + P`), 카드 키보드(`<`·`>`, macOS `Ctrl + D`), Drive 저장(`Ctrl/⌘ + S`)도 같은 함수를 쓴다.
 
 | 키 | 동작 | 제약 |
 | --- | --- | --- |
@@ -196,6 +197,7 @@ flowchart TD
 | `d` | Mermaid 다이어그램 카드 생성 | 드로잉·다중 선택 중 비활성, `canEdit` 필요 |
 | `Shift + ,` (`<`) | 선택한 메모의 이전 메모로 이동하고 선택 | 편집 중 비활성. 선택한 메모가 없으면 첫 메모. 선택된 카드는 저장 후 해제(`useCardKeyboard`), 선택은 `canEdit` 필요 |
 | `Shift + .` (`>`) | 선택한 메모의 다음 메모로 이동하고 선택 | 편집 중 비활성. 선택한 메모가 없으면 마지막 메모. 선택된 카드는 저장 후 해제(`useCardKeyboard`), 선택은 `canEdit` 필요 |
+| `Ctrl + D` (macOS)<br>`Delete` (Win/Linux) | 선택한 카드의 삭제 확인창 열기 | 카드 선택 상태에서만 동작(`useCardKeyboard`). 편집 중·입력 요소 안·키 반복·다른 수정키는 무시. 툴바 삭제 버튼과 같은 확인창 |
 
 ### 10.3 메모 Markdown 에디터 (`@meldrift/markdown-engine`)
 
@@ -299,7 +301,7 @@ Mermaid 카드 편집 중 다이어그램 캔버스에서 노드·화살표를 �
 
 1. `sortMemosByOrder`로 메모를 `(sortOrder, id)` 순으로 순회한다.
 2. 각 메모의 HTML을 Turndown(`atx` 헤딩, `-` 목록, `fenced` 코드 블록, `~~취소선~~` 규칙)으로 변환한다.
-3. 메모의 네 꼭짓점을 **`TL → TR → BL → BR`** 순으로 스캔해 반경 `50px` 이내 최상위 카드(Image/Mermaid/Table)를 출력한다(문서당 카드 1회 중복 방지).
+3. 메모의 네 꼭짓점을 **`TL → TR → BL → BR`** 순으로 스캔해 반경 `75px` 이내 최상위 카드(Image/Mermaid/Table)를 출력한다(문서당 카드 1회 중복 방지).
 4. 브라우저에서는 Markdown과 연결된 로컬 이미지 자산을 ZIP으로 내려받는다. Plus 서버는 `GET /api/boards/[boardId]/markdown`으로 저장된 보드의 Markdown을 제공한다.
 5. 컴파일 화면은 메모·첨부를 선형으로 편집할 수 있다. 초안은 편집기와 캔버스에 표시되며 `Apply`에서 보드에 반영한다. 이미지 준비 중에는 적용을 기다린다. 자세한 동작은 [Markdown 상세설계](./shared/markdown-export.md)를 참고한다.
 
@@ -313,10 +315,10 @@ Mermaid 카드 편집 중 다이어그램 캔버스에서 노드·화살표를 �
    - GFM 파이프 표(헤더 + 구분선 + 0..N행)를 `TableSource`로 추출해 `tableSourceSchema`로 검증한다(`\|`, `<br>` 언이스케이프, 불균일 열 정규화, 최대 20열 × 100행).
    - 언어 태그가 `mermaid`인 닫힌 펜스 블록을 Mermaid 카드로 추출한다(일반 코드 블록은 메모 본문에 유지).
 2. **HTML 변환 및 XSS 방어**: 남은 메모 Markdown은 `@meldrift/markdown-engine`의 `compileMarkdown()`으로 변환해 모든 원시 HTML 태그를 이스케이프한다.
-3. **50px 코너 연결 자동 배치**:
-   - 한 섹션의 첨부(1~4개)를 `TR` / `TR·BR` / `TR·BL·BR` / `TL·TR·BL·BR` 슬롯에 `24px` 간격(`<= 50px`, 비겹침)으로 배치해 `Markdown Editor` 라운드트립 시 **원본 순서를 100% 보존**한다.
+3. **75px 코너 연결 자동 배치**:
+   - 한 섹션의 첨부(1~4개)를 `TR` / `TR·BR` / `TR·BL·BR` / `TL·TR·BL·BR` 슬롯에 `24px` 간격(`<= 75px`, 비겹침)으로 배치해 `Markdown Editor` 라운드트립 시 **원본 순서를 100% 보존**한다. 위·아래 첨부가 함께 있으면 위쪽 첨부와 아래쪽 꼭짓점 사이를 `cornerLinkRadius + 24px` 이상 띄워 아래쪽 첨부의 연결을 가로채지 않게 한다.
    - 첨부가 5개 이상인 섹션은 4개 단위로 연속 메모 카드(`<제목> (2)`)를 자동 생성해 모든 카드를 연결한다(전체 섹션 상한 100개).
-   - 섹션 간 세로·열 간격은 `80px`(`> 50px`)을 보장해 인접 메모와의 오연결을 차단한다.
+   - 섹션 간 세로·열 간격은 `80px`(`> 75px`)을 보장해 인접 메모와의 오연결을 차단한다.
 
 ---
 
@@ -378,9 +380,9 @@ Mermaid 카드 편집 중 다이어그램 캔버스에서 노드·화살표를 �
 
 ### 15.1 2탭 Help 모달 & 6단계 인터랙티브 튜토리얼
 
-- **Help 모달(`HelpModal`)**: 빈 보드 첫 진입 시 자동 오픈 또는 전역 단축키 `Ctrl/⌘ + Shift + P`로 열린다. `Introduce`(개념·Mermaid 흐름도·카드 표·50px 연결 설명·스크린샷)와 `Short-cut`(전체 단축키 레퍼런스) 2개 탭을 지연 `fetch` + 캐시(`AbortController`)로 로드한다.
+- **Help 모달(`HelpModal`)**: 빈 보드 첫 진입 시 자동 오픈 또는 전역 단축키 `Ctrl/⌘ + Shift + P`로 열린다. `Introduce`(개념·Mermaid 흐름도·카드 표·75px 연결 설명·스크린샷)와 `Short-cut`(전체 단축키 레퍼런스) 2개 탭을 지연 `fetch` + 캐시(`AbortController`)로 로드한다.
 - **캔버스 퀵 런처(`HelpCanvasMenu`)**: Help 모달을 닫으면 `Tutorial` / `Help` / `Close (Esc)` 바가 표시된다. `z-49999`에 위치하며 보드 메뉴·메모 순서 패널·카드 편집·Markdown 미리보기가 열리면 자동으로 숨겨진다.
-- **6단계 격리 샌드박스 튜토리얼(`TutorialBoardClient`)**: 개인 보드 저장소(`IndexedDB`/서버)를 전혀 건드리지 않는 독립 샌드박스에서 ① 메모 생성·편집 → ② Table·Mermaid 생성 → ③ 쇼케이스 자동 배치(메모 2 + 마스코트 이미지 + 표 + Mermaid) → ④ 50px 코너 연결 반경 SVG 시각화 → ⑤ Markdown 컴파일·다운로드(미리보기 위 `z-60002` 하단 가이드) → ⑥ 메모 순서 변경 후 재컴파일을 패딩 글로우 강조(`meldriftTutorialPaddingGlow`)와 함께 체험한다.
+- **6단계 격리 샌드박스 튜토리얼(`TutorialBoardClient`)**: 개인 보드 저장소(`IndexedDB`/서버)를 전혀 건드리지 않는 독립 샌드박스에서 ① 메모 생성·편집 → ② Table·Mermaid 생성 → ③ 쇼케이스 자동 배치(메모 2 + 마스코트 이미지 + 표 + Mermaid) → ④ 75px 코너 연결 반경 SVG 시각화 → ⑤ Markdown 컴파일·다운로드(미리보기 위 `z-60002` 하단 가이드) → ⑥ 메모 순서 변경 후 재컴파일을 패딩 글로우 강조(`meldriftTutorialPaddingGlow`)와 함께 체험한다.
 
 ### 15.2 AI 어시스턴트 (`@meldrift/ai`)
 
