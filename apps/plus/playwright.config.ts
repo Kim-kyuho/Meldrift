@@ -1,4 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
+import { nextServerCommand, nextServerTimeout } from "./tests/e2e/web-server";
 
 // PLAYWRIGHT_BASE_URL을 지정하면 로컬 서버를 새로 띄우지 않고 해당 환경을 검사한다.
 // 예: PLAYWRIGHT_BASE_URL=https://meldrift.vercel.app npm run test:e2e
@@ -61,7 +62,7 @@ export default defineConfig({
         },
     ],
 
-    // 외부 URL이 없을 때만 Next 개발 서버를 실행한다.
+    // 외부 URL이 없을 때만 Next 서버를 실행한다.
     // Free의 /plus 및 /api rewrite를 거쳐 실제 멀티존 경로를 검증한다.
     webServer: usesExternalServer
         ? undefined
@@ -69,9 +70,9 @@ export default defineConfig({
             command: "node tests/e2e/fixture-db.mjs",
             url: "http://127.0.0.1:3103/ready",
         }, {
-            command: "npm run dev -- --hostname 0.0.0.0 --port 3101",
+            command: nextServerCommand(3101),
             url: "http://localhost:3101/plus",
-            timeout: 120_000,
+            timeout: nextServerTimeout,
             env: {
                 PLUS_STANDALONE: "false",
                 NEON_CONNECTION_STRING: fixtureDb,
@@ -79,11 +80,13 @@ export default defineConfig({
                 CLOUDINARY_API_KEY: "",
                 CLOUDINARY_API_SECRET: "",
                 LIVE_ENABLED: "false",
+                // 운영 빌드에서도 고정 데이터베이스로 연결한다.
+                E2E_TEST_SERVER: "true",
             },
         }, {
-            command: "npm run dev --workspace=meldrift-free -- --hostname 0.0.0.0 --port 3102",
+            command: nextServerCommand(3102, "meldrift-free"),
             url: `${baseURL}/plus`,
-            timeout: 120_000,
+            timeout: nextServerTimeout,
             env: {
                 PLUS_ORIGIN: "http://localhost:3101",
             },
