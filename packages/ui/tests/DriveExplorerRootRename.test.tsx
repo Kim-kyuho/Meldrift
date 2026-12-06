@@ -1,12 +1,12 @@
 import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { driveFolderMimeType, type DriveClient, type DriveFile } from "../src/features/explorer/drive-api";
-import DriveExplorer from "../src/features/explorer/DriveExplorer";
-import { useDriveProject } from "../src/features/explorer/useDriveProject";
+import { driveFolderMimeType, type DriveClient, type DriveFile } from "../src/features/google-drive/drive-api";
+import DriveExplorer from "../src/features/google-drive/DriveExplorer";
+import { useDriveProject } from "../src/features/google-drive/useDriveProject";
 
 const mockResumeDriveClient = vi.fn();
 
-vi.mock("../src/features/explorer/drive-session", () => ({
+vi.mock("../src/features/google-drive/drive-session", () => ({
     resumeDriveClient: (...args: unknown[]) => mockResumeDriveClient(...args),
     startDriveSession: vi.fn(),
     disconnectDriveSession: vi.fn(),

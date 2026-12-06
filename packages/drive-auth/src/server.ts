@@ -1,31 +1,24 @@
-import { createCipheriv, createDecipheriv, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
+import {
+    createOAuthState, emptyResponse as empty, isAppRequest, jsonResponse as json, oauthStateMatches, readOAuthOrigin,
+    readSessionKey, redirectResponse, sealCookie, sessionCookieOptions as cookieOptions, unsealCookie,
+} from "@meldrift/session-cookie/server";
 
 const scope = "https://www.googleapis.com/auth/drive.file";
 const stateCookie = "__Host-meldrift-drive-state";
 const sessionCookie = "__Host-meldrift-drive";
 const cookieAge = 365 * 24 * 60 * 60;
-const cookieOptions = { httpOnly: true, secure: true, path: "/" } as const;
-const noStore = { "Cache-Control": "no-store" } as const;
 
 function getConfig() {
     const clientId = process.env.NEXT_PUBLIC_GOOGLE_DRIVE_CLIENT_ID;
     const clientSecret = process.env.GOOGLE_DRIVE_CLIENT_SECRET;
-    const hexKey = process.env.GOOGLE_DRIVE_SESSION_KEY;
-    const origin = process.env.GOOGLE_DRIVE_OAUTH_ORIGIN;
-    if (!clientId || !clientSecret || !hexKey || !/^[0-9a-f]{64}$/i.test(hexKey) || !origin) {
+    const key = readSessionKey(process.env.GOOGLE_DRIVE_SESSION_KEY);
+    const origin = readOAuthOrigin(process.env.GOOGLE_DRIVE_OAUTH_ORIGIN);
+    if (!clientId || !clientSecret || !key || !origin) {
         return null;
     }
-
-    try {
-        const url = new URL(origin);
-        if (url.protocol === "https:" && url.origin === origin) {
-            return { clientId, clientSecret, origin, key: Buffer.from(hexKey, "hex") };
-        }
-    } catch {
-        return null;
-    }
-    return null;
+    return { clientId, clientSecret, origin, key };
 }
 
 export function persistentDriveEnabled() {
@@ -37,33 +30,16 @@ type Connection = { id: string; refreshToken: string; expiresAt: number };
 type GoogleToken = { access_token?: string; refresh_token?: string; expires_in?: number; scope?: string; error?: string };
 
 function sessionAad({ clientId, origin }: Config) {
-    return Buffer.from(`${sessionCookie}:${clientId}:${origin}`);
+    return `${sessionCookie}:${clientId}:${origin}`;
 }
 
 function seal(connection: Connection, config: Config) {
-    const iv = randomBytes(12);
-    const cipher = createCipheriv("aes-256-gcm", config.key, iv);
-    cipher.setAAD(sessionAad(config));
-    const data = Buffer.concat([cipher.update(JSON.stringify(connection), "utf8"), cipher.final()]);
-    return Buffer.concat([iv, cipher.getAuthTag(), data]).toString("base64url");
+    return sealCookie(connection, config.key, sessionAad(config));
 }
 
 function unseal(value: string | undefined, config: Config): Connection | null {
-    if (!value || value.length > 4096 || !/^[a-zA-Z0-9_-]+$/.test(value)) {
-        return null;
-    }
-
-    try {
-        const bytes = Buffer.from(value, "base64url");
-        const decipher = createDecipheriv("aes-256-gcm", config.key, bytes.subarray(0, 12));
-        decipher.setAAD(sessionAad(config));
-        decipher.setAuthTag(bytes.subarray(12, 28));
-        const text = Buffer.concat([decipher.update(bytes.subarray(28)), decipher.final()]).toString("utf8");
-        const data = JSON.parse(text) as Connection;
-        return data.expiresAt > Date.now() && data.refreshToken && data.id ? data : null;
-    } catch {
-        return null;
-    }
+    const data = unsealCookie(value, config.key, sessionAad(config)) as Connection | null;
+    return data && data.expiresAt > Date.now() && data.refreshToken && data.id ? data : null;
 }
 
 function clearSession(response: NextResponse) {
@@ -74,14 +50,6 @@ function clearSession(response: NextResponse) {
 function clearState(response: NextResponse) {
     response.cookies.set(stateCookie, "", { ...cookieOptions, sameSite: "lax", maxAge: 0 });
     return response;
-}
-
-function json(body: object, status = 200) {
-    return NextResponse.json(body, { status, headers: noStore });
-}
-
-function empty() {
-    return new NextResponse(null, { status: 204, headers: noStore });
 }
 
 async function exchange(config: Config, grant: Record<string, string>) {
@@ -120,14 +88,13 @@ export function driveSessionHandlers(basePath: string) {
             if (error) {
                 target.searchParams.set("drive", error);
             }
-            return clearState(NextResponse.redirect(target, { status: 303, headers: noStore }));
+            return clearState(redirectResponse(target));
         };
 
         const sent = request.nextUrl.searchParams.get("state");
         const expected = request.cookies.get(stateCookie)?.value;
         const code = request.nextUrl.searchParams.get("code");
-        if (!sent || !expected || !/^[a-f0-9]{64}$/.test(sent) || !/^[a-f0-9]{64}$/.test(expected)
-            || !timingSafeEqual(Buffer.from(sent, "hex"), Buffer.from(expected, "hex"))) {
+        if (!oauthStateMatches(sent, expected)) {
             return finish("invalid-state");
         }
         if (!code || request.nextUrl.searchParams.has("error")) {
@@ -162,7 +129,7 @@ export function driveSessionHandlers(basePath: string) {
     }
 
     function startSession(config: Config) {
-        const state = randomBytes(32).toString("hex");
+        const state = createOAuthState();
         const authorization = new URL("https://accounts.google.com/o/oauth2/v2/auth");
         authorization.search = new URLSearchParams({
             client_id: config.clientId,
@@ -208,7 +175,7 @@ export function driveSessionHandlers(basePath: string) {
         if (!config) {
             return json({ message: "Persistent Google Drive is not configured." }, 503);
         }
-        if (request.headers.get("Origin") !== config.origin || request.headers.get("X-Requested-With") !== "Meldrift") {
+        if (!isAppRequest(request, config.origin)) {
             return json({ message: "Invalid request origin." }, 403);
         }
 

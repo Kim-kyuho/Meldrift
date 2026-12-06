@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useState } from "react";
+import { CircleHelp } from "lucide-react";
+import PressableButton from "../../shared/PressableButton";
 import type { BoardGuide } from "./board-guide";
 import HelpCanvasMenu from "./HelpCanvasMenu";
 import HelpModal from "./HelpModal";
@@ -10,6 +12,7 @@ type HelpOverlayProps = {
     guide: BoardGuide;
     autoOpen: boolean;
     launcherAllowed: boolean;
+    belowAssistant: boolean;
     closeOverlays: () => void;
     onStartTutorial: () => void;
 };
@@ -18,6 +21,7 @@ export default function HelpOverlay({
     guide,
     autoOpen,
     launcherAllowed,
+    belowAssistant,
     closeOverlays,
     onStartTutorial,
 }: HelpOverlayProps) {
@@ -32,6 +36,14 @@ export default function HelpOverlay({
 
     return (
         <>
+            <PressableButton
+                aria-label="Open help"
+                title="Help"
+                className={`fixed right-5 z-50000 bg-white/75 px-3 py-3 shadow-md ${belowAssistant ? "top-29" : "top-17"}`}
+                onClick={openHelp}
+            >
+                <CircleHelp aria-hidden="true" className="h-5 w-5 text-neutral-900" />
+            </PressableButton>
             {helpOpen && (
                 <HelpModal
                     guide={guide}
@@ -48,7 +60,6 @@ export default function HelpOverlay({
                         closeOverlays();
                         onStartTutorial();
                     }}
-                    onOpenHelp={openHelp}
                     onClose={() => setLauncherOpen(false)}
                 />
             )}

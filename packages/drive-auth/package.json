@@ -9,6 +9,9 @@
   "scripts": {
     "test": "vitest run"
   },
+  "dependencies": {
+    "@meldrift/session-cookie": "*"
+  },
   "peerDependencies": {
     "next": "^16"
   },

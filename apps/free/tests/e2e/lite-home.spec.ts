@@ -30,8 +30,9 @@ test.describe("Meldrift 프리 보드 첫 화면", () => {
         await expect(page.getByRole("button", { name: "Export" })).toBeVisible();
         await expect(page.getByRole("button", { name: "Import" })).toBeVisible();
         const markdownEditor = page.getByRole("button", { name: "Markdown Editor" });
-        const connectDrive = page.getByRole("link", { name: "Connect Google Drive" });
+        const connectDrive = page.getByRole("link", { name: "Google Drive" });
         const collaboration = page.getByRole("button", { name: "Start collaboration" });
+        await page.getByRole("button", { name: "Connections" }).click();
         await expect(connectDrive.locator(".google-drive-mark")).toBeVisible();
         await expect(connectDrive).toHaveCSS("color", "rgb(0, 0, 0)");
         await expect(markdownEditor).toHaveCSS("color", "rgb(0, 0, 0)");
@@ -50,6 +51,17 @@ test.describe("Meldrift 프리 보드 첫 화면", () => {
             "accept",
             "image/jpeg,image/png,image/webp",
         );
+    });
+
+    test("보드 메뉴 바깥을 누르면 메뉴를 닫는다", async ({ page }) => {
+        await getBoardMenuButton(page).click();
+        const reset = page.getByRole("button", { name: "Reset" });
+        await page.getByRole("button", { name: "Connections" }).click();
+        await expect(page.getByRole("link", { name: "Google Drive" })).toBeVisible();
+        await expect(reset).toBeVisible();
+        const area = (await page.locator(".board-scroll-layer").boundingBox())!;
+        await page.mouse.click(area.x + 24, area.y + area.height * 0.6);
+        await expect(reset).toHaveCount(0);
     });
 
     test("새로고침 후에도 브라우저 SQLite에 로컬 이미지를 유지한다", async ({ page }) => {
@@ -163,12 +175,33 @@ test.describe("Meldrift 프리 보드 첫 화면", () => {
     });
 });
 
-test.describe("Meldrift 프리 보드 도움말", () => {
-    test("새 보드 첫 진입에만 도움말을 열고 Ctrl·Command 도움말 단축키로 다시 연다", async ({ page }) => {
+test.describe("Meldrift 프리 보드 첫 방문과 도움말", () => {
+    test("처음 방문하면 소개 화면부터 보여 주고, 소개 화면에서 들어오면 튜토리얼로 시작한다", async ({ page }) => {
         await page.goto("/");
+        await expect(page).toHaveURL(/\/about$/);
+        await page.getByRole("link", { name: "Open Meldrift" }).click();
+
+        const tutorial = page.getByLabel("Interactive tutorial guide");
+        const helpDialog = page.getByRole("dialog", { name: "Help" });
+        await expect(tutorial).toBeVisible();
+        await expect(page).toHaveURL(/\/$/);
+        await expect(helpDialog).toHaveCount(0);
+        await tutorial.getByRole("button", { name: "Exit tutorial" }).click();
+        await expect(tutorial).toHaveCount(0);
         await expect(page.locator(".board-scroll-layer")).toBeVisible();
 
+        await page.reload();
+        await expect(page).toHaveURL(/\/$/);
+        await expect(page.locator(".board-scroll-layer")).toBeVisible();
+        await expect(tutorial).toHaveCount(0);
+        await expect(helpDialog).toHaveCount(0);
+    });
+
+    test("? 버튼과 Ctrl·Command 도움말 단축키로 도움말을 연다", async ({ page }) => {
+        await gotoHydratedPage(page, "/");
         const helpDialog = page.getByRole("dialog", { name: "Help" });
+        await expect(helpDialog).toHaveCount(0);
+        await page.getByRole("button", { name: "Open help" }).click();
         await expect(helpDialog).toBeVisible();
         const usesCommandKey = await page.evaluate(() =>
             /Macintosh|Mac OS X|iPhone|iPad|iPod/i.test(window.navigator.userAgent)

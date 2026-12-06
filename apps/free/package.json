@@ -26,6 +26,7 @@
     "@meldrift/board-data": "*",
     "@meldrift/core": "*",
     "@meldrift/drive-auth": "*",
+    "@meldrift/github-auth": "*",
     "@meldrift/ui": "*",
     "@sqlite.org/sqlite-wasm": "3.50.4-build1",
     "@vercel/analytics": "^2.0.1",

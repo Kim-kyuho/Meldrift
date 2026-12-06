@@ -5,7 +5,8 @@
   "type": "module",
   "exports": {
     "./BoardClient": "./src/features/board/BoardClient.tsx",
-    "./DriveExplorer": "./src/features/explorer/DriveExplorer.tsx",
+    "./DriveExplorer": "./src/features/google-drive/DriveExplorer.tsx",
+    "./GithubExplorer": "./src/features/github/GithubExplorer.tsx",
     "./board-storage": "./src/features/persistence/board-storage.ts",
     "./board-guide": "./src/features/guide/board-guide.ts",
     "./BoardCornerLinksLayer": "./src/features/board/BoardCornerLinksLayer.tsx",

@@ -1,0 +1,21 @@
+{
+  "name": "@meldrift/github-auth",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./server": "./src/server.ts"
+  },
+  "scripts": {
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@meldrift/session-cookie": "*"
+  },
+  "peerDependencies": {
+    "next": "^16"
+  },
+  "devDependencies": {
+    "vitest": "^5.1.2"
+  }
+}

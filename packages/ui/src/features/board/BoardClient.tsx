@@ -3,11 +3,12 @@
 import { useEffect, useMemo, useState } from "react";
 import type { BoardSnapshot } from "@meldrift/board-data/board-state";
 import BoardWorkspace, { type BoardWorkspaceProps } from "./BoardWorkspace";
-import { isNewBoardEntry, recordBoardEntry, type BoardGuide } from "../guide/board-guide";
+import { isNewBoardEntry, recordBoardEntry, type BoardGuide, type BoardOnboarding } from "../guide/board-guide";
 import { createTutorialSandboxSnapshot, type TutorialStepId } from "../guide/tutorial";
 
 type BoardClientProps = Omit<BoardWorkspaceProps, "help" | "tutorial"> & {
     guide?: BoardGuide;
+    onboarding?: BoardOnboarding;
 };
 
 type ResumePoint = {
@@ -16,11 +17,13 @@ type ResumePoint = {
 };
 
 // 일반 보드와 튜토리얼 샌드박스를 함께 마운트하지 않는다. 전역 단축키와 포털이 겹치기 때문이다.
-export default function BoardClient({ guide, ...workspace }: BoardClientProps) {
+export default function BoardClient({ guide, onboarding = "help", ...workspace }: BoardClientProps) {
     const { initialSnapshot, storage, renderMenu } = workspace;
     const boardId = initialSnapshot.board.boardId;
-    const [helpAutoOpen] = useState(() => guide !== undefined && isNewBoardEntry(guide, initialSnapshot));
-    const [tutorialStep, setTutorialStep] = useState<TutorialStepId | null>(null);
+    const [newEntry] = useState(() => guide !== undefined && isNewBoardEntry(guide, initialSnapshot));
+    const [tutorialStep, setTutorialStep] = useState<TutorialStepId | null>(() => {
+        return newEntry && onboarding === "tutorial" ? 1 : null;
+    });
     const [tutorialSnapshot] = useState(createTutorialSandboxSnapshot);
     const [resumePoint, setResumePoint] = useState<ResumePoint | null>(null);
 
@@ -59,7 +62,7 @@ export default function BoardClient({ guide, ...workspace }: BoardClientProps) {
             storage={resumed ? resumeStorage : storage}
             help={guide && {
                 guide,
-                autoOpen: helpAutoOpen && resumePoint === null,
+                autoOpen: newEntry && onboarding === "help" && resumePoint === null,
                 onStartTutorial: (currentSnapshot) => {
                     setResumePoint({ from: initialSnapshot, snapshot: currentSnapshot });
                     setTutorialStep(1);

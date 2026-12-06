@@ -34,7 +34,11 @@
 }
 
 .google-drive-mark {
-  background: url("../src/features/explorer/google-drive.png") center / contain no-repeat;
+  background: url("../src/features/google-drive/google-drive.png") center / contain no-repeat;
+}
+
+.github-mark {
+  background: url("../src/features/github/github-mark.svg") center / contain no-repeat;
 }
 
 @media (prefers-reduced-motion: reduce) {

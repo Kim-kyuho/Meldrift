@@ -8,10 +8,10 @@ import {
 import { defaultBoard } from "@meldrift/board-data/board-state";
 import { createBoardDatabase } from "@meldrift/board-data/browser-db/client";
 import { getShortcutKey } from "../../shared/shortcut-key";
-import ExplorerDialog from "./ExplorerDialog";
-import ExplorerTree, { type ExplorerTreeEntry } from "./ExplorerTree";
-import ExplorerWorkspace from "./ExplorerWorkspace";
-import { explorerActionTone as tone, explorerIconButton } from "./explorer-action-style";
+import ExplorerDialog from "../explorer/ExplorerDialog";
+import ExplorerTree, { type ExplorerMove, type ExplorerTreeEntry } from "../explorer/ExplorerTree";
+import ExplorerWorkspace from "../explorer/ExplorerWorkspace";
+import { explorerActionTone as tone, explorerIconButton } from "../explorer/explorer-action-style";
 import { driveFolderMimeType, type DriveFile } from "./drive-api";
 import { defaultDriveSort, sortDriveFiles, type DriveSort, type DriveSortBy, type DriveSortOrder } from "./drive-project";
 import { useDriveProject } from "./useDriveProject";
@@ -78,7 +78,7 @@ function writeStoredSort(sort: DriveSort) {
 }
 
 function makeTree(root: string, rootName: string, folders: Map<string, DriveFile[]>, sort: DriveSort) {
-    const entries = new Map<string, ExplorerTreeEntry>();
+    const entries = new Map<string, ExplorerTreeEntry<DriveFile>>();
     for (const files of folders.values()) {
         for (const file of files) {
             if (file.mimeType === driveFolderMimeType) {
@@ -245,6 +245,19 @@ export default function DriveExplorer({ homeHref, clientId, sessionEndpoint }: D
         return moved;
     }
 
+    // 트리의 루트 항목에는 Drive 파일이 없으므로 작업 폴더를 대상으로 쓴다.
+    const driveMove: ExplorerMove<DriveFile> | undefined = rootFile && {
+        canMove: (entry) => entry.file?.capabilities?.canMoveItemWithinDrive === true,
+        canDrop: (source, destination) => {
+            const parent = destination.file ?? rootFile;
+            return Boolean(source.file)
+                && parent.capabilities?.canAddChildren === true
+                && !source.file?.parents?.includes(parent.id)
+                && source.file?.id !== parent.id;
+        },
+        onMove: (source, destination) => moveItem(source.path, (destination.file ?? rootFile).id),
+    };
+
     async function submit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
         if (project.busy) {
@@ -356,14 +369,14 @@ export default function DriveExplorer({ homeHref, clientId, sessionEndpoint }: D
                 ) : (
                     <ExplorerTree
                         key={project.session.id}
+                        label="Markdown files"
                         data={tree}
-                        root={project.session.storage.root}
                         activePath={active?.file.id}
                         busy={actionsBlocked}
                         selectedPath={folderSelected ? project.folderId : active?.file.id}
                         onFolder={selectFolder}
                         onExpand={project.expandFolder}
-                        onMove={moveItem}
+                        move={driveMove}
                         onOpen={(entry) => {
                             void selectDocument(entry.file);
                         }}

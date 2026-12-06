@@ -3,6 +3,7 @@ import { getCurrentUser } from "@/features/auth/server/current-user";
 import { boardReadFilter } from "@/features/board-access/server/board-access";
 import { canManageBoard } from "@/features/board-access/board-permissions";
 import { getDb } from "@/lib/db";
+import { persistentGithubEnabled } from "@meldrift/github-auth/server";
 import { db_boards, db_boardPreviews } from "@/lib/db/schema";
 import { asc, eq, sql } from "drizzle-orm";
 
@@ -42,5 +43,6 @@ export default async function Home() {
     }));
     const initialUser = user ? { email: user.email, isApproved: user.isApproved, role: user.role } : null;
 
-    return <BoardList key={user ? `${user.id}:${user.role}:${user.isApproved}` : "guest"} boards={visibleBoards} initialUser={initialUser} />;
+    return <BoardList key={user ? `${user.id}:${user.role}:${user.isApproved}` : "guest"} boards={visibleBoards} initialUser={initialUser}
+        githubEnabled={persistentGithubEnabled()} />;
 }

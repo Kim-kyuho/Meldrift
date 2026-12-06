@@ -11,6 +11,9 @@ COPY packages/ai/package.json ./packages/ai/package.json
 COPY packages/core/package.json ./packages/core/package.json
 COPY packages/ui/package.json ./packages/ui/package.json
 COPY packages/board-data/package.json ./packages/board-data/package.json
+COPY packages/drive-auth/package.json ./packages/drive-auth/package.json
+COPY packages/github-auth/package.json ./packages/github-auth/package.json
+COPY packages/session-cookie/package.json ./packages/session-cookie/package.json
 RUN npm ci
 
 COPY . .

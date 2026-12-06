@@ -2,6 +2,7 @@
 
 import SharedBoardClient from "@meldrift/ui/BoardClient";
 import { useBoardLoad } from "./useBoardLoad";
+import { useBoardEntry } from "./useBoardEntry";
 import { freeBoardGuide } from "./board-guide";
 import { freeBoardStorage } from "./board-storage";
 import { useHostRoom } from "@/features/peer-live/useHostRoom";
@@ -12,8 +13,12 @@ import HostRoomPanel from "@/features/peer-live/HostRoomPanel";
 import StartRoomDialog from "@/features/peer-live/StartRoomDialog";
 import DraftDownload from "@/features/peer-live/DraftDownload";
 
-export default function BoardClient({ peerLiveEnabled = false }: { peerLiveEnabled?: boolean }) {
+export default function BoardClient({ peerLiveEnabled = false, githubEnabled = false }: {
+    peerLiveEnabled?: boolean;
+    githubEnabled?: boolean;
+}) {
     const { initialSnapshot, databaseError, ownsBoard } = useBoardLoad();
+    const entry = useBoardEntry(initialSnapshot);
     const host = useHostRoom();
     const editor = host.room?.editor;
     const live = usePeerEditor(editor);
@@ -33,7 +38,7 @@ export default function BoardClient({ peerLiveEnabled = false }: { peerLiveEnabl
         );
     }
 
-    if (!initialSnapshot) {
+    if (!initialSnapshot || entry === null || entry === "about") {
         return (
             <main className="flex min-h-screen w-full items-center justify-center bg-neutral-100 px-6 py-10 text-center">
                 <div className="w-full max-w-xl">
@@ -58,6 +63,7 @@ export default function BoardClient({ peerLiveEnabled = false }: { peerLiveEnabl
                 initialSnapshot={live?.initialBoard ?? host.returnedBoard ?? initialSnapshot}
                 storage={liveStorage?.storage ?? freeBoardStorage}
                 guide={live ? undefined : freeBoardGuide}
+                onboarding={entry}
                 menuTitle="Free Board"
                 canEdit={ownsBoard && (!live || live.collaboration.canEdit)}
                 permissionMessage={live?.collaboration.lastError || "This board is open for editing in another tab."}
@@ -68,7 +74,7 @@ export default function BoardClient({ peerLiveEnabled = false }: { peerLiveEnabl
                     label: live ? "Manage collaboration" : "Start collaboration",
                     open: host.manage,
                 } : undefined}
-                renderMenu={(menu) => <BoardMenu {...menu} showExplorer />}
+                renderMenu={(menu) => <BoardMenu {...menu} showExplorer showGithub={githubEnabled} />}
             />
             {host.startFrom && <StartRoomDialog onStart={host.start} onClose={host.cancelStart} />}
             {host.room && <HostRoomPanel room={host.room} open={host.panelOpen} setOpen={host.setPanelOpen} onFinish={host.finish} />}

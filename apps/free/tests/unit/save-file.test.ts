@@ -24,7 +24,7 @@ describe("브라우저 SQLite 보드 스냅샷", () => {
             x: 0, y: 0, z: 1, width: 400, height: 300,
         });
 
-        expect(() => parseBoardSnapshot(snapshot)).toThrow(/invalid Meldrift Free Edition data/i);
+        expect(() => parseBoardSnapshot(snapshot)).toThrow(/invalid Meldrift Free Board data/i);
     });
 
     it("압축된 로컬 이미지 바이트를 허용한다", () => {

@@ -1,6 +1,6 @@
 # Keyboard Shortcuts
 
-All available keyboard shortcuts in **Meldrift Free Edition** are listed below.
+All available keyboard shortcuts on the **Meldrift Free Board** are listed below.
 
 > Canvas shortcuts (`1`, `2`, `m`, `i`, `t`, `d`, `Shift + ,`, `Shift + .`) are active only when no card editor, text input, menu, or modal dialog is focused.
 >

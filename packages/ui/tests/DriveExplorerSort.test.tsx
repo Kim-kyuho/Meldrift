@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { driveFolderMimeType, type DriveFile } from "../src/features/explorer/drive-api";
-import DriveExplorer from "../src/features/explorer/DriveExplorer";
+import { driveFolderMimeType, type DriveFile } from "../src/features/google-drive/drive-api";
+import DriveExplorer from "../src/features/google-drive/DriveExplorer";
 
 const rootFile: DriveFile = {
     id: "root",
@@ -33,7 +33,7 @@ vi.mock("@meldrift/board-data/browser-db/client", () => ({
     }),
 }));
 
-vi.mock("../src/features/explorer/useDriveProject", () => ({
+vi.mock("../src/features/google-drive/useDriveProject", () => ({
     useDriveProject: (...args: unknown[]) => mockProject(...args),
 }));
 

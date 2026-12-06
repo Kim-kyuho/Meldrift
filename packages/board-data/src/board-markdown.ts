@@ -4,6 +4,12 @@ import type { BoardSnapshot } from "@meldrift/board-data/board-state";
 import { sortMemosByOrder } from "@meldrift/core/memo-order";
 import { tableSourceToMarkdown, type TableSource } from "@meldrift/core/table-card";
 
+export const screenshotFolder = "screenshot";
+
+export function boardMarkdownImagePath(imageId: number) {
+    return `${screenshotFolder}/image-${imageId}.png`;
+}
+
 export type BoardMarkdownImageAsset = {
     path: string;
     data: Uint8Array;
@@ -52,6 +58,23 @@ export type BoardDocumentSection = {
     attachments: BoardDocumentAttachment[];
 };
 
+export type BoardAttachmentContent =
+    | { kind: "table"; source: TableSource }
+    | { kind: "mermaid"; source: string }
+    | { kind: "image"; label: string | null; assetPath: string | null; url: string };
+
+export type MarkdownSourceSection = {
+    source: string;
+    fingerprint: string | null;
+};
+
+export type MarkdownSource = {
+    sections: MarkdownSourceSection[];
+    eol: "\n" | "\r\n";
+    bom: boolean;
+    finalNewline: boolean;
+};
+
 export type BoardCompiledDocument = BoardMarkdownDocument & {
     sections: BoardDocumentSection[];
     unlinkedCardCount: number;
@@ -71,6 +94,14 @@ type BoardCard = {
     attachment: BoardDocumentAttachment;
 };
 
+function trimTrailingNewlines(text: string) {
+    let end = text.length;
+    while (end > 0 && text[end - 1] === "\n") {
+        end -= 1;
+    }
+    return text.slice(0, end);
+}
+
 const turndown = new TurndownService({
     headingStyle: "atx",
     bulletListMarker: "-",
@@ -82,9 +113,39 @@ turndown.addRule("strikethrough", {
     replacement: (content) => `~~${content}~~`,
 });
 
+turndown.addRule("listItem", {
+    filter: "li",
+    replacement: (content, node, options) => {
+        const parent = node.parentNode as HTMLElement;
+        let marker = `${options.bulletListMarker} `;
+        if (parent.nodeName === "OL") {
+            const start = parent.getAttribute("start");
+            const index = Array.prototype.indexOf.call(parent.children, node);
+            marker = `${start ? Number(start) + index : index + 1}. `;
+        }
+
+        const endsWithParagraph = /\n$/.test(content);
+        const body = trimTrailingNewlines(content.replace(/^\n+/, "")) + (endsWithParagraph ? "\n" : "");
+        const indented = body.replace(/\n(?=.)/g, `\n${" ".repeat(marker.length)}`);
+        return `${marker}${indented}${node.nextSibling ? "\n" : ""}`;
+    },
+});
+
+// 마크다운 엔진은 이미지 문법을 변환하지 않아 메모 글자로 남는다. 그대로 써야 다시 가져올 때 이미지 줄로 읽힌다.
+const imageSyntaxPattern = /!\[[^\]\n]*\]\([^)\s]*\)/g;
+const escapeText = TurndownService.prototype.escape.bind(turndown);
+turndown.escape = (text: string) => {
+    const images: string[] = [];
+    const masked = text.replace(imageSyntaxPattern, (image) => {
+        images.push(image);
+        return `\uE000${images.length - 1}\uE001`;
+    });
+    return escapeText(masked).replace(/\uE000(\d+)\uE001/g, (_, index: string) => images[Number(index)]);
+};
+
 const escapeImageLabel = (label: string) => label.replaceAll("[", "\\[").replaceAll("]", "\\]");
 
-function renderAttachmentMarkdown(attachment: BoardDocumentAttachment, imagePaths?: ReadonlyMap<string, string>) {
+export function renderAttachmentMarkdown(attachment: BoardAttachmentContent, imagePaths?: ReadonlyMap<string, string>) {
     if (attachment.kind === "image") {
         const src = attachment.assetPath
             ? imagePaths?.get(attachment.assetPath) ?? attachment.assetPath
@@ -106,7 +167,7 @@ export function buildBoardDocumentSections(snapshot: BoardSnapshot): {
         ...snapshot.images.map((image) => {
             const imageAsset = image.data && image.mimeType
                 ? {
-                    path: `images/image-${image.imageId}.png`,
+                    path: boardMarkdownImagePath(image.imageId),
                     data: image.data,
                     mimeType: image.mimeType,
                 }
@@ -231,20 +292,78 @@ export function compileBoardMarkdown(snapshot: BoardSnapshot) {
     return compileBoardMarkdownDocument(snapshot).markdown;
 }
 
-export function renderBoardMarkdownSections(sections: BoardDocumentSection[], imagePaths?: ReadonlyMap<string, string>) {
-    const markdownParts: string[] = [];
+function renderSectionMarkdown(html: string, attachments: string[]) {
+    return [turndown.turndown(html).trim(), ...attachments].filter(Boolean).join("\n\n");
+}
 
-    sections.forEach((section) => {
-        const memoMarkdown = turndown.turndown(section.html).trim();
-        if (memoMarkdown) {
-            markdownParts.push(memoMarkdown);
+export function renderBoardMarkdownSections(sections: BoardDocumentSection[], imagePaths?: ReadonlyMap<string, string>) {
+    return sections
+        .map((section) => {
+            const attachments = section.attachments.map((attachment) => renderAttachmentMarkdown(attachment, imagePaths));
+            return renderSectionMarkdown(section.html, attachments);
+        })
+        .filter(Boolean)
+        .join("\n\n");
+}
+
+/** 메모 HTML과 첨부의 마크다운이 같으면 같은 섹션으로 본다. 가져올 때와 내보낼 때 같은 값을 만든다. */
+export function sectionFingerprint(html: string, attachments: string[]) {
+    return [html, ...attachments].join("\u0000");
+}
+
+function separateBlock(text: string) {
+    if (!text || text.endsWith("\n\n")) {
+        return text;
+    }
+    return text.endsWith("\n") ? `${text}\n` : `${text}\n\n`;
+}
+
+/**
+ * 가져온 원문을 기준으로 마크다운을 쓴다. 내용이 바뀌지 않은 섹션은 원문 조각을 그대로 쓰고, 바뀐 섹션만 다시 만든다.
+ * 원래 이어져 있던 조각끼리는 그대로 붙이고, 그 밖에는 빈 줄로 나눈다. 줄 끝과 BOM은 원래 파일을 따른다.
+ */
+export function renderBoardMarkdownWithSource(
+    sections: BoardDocumentSection[],
+    source: MarkdownSource,
+    imagePaths?: ReadonlyMap<string, string>,
+) {
+    const unused = new Map<string, number[]>();
+    source.sections.forEach((section, index) => {
+        if (section.fingerprint !== null) {
+            unused.set(section.fingerprint, [...unused.get(section.fingerprint) ?? [], index]);
         }
-        section.attachments.forEach((attachment) => {
-            markdownParts.push(renderAttachmentMarkdown(attachment, imagePaths));
-        });
     });
 
-    return markdownParts.filter(Boolean).join("\n\n");
+    let text = "";
+    let previousIndex: number | null = null;
+    for (const section of sections) {
+        const attachments = section.attachments.map((attachment) => renderAttachmentMarkdown(attachment, imagePaths));
+        const index = unused.get(sectionFingerprint(section.html, attachments))?.shift();
+        if (index !== undefined) {
+            if (previousIndex === null || index !== previousIndex + 1) {
+                text = separateBlock(text);
+            }
+            text += source.sections[index].source;
+            previousIndex = index;
+            continue;
+        }
+
+        const rendered = renderSectionMarkdown(section.html, attachments);
+        if (rendered) {
+            text = `${separateBlock(text)}${rendered}\n`;
+            previousIndex = null;
+        }
+    }
+
+    if (previousIndex === null || previousIndex !== source.sections.length - 1) {
+        text = trimTrailingNewlines(text);
+        if (text && source.finalNewline) {
+            text += "\n";
+        }
+    }
+
+    const withEol = source.eol === "\n" ? text : text.replaceAll("\n", source.eol);
+    return source.bom ? `\uFEFF${withEol}` : withEol;
 }
 
 export function compileBoardMarkdownDocument(snapshot: BoardSnapshot): BoardCompiledDocument {

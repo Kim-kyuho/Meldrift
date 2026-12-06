@@ -2,10 +2,11 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowUpRight, BookOpen, ExternalLink, Mail } from "lucide-react";
+import { tutorialEntryHref } from "@/features/board/board-entry";
 
 export const metadata: Metadata = {
     title: "About Meldrift",
-    description: "Meldrift is a canvas-based Markdown compiler with optional Google Drive access.",
+    description: "Meldrift is a spatial Markdown compiler. Organize Markdown on a canvas and compile it back into a single document, with optional GitHub and Google Drive integration.",
     alternates: { canonical: "https://meldrift.com/about" },
 };
 
@@ -17,11 +18,11 @@ export default function AboutPage() {
         <div className="min-h-dvh bg-white text-neutral-900">
             <header className="border-b border-neutral-200">
                 <div className="mx-auto flex max-w-3xl items-center justify-between gap-4 px-5 py-3 sm:px-8">
-                    <Link href="/" aria-label="Meldrift home" className="inline-flex shrink-0 items-center gap-2 rounded-md font-semibold">
+                    <Link href={tutorialEntryHref} aria-label="Meldrift home" className="inline-flex shrink-0 items-center gap-2 rounded-md font-semibold">
                         <Image src="/meldrift-mascot.png" width={32} height={32} alt="" />
                         Meldrift
                     </Link>
-                    <Link href="/" className="inline-flex items-center gap-1.5 rounded-md border border-sky-200 px-2.5 py-1.5 text-sm font-medium text-sky-800 hover:bg-sky-50">
+                    <Link href={tutorialEntryHref} className="inline-flex items-center gap-1.5 rounded-md border border-sky-200 px-2.5 py-1.5 text-sm font-medium text-sky-800 hover:bg-sky-50">
                         Open Meldrift
                         <ArrowUpRight aria-hidden="true" className="size-4 shrink-0" />
                     </Link>
@@ -29,22 +30,78 @@ export default function AboutPage() {
             </header>
             <main className="mx-auto max-w-3xl px-5 py-8 sm:px-8 sm:py-12">
                 <h1 className="text-3xl font-bold sm:text-4xl">Meldrift</h1>
-                <p className="mt-5 text-base leading-7 text-neutral-700">
-                    Meldrift is a canvas-based Markdown compiler. Arrange memos, images, tables, and Mermaid diagrams on a board
-                    and compile them into a single Markdown document. The Free board works without an account and saves its data
-                    in your browser.
-                </p>
-                <section className="mt-8 space-y-3 text-sm leading-7 text-neutral-700" aria-labelledby="drive-access">
-                    <h2 id="drive-access" className="text-lg font-bold text-neutral-900">Google Drive access</h2>
+                <div className="mt-5 space-y-3 text-base leading-7 text-neutral-700">
+                    <p>Meldrift is a spatial Markdown compiler that brings structure to your Markdown workflow.</p>
                     <p>
-                        Google Drive is optional. Connecting it lets you create, open, rename, and edit Markdown documents in a
-                        Meldrift folder in your own Drive, or move a document you select to Drive Trash.
+                        Instead of working with a Markdown document as a single, continuous page, Meldrift lets you organize its
+                        content across an interactive canvas. You can write, edit, rearrange, and review individual sections
+                        independently while maintaining the structure of a unified Markdown document.
                     </p>
+                </div>
+                <Image
+                    src="/about/meldrift-board.png"
+                    width={1920}
+                    height={1002}
+                    sizes="(min-width: 768px) 704px, 100vw"
+                    alt="A Meldrift board with memo, image, table, and diagram cards beside the compiled document in the Markdown Editor"
+                    className="mt-8 h-auto w-full rounded-lg border border-neutral-200"
+                />
+                <section className="mt-8 space-y-3 text-sm leading-7 text-neutral-700" aria-labelledby="how-it-works">
+                    <h2 id="how-it-works" className="text-lg font-bold text-neutral-900">How it works</h2>
+                    <p>Meldrift transforms Markdown documents into spatial boards and compiles those boards back into Markdown.</p>
+                    <ul className="list-disc space-y-2 pl-5">
+                        <li>
+                            <strong className="text-neutral-900">Spatial workspace.</strong> Open an existing Markdown document or start with an
+                            empty canvas. Document sections are distributed across the canvas, allowing you to explore,
+                            organize, and edit your content visually.
+                        </li>
+                        <li>
+                            <strong className="text-neutral-900">Four card types.</strong> Build your document using memo, image, table, and
+                            Mermaid diagram cards. Memos define document sections, while associated images, tables, and
+                            diagrams become part of those sections.
+                        </li>
+                        <li>
+                            <strong className="text-neutral-900">Flexible organization.</strong> Move and resize memos freely; their position on
+                            the canvas does not change the document order. Images, tables, and diagrams belong to the memo
+                            they are attached to.
+                        </li>
+                        <li>
+                            <strong className="text-neutral-900">Local storage and external integrations.</strong> Meldrift Free requires no
+                            account and stores your work directly in your browser. You can also connect GitHub or Google
+                            Drive to work with Markdown documents stored externally.
+                        </li>
+                    </ul>
+                </section>
+                <section className="mt-8 space-y-3 text-sm leading-7 text-neutral-700" aria-labelledby="canvas-to-markdown">
+                    <h2 id="canvas-to-markdown" className="text-lg font-bold text-neutral-900">From canvas to Markdown</h2>
+                    <p>Meldrift separates the way you organize your ideas from the way your final document is structured.</p>
+                    <ul className="list-disc space-y-2 pl-5">
+                        <li>
+                            <strong className="text-neutral-900">Compilation.</strong> Each memo and its associated cards are compiled into a
+                            document section. All sections are combined into a single Markdown document.
+                        </li>
+                        <li>
+                            <strong className="text-neutral-900">Document ordering.</strong> Sections follow the memo order rather than their
+                            physical positions on the canvas. You can change the document sequence using Reorder Memos
+                            without rearranging your workspace.
+                        </li>
+                        <li>
+                            <strong className="text-neutral-900">Bidirectional editing.</strong> Review and edit the compiled document section by
+                            section in the Markdown Editor, then apply your changes back to the canvas.
+                        </li>
+                        <li>
+                            <strong className="text-neutral-900">Download.</strong> Download your document as a ZIP archive containing the
+                            Markdown file and its associated image assets.
+                        </li>
+                    </ul>
+                </section>
+                <section className="mt-8 space-y-3 text-sm leading-7 text-neutral-700" aria-labelledby="why-meldrift">
+                    <h2 id="why-meldrift" className="text-lg font-bold text-neutral-900">Why Meldrift?</h2>
                     <p>
-                        Meldrift requests the <code>drive.file</code> permission so it can read and save the files used by Drive
-                        Explorer, including associated images and canvas files. It does not request access to your entire Drive.
-                        Files are saved when you choose to save, and you can disconnect Drive from Meldrift.
+                        Traditional Markdown editors organize content linearly. Meldrift gives you the freedom to work
+                        spatially while preserving the structure and portability of Markdown.
                     </p>
+                    <p className="font-semibold text-neutral-900">Your workspace is a canvas. Your output is Markdown.</p>
                 </section>
                 <section className="mt-8" aria-labelledby="contact">
                     <h2 id="contact" className="mb-2 text-lg font-bold">Contact</h2>

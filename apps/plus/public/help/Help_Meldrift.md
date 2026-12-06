@@ -25,7 +25,7 @@ flowchart LR
 | Card | Purpose | How to Create | Compiled Markdown Output |
 | --- | --- | --- | --- |
 | **Memo** | Rich Markdown notes & document sections | Memo button or `m` | Ordered headings & body sections |
-| **Image** | Visual screenshots & diagrams | Camera button, `i`, or drag & drop | Embedded asset (`./images/...` in ZIP) |
+| **Image** | Visual screenshots & diagrams | Camera button, `i`, or drag & drop | Embedded asset (`./screenshot/...` in ZIP) |
 | **Table** | Structured grids & comparisons. Cells format inline Markdown such as **bold**, `code` and links as you type, like a Memo | Table button or `t` | GitHub-Flavored Markdown table |
 | **Mermaid** | Flowcharts, sequences & architecture | Mermaid button or `d` | Fenced `mermaid` code block |
 
@@ -45,13 +45,25 @@ The dashed connector starts at the Memo corner, bends at right angles, and ends 
 
 ![Meldrift board and Markdown Editor](/plus/help/readme.png)
 
-Open the top-right **`...`** menu to use **Reorder Memos** (change section order `#1`, `#2`, ...) and **Markdown Editor** (edit and download `.md` or `.zip` with images).
+Open the top-right **`...`** menu to use **Reorder Memos** (change section order `#1`, `#2`, ...) and **Markdown Editor** (edit the document and download it as a `.zip` with the `.md` file and its `screenshot` folder).
 
-> **Interactive Tutorial:** Closing this Help window opens **`Tutorial`**, **`Help`**, and **`Close (Esc)`** at the top of the canvas. Try **Tutorial** anytime to walk through every feature in an isolated sandbox without affecting your board.
+> **Interactive Tutorial:** Closing this Help window opens **`Tutorial`** and **`Close (Esc)`** at the top of the canvas. Try **Tutorial** anytime to walk through every feature in an isolated sandbox without affecting your board. Reopen Help with the **`?`** button below the **`...`** menu or with `Ctrl`/`⌘` + `Shift` + `P`.
 
 ## Meldrift+ Storage
 
 With Meldrift+, your boards are saved to your account and synced to the server. Edits are kept in this browser first and sent to the server a few seconds later, so you can open the same board on other devices. Use **Export** in the **`...`** menu to save a `.sqlite` backup at any time.
+
+## Connections: GitHub & Google Drive
+
+Use **Connect Google Drive** or **Connect GitHub** at the top of the board list to work with Markdown files stored outside your browser. Each connection opens an explorer on the left where you pick a Markdown file to open as a board.
+
+| Connection | What you can do | How changes are saved |
+| --- | --- | --- |
+| **Google Drive** | Create, open, rename, and edit Markdown documents in your Drive, and move documents to Drive Trash | Choose **Save to Google Drive** in the **`...`** menu or press `Ctrl`/`⌘` + `S` |
+| **GitHub** | Browse repository files, open any `.md` file as a board, create, rename, or delete Markdown files, and switch or create branches | Review the diff and **Commit**. Until then, changes stay in this browser |
+
+- **Google Drive** asks only for the `drive.file` permission, so Meldrift can reach only the files it creates or that you open with it. Images are saved in a `screenshot` folder next to the document.
+- **GitHub** works on repositories where the Meldrift GitHub App is installed. Sections you did not edit keep their original text. Board layouts are committed to `meldrift/canvases/` and images to `screenshot/`. When you commit, images you removed from the board are listed for deletion from `screenshot/`.
 
 ## Syntax References
 

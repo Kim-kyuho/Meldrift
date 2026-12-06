@@ -1,10 +1,11 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { X } from "lucide-react";
 
-export default function ExplorerDialog({ title, onClose, children }: {
+export default function ExplorerDialog({ title, onClose, children, wide = false }: {
     title: string;
     onClose: () => void;
     children: ReactNode;
+    wide?: boolean;
 }) {
     const dialog = useRef<HTMLDialogElement>(null);
     useEffect(() => {
@@ -21,7 +22,7 @@ export default function ExplorerDialog({ title, onClose, children }: {
                 event.preventDefault();
                 onClose();
             }}
-            className="m-auto max-h-[90dvh] w-[min(42rem,calc(100%-2rem))] overflow-auto rounded-lg border border-neutral-200 bg-white text-neutral-900 shadow-xl backdrop:bg-neutral-950/35"
+            className={`m-auto max-h-[90dvh] ${wide ? "w-[min(72rem,calc(100%-2rem))]" : "w-[min(42rem,calc(100%-2rem))]"} overflow-auto rounded-lg border border-neutral-200 bg-white text-neutral-900 shadow-xl backdrop:bg-neutral-950/35`}
         >
             <div className="flex min-w-0 items-center justify-between gap-3 border-b border-neutral-200 px-4 py-2.5">
                 <h2 className="truncate text-sm font-semibold" title={title}>{title}</h2>

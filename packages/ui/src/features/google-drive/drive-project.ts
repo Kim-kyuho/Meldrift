@@ -1,10 +1,16 @@
-import { buildBoardDocumentSections, renderBoardMarkdownSections } from "@meldrift/board-data/board-markdown";
+import {
+    boardMarkdownImagePath,
+    buildBoardDocumentSections,
+    renderBoardMarkdownSections,
+    screenshotFolder,
+} from "@meldrift/board-data/board-markdown";
 import { importMarkdownToBoard, maxMarkdownImportBytes } from "@meldrift/board-data/board-markdown-import";
 import { createEmptyBoardSnapshot, parseBoardSnapshot, type BoardSnapshot } from "@meldrift/board-data/board-state";
 import type { BoardDatabaseClient } from "@meldrift/board-data/browser-db/client";
 import { isSupportedImageMimeType, maxStoredImageBytes, type SupportedImageMimeType } from "@meldrift/board-data/image-file";
 import { DriveError, driveFolderMimeType, driveParent, driveProperty, type DriveClient, type DriveFile } from "./drive-api";
 import type { DriveDraft } from "./drive-drafts";
+import { normalizeExplorerName } from "../explorer/explorer-name";
 
 export const markdownMimeType = "text/markdown";
 export const isDriveMarkdown = (file: DriveFile) => /\.(md|markdown)$/i.test(file.name)
@@ -16,7 +22,7 @@ const extensions: Record<SupportedImageMimeType, string> = {
     "image/png": "png",
     "image/webp": "webp",
 };
-const linkedImagePattern = /\]\(\.\/image\/(image-([a-zA-Z0-9_-]{1,96})\.(?:jpg|png|webp))\)/g;
+const linkedImagePattern = new RegExp(String.raw`\]\(\./${screenshotFolder}/(image-([a-zA-Z0-9_-]{1,96})\.(?:jpg|png|webp))\)`, "g");
 const directoryQuery = `mimeType = '${driveFolderMimeType}'`;
 
 type Codec = Pick<BoardDatabaseClient, "encode" | "decode">;
@@ -213,12 +219,7 @@ export async function openDriveDocument(
 }
 
 export function normalizeDriveName(value: string, markdown: boolean) {
-    const name = value.trim();
-    if (!name || name === "." || name === ".." || /[/\\\u0000-\u001f]/u.test(name)
-        || (!markdown && [".meldrift", "image"].includes(name.toLowerCase()))) {
-        throw new Error("Enter a valid file or folder name.");
-    }
-    return markdown && !/\.(md|markdown)$/i.test(name) ? `${name}.md` : name;
+    return normalizeExplorerName(value, markdown, [".meldrift", screenshotFolder]);
 }
 
 export async function createDriveEntry(client: DriveClient, parent: string, name: string, markdown: boolean) {
@@ -293,9 +294,9 @@ async function copyDocumentImages(
         throw new Error("The Drive image folder is missing.");
     }
     const fromFiles = await client.list(driveParent(source.id));
-    const target = await directory(client, "image", destination, "images");
-    if (target.name !== "image") {
-        throw new Error("The destination image folder must be named image.");
+    const target = await directory(client, screenshotFolder, destination, "images");
+    if (target.name !== screenshotFolder) {
+        throw new Error(`The destination image folder must be named ${screenshotFolder}.`);
     }
     const toFiles = await client.list(driveParent(target.id));
 
@@ -380,9 +381,9 @@ async function pushImages(client: DriveClient, parentId: string, snapshot: Board
         return paths;
     }
 
-    const folder = await directory(client, "image", parentId, "images");
-    if (folder.name !== "image") {
-        throw new Error("The Drive image folder was renamed. Restore its name to image before saving.");
+    const folder = await directory(client, screenshotFolder, parentId, "images");
+    if (folder.name !== screenshotFolder) {
+        throw new Error(`The Drive image folder was renamed. Restore its name to ${screenshotFolder} before saving.`);
     }
 
     const files = await client.list(driveParent(folder.id));
@@ -412,7 +413,7 @@ async function pushImages(client: DriveClient, parentId: string, snapshot: Board
         if (await storedDigest(client, file, maxStoredImageBytes) !== checksum || file.name !== name) {
             throw new Error("An image changed on Drive.");
         }
-        paths.set(`./images/image-${image.imageId}.png`, `./image/${name}`);
+        paths.set(`./${boardMarkdownImagePath(image.imageId)}`, `./${screenshotFolder}/${name}`);
     }
     return paths;
 }

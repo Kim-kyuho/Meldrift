@@ -125,7 +125,7 @@ describe("importMarkdownToBoard", () => {
 
         const { snapshot, stats, droppedSections } = importMarkdownToBoard(md, defaultBoard);
         expect(droppedSections).toBe(0);
-        expect(stats).toEqual({ memos: 2, tables: 1, mermaids: 1 });
+        expect(stats).toEqual({ memos: 2, tables: 1, mermaids: 1, images: 0 });
         expect(snapshot.memos.map((m) => m.sortOrder)).toEqual([1, 2]);
 
         const links = resolveMemoCornerLinks(snapshot.memos, [

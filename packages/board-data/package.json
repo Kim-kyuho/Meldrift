@@ -9,6 +9,7 @@
     "./board-markdown": "./src/board-markdown.ts",
     "./board-markdown-draft": "./src/board-markdown-draft.ts",
     "./board-markdown-import": "./src/board-markdown-import.ts",
+    "./board-canvas-json": "./src/board-canvas-json.ts",
     "./browser-db/client": "./src/browser-db/client.ts",
     "./browser-db/protocol": "./src/browser-db/protocol.ts",
     "./sqlite-codec": "./src/sqlite-codec.ts",

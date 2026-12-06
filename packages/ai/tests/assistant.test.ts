@@ -30,7 +30,7 @@ import {
 } from "../src/assistant";
 
 const product: AssistantProduct = {
-    intro: ["Meldrift Free Edition이다.", "브라우저 저장소만 쓴다."],
+    intro: ["Meldrift Free Board다.", "브라우저 저장소만 쓴다."],
     imageRules: ["- 그림은 만들지 못한다고 답한다."],
     usageRules: ["- 사용법은 도움말 모달을 안내한다."],
     guide: "사용법 본문",
@@ -131,7 +131,7 @@ describe("createAssistantSystemPrompt 동작", () => {
     it("제품마다 다른 조각을 그대로 끼워 넣는다", () => {
         const prompt = createAssistantSystemPrompt(product);
 
-        expect(prompt).toContain("Meldrift Free Edition이다.");
+        expect(prompt).toContain("Meldrift Free Board다.");
         expect(prompt).toContain("브라우저 저장소만 쓴다.");
         expect(prompt).toContain("- 그림은 만들지 못한다고 답한다.");
         expect(prompt).toContain("- 사용법은 도움말 모달을 안내한다.");
@@ -141,7 +141,7 @@ describe("createAssistantSystemPrompt 동작", () => {
     it("제품 소개를 맨 앞에, 사용법 본문을 맨 뒤에 둔다", () => {
         const lines = createAssistantSystemPrompt(product).split("\n");
 
-        expect(lines[0]).toBe("Meldrift Free Edition이다.");
+        expect(lines[0]).toBe("Meldrift Free Board다.");
         expect(lines.at(-1)).toBe("사용법 본문");
     });
 

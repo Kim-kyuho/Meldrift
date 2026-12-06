@@ -80,9 +80,9 @@ describe("useBoardMarkdown 동작", () => {
         }];
 
         const { result, unmount } = renderHook(() => useBoardMarkdown(snapshot));
-        expect(result.current.markdown).toContain("![Local](./images/image-1.png)");
+        expect(result.current.markdown).toContain("![Local](./screenshot/image-1.png)");
         await waitFor(() => expect(result.current.loading).toBe(false));
-        expect(result.current.previewImageUrls["./images/image-1.png"]).toBe("blob:test-1");
+        expect(result.current.previewImageUrls["./screenshot/image-1.png"]).toBe("blob:test-1");
         expect(createObjectURL).toHaveBeenCalledWith(expect.objectContaining({ type: "image/png" }));
 
         unmount();
@@ -109,7 +109,7 @@ describe("useBoardMarkdown 동작", () => {
         };
         rerender(edited);
         expect(result.current.loading).toBe(false);
-        expect(result.current.previewImageUrls["./images/image--1.png"]).toBe("blob:test-1");
+        expect(result.current.previewImageUrls["./screenshot/image--1.png"]).toBe("blob:test-1");
 
         const applied = {
             ...edited,
@@ -117,7 +117,7 @@ describe("useBoardMarkdown 동작", () => {
         };
         rerender(applied);
         expect(result.current.loading).toBe(false);
-        expect(result.current.previewImageUrls).toEqual({ "./images/image-1.png": "blob:test-1" });
+        expect(result.current.previewImageUrls).toEqual({ "./screenshot/image-1.png": "blob:test-1" });
         expect(createObjectURL).toHaveBeenCalledTimes(1);
         expect(revokeObjectURL).not.toHaveBeenCalled();
 
@@ -165,8 +165,8 @@ describe("useBoardMarkdown 동작", () => {
         expect(archiveBlob.type).toBe("application/zip");
         const archive = unzipSync(new Uint8Array(await archiveBlob.arrayBuffer()));
         expect(strFromU8(archive["board-1.md"]))
-            .toContain("![Saved image](./images/image-4.png)");
-        expect(archive["images/image-4.png"]).toEqual(new Uint8Array([137, 80, 78, 71]));
+            .toContain("![Saved image](./screenshot/image-4.png)");
+        expect(archive["screenshot/image-4.png"]).toEqual(new Uint8Array([137, 80, 78, 71]));
         expect(downloadName).toBe("meldrift-board-1.zip");
         expect(revokeObjectURL).toHaveBeenCalledWith("blob:test-2");
     });
