@@ -94,6 +94,14 @@ type BoardCard = {
     attachment: BoardDocumentAttachment;
 };
 
+function trimTrailingNewlines(text: string) {
+    let end = text.length;
+    while (end > 0 && text[end - 1] === "\n") {
+        end -= 1;
+    }
+    return text.slice(0, end);
+}
+
 const turndown = new TurndownService({
     headingStyle: "atx",
     bulletListMarker: "-",
@@ -117,7 +125,7 @@ turndown.addRule("listItem", {
         }
 
         const endsWithParagraph = /\n$/.test(content);
-        const body = content.replace(/^\n+/, "").replace(/\n+$/, "") + (endsWithParagraph ? "\n" : "");
+        const body = trimTrailingNewlines(content.replace(/^\n+/, "")) + (endsWithParagraph ? "\n" : "");
         const indented = body.replace(/\n(?=.)/g, `\n${" ".repeat(marker.length)}`);
         return `${marker}${indented}${node.nextSibling ? "\n" : ""}`;
     },
@@ -348,7 +356,7 @@ export function renderBoardMarkdownWithSource(
     }
 
     if (previousIndex === null || previousIndex !== source.sections.length - 1) {
-        text = text.replace(/\n+$/, "");
+        text = trimTrailingNewlines(text);
         if (text && source.finalNewline) {
             text += "\n";
         }
