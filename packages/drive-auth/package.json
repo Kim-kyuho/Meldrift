@@ -13,7 +13,7 @@
     "@meldrift/session-cookie": "*"
   },
   "peerDependencies": {
-    "next": "^16"
+    "next": "^16.5.0"
   },
   "devDependencies": {
     "vitest": "^5.1.2"
