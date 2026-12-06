@@ -29,7 +29,7 @@ export default function LegalPage({ title, intro, children }: {
                     <h1 id="legal-title" className="text-3xl font-bold sm:text-4xl">{title}</h1>
                     <p className="mt-2 text-sm text-neutral-600">Last updated <time dateTime="2026-11-30">November 30, 2026</time></p>
                     <p className="mt-5 text-base leading-7 text-neutral-700">{intro}</p>
-                    <div className="mt-8 space-y-7 text-sm leading-7 text-neutral-700 [&_a]:break-words [&_a]:font-medium [&_a]:text-sky-800 [&_a]:underline [&_a]:underline-offset-3 [&_h2]:mb-2 [&_h2]:text-lg [&_h2]:font-bold [&_h2]:text-neutral-900 [&_li+li]:mt-1 [&_p+p]:mt-3 [&_ul]:ml-5 [&_ul]:list-disc">
+                    <div className="mt-8 space-y-7 text-sm leading-7 text-neutral-700 [&_a]:wrap-break-word [&_a]:font-medium [&_a]:text-sky-800 [&_a]:underline [&_a]:underline-offset-3 [&_h2]:mb-2 [&_h2]:text-lg [&_h2]:font-bold [&_h2]:text-neutral-900 [&_li+li]:mt-1 [&_p+p]:mt-3 [&_ul]:ml-5 [&_ul]:list-disc">
                         {children}
                     </div>
                 </article>

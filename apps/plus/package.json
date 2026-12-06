@@ -34,6 +34,7 @@
     "@meldrift/github-auth": "*",
     "@meldrift/ui": "*",
     "@neondatabase/serverless": "^1.2.1",
+    "@sqlite.org/sqlite-wasm": "3.50.4-build1",
     "@vercel/analytics": "^2.0.1",
     "cloudinary": "^2.11.0",
     "drizzle-orm": "^0.45.4",

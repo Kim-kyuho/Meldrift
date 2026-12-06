@@ -14,7 +14,7 @@ export default function ExplorerWorkspace({ active, canvasKey, locked, sidebarHi
     driveSave?: BoardMenuProps["driveSave"];
 }) {
     return (
-        <div className="min-w-0 flex-1 [contain:layout]" inert={locked}>
+        <div className="min-w-0 flex-1 contain-[layout]" inert={locked}>
             {active ? (
                 <BoardWorkspace
                     key={canvasKey}

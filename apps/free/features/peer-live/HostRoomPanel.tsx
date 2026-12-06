@@ -63,7 +63,7 @@ export default function HostRoomPanel({ room, open, setOpen, onFinish }: {
                             {view.seats.map((seat) => (
                                 <li key={seat.participantId} className="rounded-lg bg-neutral-100 p-2 text-sm">
                                     <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-                                        <p className="break-words font-semibold">{seat.name}</p>
+                                        <p className="wrap-break-word font-semibold">{seat.name}</p>
                                         {seat.state === "pending" && (
                                             <span className="rounded-full bg-white px-2 py-0.5 text-xs font-medium text-neutral-600">Join request</span>
                                         )}

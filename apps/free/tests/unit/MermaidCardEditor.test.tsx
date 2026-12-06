@@ -380,7 +380,7 @@ describe("다이어그램 엔진을 사용하는 Mermaid 카드", () => {
         render(createCard());
         const [editor] = engine.state.editors;
 
-        expect(editor.container).toHaveClass("h-[10.5rem]");
+        expect(editor.container).toHaveClass("h-42");
         expect(editor.container.style.height).toBe("");
     });
 
