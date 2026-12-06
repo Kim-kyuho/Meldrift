@@ -35,7 +35,7 @@ const smallIconButton = "grid size-7 shrink-0 place-items-center rounded-md disa
 const overlaySidebar = "absolute inset-y-0 left-0 z-10 flex w-[min(17rem,82vw)] shrink-0 flex-col border-r border-neutral-200 bg-white shadow-md md:relative md:w-64 md:shadow-none";
 const fullSidebar = "flex h-full w-full shrink-0 flex-col border-r border-neutral-200 bg-white md:w-64";
 const floatingMessageMs = 3500;
-const floatingMessage = "pointer-events-none absolute left-1/2 top-20 z-20 max-w-[calc(100%-2rem)] -translate-x-1/2 break-words rounded-md border border-neutral-200 bg-white px-3 py-2 text-sm shadow-sm";
+const floatingMessage = "pointer-events-none absolute left-1/2 top-20 z-20 max-w-[calc(100%-2rem)] -translate-x-1/2 wrap-break-word rounded-md border border-neutral-200 bg-white px-3 py-2 text-sm shadow-sm";
 const prompts: Record<Prompt["action"], string> = {
     markdown: "New Markdown",
     branch: "New branch",
@@ -440,7 +440,7 @@ export default function GithubExplorer({ homeHref, sessionEndpoint, appSlug }: G
                     <footer className="space-y-1 border-t border-neutral-200 p-3 text-xs text-neutral-600">
                         {project.session && <p className="truncate">@{project.session.user.login}</p>}
                         {project.error
-                            ? <p role="alert" className="break-words text-rose-700">{project.error}</p>
+                            ? <p role="alert" className="wrap-break-word text-rose-700">{project.error}</p>
                             : <p role="status">{statusText}</p>}
                     </footer>
                 )}
@@ -503,7 +503,7 @@ export default function GithubExplorer({ homeHref, sessionEndpoint, appSlug }: G
                                 />
                             </label>
                         ) : (
-                            <p className="break-words text-sm text-neutral-700">
+                            <p className="wrap-break-word text-sm text-neutral-700">
                                 {action === "delete"
                                     ? `Delete ${baseName(promptPath)}? The file is removed from GitHub when you commit.`
                                     : `Discard local changes to ${baseName(promptPath)}?`}
@@ -515,7 +515,7 @@ export default function GithubExplorer({ homeHref, sessionEndpoint, appSlug }: G
                                 Move local changes to the new branch
                             </label>
                         )}
-                        {project.error && <p role="alert" className="break-words text-sm text-rose-700">{project.error}</p>}
+                        {project.error && <p role="alert" className="wrap-break-word text-sm text-rose-700">{project.error}</p>}
                         <div className="flex flex-wrap justify-end gap-2">
                             <button type="button" className={button} disabled={project.busy} onClick={() => setPrompt(null)}>
                                 Cancel

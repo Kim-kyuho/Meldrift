@@ -288,7 +288,7 @@ export default function ExplorerTree<T>({
                 <div
                     aria-hidden="true"
                     data-testid="explorer-touch-drag-ghost"
-                    className="pointer-events-none fixed z-50 flex max-w-[14rem] items-center gap-1.5 rounded-lg border border-sky-400 bg-white/95 px-2.5 py-1.5 text-xs font-medium text-neutral-900 shadow-lg"
+                    className="pointer-events-none fixed z-50 flex max-w-56 items-center gap-1.5 rounded-lg border border-sky-400 bg-white/95 px-2.5 py-1.5 text-xs font-medium text-neutral-900 shadow-lg"
                     style={{
                         left: touchDrag.point.x,
                         top: Math.max(24, touchDrag.point.y - 36),

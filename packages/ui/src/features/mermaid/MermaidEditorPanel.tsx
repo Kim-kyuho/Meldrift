@@ -49,7 +49,7 @@ export default function MermaidEditorPanel({ editorRef, paletteRef, onClose, mob
                 </div>
             </header>
             <div id={bodyId} hidden={minimized} className={minimized ? "hidden" : "flex min-h-0 flex-col"}>
-                <div ref={editorRef} className={`${mobile ? "h-[10.5rem] min-h-24" : "h-72 min-h-32"} shrink border-t border-neutral-200`} />
+                <div ref={editorRef} className={`${mobile ? "h-42 min-h-24" : "h-72 min-h-32"} shrink border-t border-neutral-200`} />
                 {paletteRef && <div ref={paletteRef} className="shrink-0" />}
             </div>
         </section>, document.body

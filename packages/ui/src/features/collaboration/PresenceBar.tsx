@@ -98,7 +98,7 @@ export default function PresenceBar({ status, lastError = "", peers, locks, self
                         <span
                             key={group.id}
                             title={group.name ?? "Member"}
-                            className="flex h-7 w-7 items-center justify-center rounded-full border-2 border-white text-xs font-bold text-white max-sm:[&:nth-child(n+3)]:hidden"
+                            className="flex h-7 w-7 items-center justify-center rounded-full border-2 border-white text-xs font-bold text-white max-sm:nth-[n+3]:hidden"
                             style={{ backgroundColor: group.color }}
                         >
                             {initialOf(group.name)}
@@ -113,7 +113,7 @@ export default function PresenceBar({ status, lastError = "", peers, locks, self
                 <div className="absolute right-0 top-13 w-72 max-w-[calc(100vw-2rem)] rounded-xl bg-white/95 p-3 text-sm shadow-lg">
                     <p className="mb-2 text-xs text-neutral-600">{statusLabel[status]}</p>
                     {status !== "open" && lastError && (
-                        <p role="alert" className="mb-2 break-words rounded-md bg-amber-50 p-2 text-xs text-amber-900">{lastError}</p>
+                        <p role="alert" className="mb-2 wrap-break-word rounded-md bg-amber-50 p-2 text-xs text-amber-900">{lastError}</p>
                     )}
                     <ul className="space-y-2">
                         {groups.map((group) => (

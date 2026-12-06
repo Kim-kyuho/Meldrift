@@ -321,7 +321,7 @@ export default function GithubCommitDialog({
                         />
                     )}
                 </div>
-                {error && <p role="alert" className="break-words text-sm text-rose-700">{error}</p>}
+                {error && <p role="alert" className="wrap-break-word text-sm text-rose-700">{error}</p>}
                 <div className="flex flex-wrap justify-end gap-2">
                     <button type="button" className={button} disabled={busy} onClick={onClose}>Cancel</button>
                     <button type="submit" className={`${button} ${tone.emerald}`} disabled={!canCommit}>

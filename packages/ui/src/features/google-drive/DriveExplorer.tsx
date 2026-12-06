@@ -32,7 +32,7 @@ const iconButton = `${explorerIconButton} ${tone.sky}`;
 const overlaySidebar = "absolute inset-y-0 left-0 z-10 flex w-[min(17rem,82vw)] shrink-0 flex-col border-r border-neutral-200 bg-white shadow-md md:relative md:w-64 md:shadow-none";
 const fullSidebar = "flex h-full w-full shrink-0 flex-col border-r border-neutral-200 bg-white md:w-64";
 const floatingMessageMs = 3500;
-const floatingMessage = "pointer-events-none absolute left-1/2 top-20 z-20 max-w-[calc(100%-2rem)] -translate-x-1/2 break-words rounded-md border border-neutral-200 bg-white px-3 py-2 text-sm shadow-sm";
+const floatingMessage = "pointer-events-none absolute left-1/2 top-20 z-20 max-w-[calc(100%-2rem)] -translate-x-1/2 wrap-break-word rounded-md border border-neutral-200 bg-white px-3 py-2 text-sm shadow-sm";
 const prompts: Record<Prompt["action"], string> = {
     markdown: "New Markdown",
     folder: "New folder",
@@ -397,7 +397,7 @@ export default function DriveExplorer({ homeHref, clientId, sessionEndpoint }: D
                                     <button
                                         {...rootDrop}
                                         type="button"
-                                        className={`grid size-7 shrink-0 place-items-center rounded-md disabled:cursor-not-allowed disabled:opacity-40 ${tone.sky} data-[drop-active]:ring-2 data-[drop-active]:ring-sky-500`}
+                                        className={`grid size-7 shrink-0 place-items-center rounded-md disabled:cursor-not-allowed disabled:opacity-40 ${tone.sky} data-drop-active:ring-2 data-drop-active:ring-sky-500`}
                                         aria-label={`Select ${rootName} folder`}
                                         title={canRenameRoot ? `${rootName} folder (double-click to rename)` : `${rootName} folder`}
                                         disabled={actionsBlocked}
@@ -539,7 +539,7 @@ export default function DriveExplorer({ homeHref, clientId, sessionEndpoint }: D
                     <footer className="space-y-1 border-t border-neutral-200 p-3 text-xs text-neutral-600">
                         <p title={project.session?.name} className="truncate">{project.session?.name}</p>
                         {project.error
-                            ? <p role="alert" className="break-words text-rose-700">{project.error}</p>
+                            ? <p role="alert" className="wrap-break-word text-rose-700">{project.error}</p>
                             : <p role="status">{statusText}</p>}
                     </footer>
                 )}
@@ -583,7 +583,7 @@ export default function DriveExplorer({ homeHref, clientId, sessionEndpoint }: D
                                 />
                             </label>
                         ) : (
-                            <p className="break-words text-sm text-neutral-700">
+                            <p className="wrap-break-word text-sm text-neutral-700">
                                 {confirmationText(action, target)}
                                 {target && !confirmingFolder && project.dirty && " Unsaved changes in this file will be discarded."}
                             </p>

@@ -108,15 +108,15 @@ export default function AboutPage() {
                     <div className="space-y-3 text-sm">
                         <a href="mailto:kgh9002@icloud.com" className={contactLink}>
                             <Mail aria-hidden="true" className="h-4 w-4 shrink-0 text-sky-600" />
-                            <span className="min-w-0 break-words"><strong>Email:</strong> kgh9002@icloud.com</span>
+                            <span className="min-w-0 wrap-break-word"><strong>Email:</strong> kgh9002@icloud.com</span>
                         </a>
                         <a href="https://github.com/Kim-kyuho/" target="_blank" rel="noreferrer noopener" className={contactLink}>
                             <ExternalLink aria-hidden="true" className="h-4 w-4 shrink-0 text-neutral-700" />
-                            <span className="min-w-0 break-words"><strong>GitHub:</strong> github.com/Kim-kyuho</span>
+                            <span className="min-w-0 wrap-break-word"><strong>GitHub:</strong> github.com/Kim-kyuho</span>
                         </a>
                         <a href="https://kyulog.vercel.app" target="_blank" rel="noreferrer noopener" className={contactLink}>
                             <BookOpen aria-hidden="true" className="h-4 w-4 shrink-0 text-pink-500" />
-                            <span className="min-w-0 break-words"><strong>Blog:</strong> kyulog.vercel.app</span>
+                            <span className="min-w-0 wrap-break-word"><strong>Blog:</strong> kyulog.vercel.app</span>
                         </a>
                     </div>
                 </section>
