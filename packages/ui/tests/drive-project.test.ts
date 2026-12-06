@@ -1,12 +1,12 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
 import { createEmptyBoardSnapshot, parseBoardSnapshot, type BoardSnapshot } from "@meldrift/board-data/board-state";
-import { driveFolderMimeType, type DriveClient, type DriveFile } from "../src/features/explorer/drive-api";
-import type { DriveDraft } from "../src/features/explorer/drive-drafts";
+import { driveFolderMimeType, type DriveClient, type DriveFile } from "../src/features/google-drive/drive-api";
+import type { DriveDraft } from "../src/features/google-drive/drive-drafts";
 import {
     moveDriveEntry, openDriveDocument, openDriveWorkspace, PendingDriveCanvasError, saveDriveDocument, sortDriveFiles,
     uploadDriveMarkdown,
-} from "../src/features/explorer/drive-project";
+} from "../src/features/google-drive/drive-project";
 
 const checksum = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
 const folder = (id: string): DriveFile => ({ id, name: id, mimeType: driveFolderMimeType });
@@ -111,8 +111,8 @@ describe("Google Drive 문서 저장", () => {
         expect(f.client.upload.mock.calls.map(([, data]) => data.type)).toEqual([
             "image/webp", "text/markdown", "application/vnd.sqlite3",
         ]);
-        expect(new TextDecoder().decode(f.contents.get("notes"))).toContain("![Diagram](./image/image-asset-2.webp)");
-        const folder = [...f.files.values()].find((file) => file.name === "image");
+        expect(new TextDecoder().decode(f.contents.get("notes"))).toContain("![Diagram](./screenshot/image-asset-2.webp)");
+        const folder = [...f.files.values()].find((file) => file.name === "screenshot");
         expect(folder?.parents).toEqual(["project"]);
         expect(f.client.upload.mock.calls[0][2]?.parents).toEqual([folder?.id]);
         const reopened = await openDriveDocument(f.client, f.workspace, f.codec, f.document);
@@ -207,7 +207,7 @@ describe("Google Drive 삭제된 이미지 휴지통 이동", () => {
         const saved = await f.save();
         const uploadedImage = [...f.files.values()].find((file) => file.appProperties?.assetId === "asset-2")!;
 
-        const siblingBytes = new TextEncoder().encode("# Other\n\n![Shared](./image/image-asset-2.webp)\n");
+        const siblingBytes = new TextEncoder().encode("# Other\n\n![Shared](./screenshot/image-asset-2.webp)\n");
         f.files.set("other", {
             id: "other",
             name: "other.md",

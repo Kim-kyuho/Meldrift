@@ -4,10 +4,12 @@ import { createEmptyBoardSnapshot, type BoardSnapshot } from "@meldrift/board-da
 
 const hoisted = vi.hoisted(() => {
     const persistenceCalls = vi.fn();
+    const replace = vi.fn();
     let loadedSnapshot: BoardSnapshot | null = null;
 
     return {
         persistenceCalls,
+        replace,
         getLoadedSnapshot: () => loadedSnapshot,
         setLoadedSnapshot: (next: BoardSnapshot | null) => {
             loadedSnapshot = next;
@@ -42,6 +44,10 @@ const hoisted = vi.hoisted(() => {
 vi.mock("@meldrift/diagram-engine", () => ({
     createDiagramRenderer: hoisted.createDiagramRenderer,
     createDiagramEditor: hoisted.createDiagramEditor,
+}));
+
+vi.mock("next/navigation", () => ({
+    useRouter: () => ({ replace: hoisted.replace }),
 }));
 
 vi.mock("@/features/board/useBoardLoad", () => ({
@@ -87,6 +93,7 @@ describe("Meldrift Interactive Tutorial", () => {
     beforeEach(() => {
         vi.clearAllMocks();
         window.localStorage.clear();
+        window.history.replaceState(null, "", "/");
         Element.prototype.scrollIntoView = vi.fn();
         hoisted.setLoadedSnapshot(createEmptyBoardSnapshot());
         vi.stubGlobal(
@@ -125,10 +132,10 @@ describe("Meldrift Interactive Tutorial", () => {
         const quickActions = screen.getByRole("navigation", { name: "Help quick actions" });
         expect(quickActions).toBeInTheDocument();
         expect(screen.getByRole("button", { name: "Tutorial" })).toBeInTheDocument();
-        expect(screen.getByRole("button", { name: "Help" })).toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Help" })).not.toBeInTheDocument();
         expect(screen.getByRole("button", { name: "Close (Esc)" })).toBeInTheDocument();
 
-        fireEvent.click(screen.getByRole("button", { name: "Help" }));
+        fireEvent.click(screen.getByRole("button", { name: "Open help" }));
         await screen.findByText(/Quick guide/);
 
         fireEvent.click(screen.getByRole("button", { name: /close/i }));
@@ -140,19 +147,25 @@ describe("Meldrift Interactive Tutorial", () => {
         await waitFor(() => {
             expect(screen.queryByRole("navigation", { name: "Help quick actions" })).not.toBeInTheDocument();
         });
+
+        const helpButton = screen.getByRole("button", { name: "Open help" });
+        expect(helpButton).toHaveClass("right-5", "top-29");
+        expect(helpButton.querySelector(".lucide-circle-help")).toBeInTheDocument();
+        fireEvent.click(screen.getByRole("button", { name: "Open board menu" }));
+        fireEvent.click(helpButton);
+        await screen.findByText(/Quick guide/);
+        expect(screen.queryByRole("button", { name: "Reorder Memos" })).not.toBeInTheDocument();
     });
 
-    it("launches sandbox tutorial when clicking Tutorial after first-time HelpModal closes and returns cleanly without persistence writes or re-opening Help", async () => {
+    it("starts the sandbox tutorial when a new board is entered from About and returns cleanly without persistence writes or opening Help", async () => {
         hoisted.setLoadedSnapshot(createEmptyBoardSnapshot());
+        window.history.replaceState(null, "", "/?start=tutorial");
 
         render(<BoardClient />);
 
-        await screen.findByText(/Quick guide/);
-        fireEvent.click(screen.getByRole("button", { name: /close/i }));
-
-        fireEvent.click(await screen.findByRole("button", { name: "Tutorial" }));
-
         expect(await screen.findByLabelText("Interactive tutorial guide")).toBeInTheDocument();
+        expect(window.location.search).toBe("");
+        expect(hoisted.replace).not.toHaveBeenCalled();
         expect(screen.getByText("Create & Edit a Memo Card")).toBeInTheDocument();
 
         const persistenceCallCountOnEnter = hoisted.persistenceCalls.mock.calls.length;
@@ -171,18 +184,34 @@ describe("Meldrift Interactive Tutorial", () => {
         expect(screen.queryByText(/Quick guide/)).not.toBeInTheDocument();
     });
 
-    it("opens Help automatically only on the first entry to a new board", async () => {
+    it("sends a first-time visitor to About without opening the board", () => {
         hoisted.setLoadedSnapshot(createEmptyBoardSnapshot());
 
+        render(<BoardClient />);
+
+        expect(hoisted.replace).toHaveBeenCalledWith("/about");
+        expect(screen.getByRole("status")).toHaveTextContent("Loading...");
+        expect(screen.queryByRole("button", { name: "Open board menu" })).not.toBeInTheDocument();
+    });
+
+    it("opens the board directly once it has been entered, and ignores the tutorial link afterwards", async () => {
+        hoisted.setLoadedSnapshot(createEmptyBoardSnapshot());
+        window.history.replaceState(null, "", "/?start=tutorial");
         const first = render(<BoardClient />);
-        await screen.findByText(/Quick guide/);
+        expect(await screen.findByLabelText("Interactive tutorial guide")).toBeInTheDocument();
         first.unmount();
 
+        const second = render(<BoardClient />);
+        expect(screen.getByRole("button", { name: "Open board menu" })).toBeInTheDocument();
+        second.unmount();
+
+        window.history.replaceState(null, "", "/?start=tutorial");
         render(<BoardClient />);
         await act(async () => {
             await Promise.resolve();
         });
-        expect(screen.queryByText(/Quick guide/)).not.toBeInTheDocument();
+        expect(hoisted.replace).not.toHaveBeenCalled();
+        expect(screen.queryByLabelText("Interactive tutorial guide")).not.toBeInTheDocument();
         expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     });
 
@@ -197,15 +226,14 @@ describe("Meldrift Interactive Tutorial", () => {
             await Promise.resolve();
         });
         expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+        expect(hoisted.replace).not.toHaveBeenCalled();
     });
 
     it("walks through Steps 1 to 6 in the tutorial sandbox, including showcase generation, 75px zone overlay, and Markdown compile modal", async () => {
         hoisted.setLoadedSnapshot(createEmptyBoardSnapshot());
+        window.history.replaceState(null, "", "/?start=tutorial");
 
         render(<BoardClient />);
-        await screen.findByText(/Quick guide/);
-        fireEvent.click(screen.getByRole("button", { name: /close/i }));
-        fireEvent.click(await screen.findByRole("button", { name: "Tutorial" }));
         expect(await screen.findByLabelText("Interactive tutorial guide")).toBeInTheDocument();
 
         // Step 1: Memo creation + padding glow highlight (no border ring)
@@ -271,7 +299,7 @@ describe("Meldrift Interactive Tutorial", () => {
     });
 
     it("keeps the Upload image file input label unique and hides HelpCanvasMenu when board panels open", () => {
-        hoisted.setLoadedSnapshot(createEmptyBoardSnapshot());
+        hoisted.setLoadedSnapshot(createPopulatedSnapshot());
 
         render(<BoardClient />);
 
@@ -282,6 +310,7 @@ describe("Meldrift Interactive Tutorial", () => {
             "upload-image",
         );
 
+        fireEvent.click(screen.getByRole("button", { name: "Open help" }));
         fireEvent.click(screen.getByRole("button", { name: "Close Help" }));
         const quickActions = screen.getByRole("navigation", { name: "Help quick actions" });
         expect(quickActions).toHaveClass("z-49999", "left-4", "top-17");

@@ -4,7 +4,13 @@ import { expect, Locator, Page } from "@playwright/test";
 // 잠금 해제 흐름을 검사하려면 서버와 테스트가 같은 값을 알아야 한다.
 export const aiTestPassword = "e2e-assistant-password";
 
+// 처음 방문한 브라우저의 빈 보드는 소개 화면으로 보낸다. 보드 자체를 검사할 때는 이미 들어와 본 브라우저로 시작한다.
+async function markBoardEntered(page: Page) {
+    await page.addInitScript(() => window.localStorage.setItem("meldrift:board-entered:free:1", "1"));
+}
+
 export async function gotoHydratedPage(page: Page, path: string) {
+    await markBoardEntered(page);
     await page.goto(path);
     await expect(page.locator(".board-scroll-layer")).toBeVisible();
 

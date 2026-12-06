@@ -890,6 +890,7 @@ export default function BoardWorkspace({
                     guide={help.guide}
                     autoOpen={help.autoOpen}
                     launcherAllowed={!menuOpen && !reorderOpen && !isCardActive && !markdownViewOpen}
+                    belowAssistant={assistantEnabled}
                     closeOverlays={closeOverlays}
                     onStartTutorial={() => help.onStartTutorial(snapshot)}
                 />

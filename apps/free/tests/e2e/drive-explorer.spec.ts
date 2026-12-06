@@ -190,7 +190,7 @@ test("Drive 문서에서 명시적 저장 시에만 이미지 파일을 올리�
     const savedMessage = page.getByText("Saved to Google Drive", { exact: true });
     await expect(savedMessage).toBeVisible();
     await expect(savedMessage).toHaveCount(0);
-    const imageFolder = [...drive.files.values()].find((file) => file.mimeType === folderMime && file.name === "image")!;
+    const imageFolder = [...drive.files.values()].find((file) => file.mimeType === folderMime && file.name === "screenshot")!;
     const asset = [...drive.files.values()].find((file) => file.mimeType.startsWith("image/"))!;
     expect(imageFolder.parents).toEqual([project.id]);
     expect(asset.parents).toEqual([imageFolder.id]);

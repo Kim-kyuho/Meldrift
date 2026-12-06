@@ -19,7 +19,11 @@ import { BoardListBoard, useBoardList } from "./useBoardList";
 import { canCreateBoard } from "@/features/board-access/board-permissions";
 import MemberManagementModal from "@/features/members/MemberManagementModal";
 
-export default function BoardList({ boards, initialUser }: { boards: BoardListBoard[]; initialUser: CurrentUser | null }) {
+export default function BoardList({ boards, initialUser, githubEnabled = false }: {
+    boards: BoardListBoard[];
+    initialUser: CurrentUser | null;
+    githubEnabled?: boolean;
+}) {
     const router = useRouter();
     const [menuOpen, setMenuOpen] = useState(false);
     const [membersOpen, setMembersOpen] = useState(false);
@@ -142,10 +146,18 @@ export default function BoardList({ boards, initialUser }: { boards: BoardListBo
             >
                 <div className="mx-auto max-w-4xl">
                     <div className="mb-4 flex flex-wrap items-center justify-end gap-2 text-xs">
-                        <Link href="/explorer" title="Connect Google Drive" className="mr-auto inline-flex h-8 items-center gap-1.5 rounded-md border border-neutral-300 bg-white px-2.5 font-semibold hover:bg-neutral-100">
-                            <span aria-hidden="true" className="google-drive-mark size-4 shrink-0" />
-                            Connect Google Drive
-                        </Link>
+                        <div className="mr-auto flex flex-wrap gap-2">
+                            <Link href="/explorer" title="Connect Google Drive" className="inline-flex h-8 items-center gap-1.5 rounded-md border border-neutral-300 bg-white px-2.5 font-semibold hover:bg-neutral-100">
+                                <span aria-hidden="true" className="google-drive-mark size-4 shrink-0" />
+                                Connect Google Drive
+                            </Link>
+                            {githubEnabled && (
+                                <Link href="/github" title="Connect GitHub" className="inline-flex h-8 items-center gap-1.5 rounded-md border border-neutral-300 bg-white px-2.5 font-semibold hover:bg-neutral-100">
+                                    <span aria-hidden="true" className="github-mark size-4 shrink-0" />
+                                    Connect GitHub
+                                </Link>
+                            )}
+                        </div>
                         <label htmlFor="board-order">Sort:</label>
                         <select id="board-order" value={sortBy}
                             className="h-8 rounded-md border border-neutral-300 bg-white px-2"

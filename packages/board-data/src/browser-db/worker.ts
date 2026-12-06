@@ -55,7 +55,7 @@ function deleteIndexedDbDatabase() {
     return new Promise<void>((resolve, reject) => {
         const request = indexedDB.deleteDatabase(browserDatabaseName);
         request.onsuccess = () => resolve();
-        request.onerror = () => reject(request.error ?? new Error("Meldrift Free Edition browser data could not be deleted."));
+        request.onerror = () => reject(request.error ?? new Error("Meldrift Free Board browser data could not be deleted."));
     });
 }
 
@@ -320,7 +320,7 @@ function decodeDatabase(bytes: ArrayBuffer, expectedBoardId?: number, imageMode?
             "SELECT name FROM sqlite_master WHERE type = 'table'",
         ).map(String));
         if (requiredTables.some((table) => !tableNames.has(table))) {
-            throw new Error("The SQLite file is missing Meldrift Free Edition tables.");
+            throw new Error("The SQLite file is missing Meldrift Free Board tables.");
         }
 
         const version = Number(imported.selectValue("PRAGMA user_version"));

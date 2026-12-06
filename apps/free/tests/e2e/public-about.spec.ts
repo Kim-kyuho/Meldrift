@@ -8,9 +8,11 @@ test("공개 소개 페이지에서 로그인과 JavaScript 없이 앱 설명과
     expect(response?.status()).toBe(200);
     await expect(page).toHaveURL(/\/about$/);
     await expect(page.getByRole("heading", { name: "Meldrift", level: 1 })).toBeVisible();
-    await expect(page.getByText(/canvas-based Markdown compiler/)).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Google Drive access" })).toBeVisible();
-    await expect(page.getByText("drive.file", { exact: true })).toBeVisible();
+    await expect(page.getByText(/spatial Markdown compiler/)).toBeVisible();
+    await expect(page.getByRole("img", { name: /A Meldrift board/ })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "How it works" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "From canvas to Markdown" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Why Meldrift?" })).toBeVisible();
     const legal = page.getByRole("navigation", { name: "Legal" });
     const privacy = legal.getByRole("link", { name: "Privacy Policy" });
     const terms = legal.getByRole("link", { name: "Terms of Service" });
@@ -21,5 +23,5 @@ test("공개 소개 페이지에서 로그인과 JavaScript 없이 앱 설명과
     await expect(page.getByRole("link", { name: /Email:/ })).toHaveAttribute("href", "mailto:kgh9002@icloud.com");
     await expect(page.getByRole("link", { name: /GitHub:/ })).toHaveAttribute("href", "https://github.com/Kim-kyuho/");
     await expect(page.getByRole("link", { name: /Blog:/ })).toHaveAttribute("href", "https://kyulog.vercel.app");
-    await expect(page.getByRole("link", { name: "Open Meldrift" })).toHaveAttribute("href", "/");
+    await expect(page.getByRole("link", { name: "Open Meldrift" })).toHaveAttribute("href", "/?start=tutorial");
 });

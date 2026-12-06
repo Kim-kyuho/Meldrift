@@ -1,0 +1,392 @@
+import { serializeCanvasFile } from "@meldrift/board-data/board-canvas-json";
+import { boardMarkdownImagePath, buildBoardDocumentSections, renderBoardMarkdownWithSource } from "@meldrift/board-data/board-markdown";
+import { maxMarkdownImportBytes, readMarkdownSource } from "@meldrift/board-data/board-markdown-import";
+import type { BoardSnapshot } from "@meldrift/board-data/board-state";
+import {
+    gitBlobSha,
+    GithubCommitError,
+    type GithubClient,
+    type GithubFileAddition,
+    type GithubRepository,
+} from "./github-api";
+import { changeKind, readCachedBlob, type GithubChange, type GithubChangeKind } from "./github-changes";
+import { decodeMarkdown, maxCanvasFileBytes, readBlob, readTreeEntries, type GithubRepositoryTree } from "./github-project";
+import {
+    baseName, canvasPathFor, imageMimeTypeFor, isInternalPath, isMarkdownPath, isScreenshotPath, relativeLink, resolveLink,
+    screenshotPathFor,
+} from "./github-paths";
+
+export const maxUncheckedReferenceFiles = 300;
+
+export type CommitImage = { path: string; mimeType: string; data: Uint8Array };
+
+export type RemovedImage = { path: string; sha: string; mimeType: string; checked: boolean };
+
+export type CommitDocument = {
+    path: string;
+    kind: GithubChangeKind;
+    origin: { path: string; markdownSha: string; canvasSha: string | null } | null;
+    markdownBefore: string;
+    markdownAfter: string | null;
+    markdownChanged: boolean;
+    canvasBefore: string | null;
+    canvasAfter: string | null;
+    canvasChanged: boolean;
+    addedImages: CommitImage[];
+    removedImages: RemovedImage[];
+    blocked: string | null;
+};
+
+export type CommitPlan = {
+    documents: CommitDocument[];
+    referencesChecked: boolean;
+};
+
+export type CommitConflict = { path: string; reason: string };
+
+export type CommitResult = {
+    oid: string;
+    committed: string[];
+    conflicts: CommitConflict[];
+};
+
+export type CommitMessage = { headline: string; body: string };
+
+type RenderedDocument = {
+    markdown: string;
+    canvas: string;
+    addedImages: CommitImage[];
+    keptImagePaths: Set<string>;
+};
+
+const encoder = new TextEncoder();
+const lfsImagePattern = /\.(png|jpe?g|webp)\b|\*\s/i;
+
+/** 현재 보드로 md와 배치 파일을 만든다. 저장소에서 온 이미지는 원래 링크를 쓰고, 새 이미지는 screenshot/에 올린다. */
+async function renderDocument(change: GithubChange, snapshot: BoardSnapshot): Promise<RenderedDocument> {
+    const imageLinks: Record<string, string> = {};
+    const imagePaths = new Map<string, string>();
+    const addedImages = new Map<string, CommitImage>();
+    const keptImagePaths = new Set<string>();
+
+    for (const image of snapshot.images) {
+        if (!image.data || !image.mimeType || !image.assetId) {
+            continue;
+        }
+
+        let target = change.origin?.imageLinks[image.assetId];
+        if (!target) {
+            const path = screenshotPathFor(image.assetId, image.mimeType);
+            target = relativeLink(change.path, path);
+            addedImages.set(path, { path, mimeType: image.mimeType, data: image.data });
+        }
+        imageLinks[image.assetId] = target;
+        imagePaths.set(`./${boardMarkdownImagePath(image.imageId)}`, target);
+        const repositoryPath = resolveLink(change.path, target);
+        if (repositoryPath) {
+            keptImagePaths.add(repositoryPath);
+        }
+    }
+
+    const { sections } = buildBoardDocumentSections(snapshot);
+    const markdown = renderBoardMarkdownWithSource(sections, change.origin?.source ?? readMarkdownSource(""), imagePaths);
+    const markdownBytes = encoder.encode(markdown);
+    if (markdownBytes.byteLength > maxMarkdownImportBytes) {
+        throw new Error(`${change.path} is larger than 2 MiB.`);
+    }
+
+    const canvas = serializeCanvasFile({ markdownSha: await gitBlobSha(markdownBytes), imageLinks, snapshot });
+    return { markdown, canvas, addedImages: [...addedImages.values()], keptImagePaths };
+}
+
+function originImagePaths(change: GithubChange) {
+    const paths = new Set<string>();
+    if (!change.origin) {
+        return paths;
+    }
+    for (const target of Object.values(change.origin.imageLinks)) {
+        const path = resolveLink(change.origin.path, target);
+        if (path && isScreenshotPath(path)) {
+            paths.add(path);
+        }
+    }
+    return paths;
+}
+
+async function readOriginCanvas(client: GithubClient, repository: GithubRepository, change: GithubChange) {
+    if (!change.origin?.canvasSha) {
+        return null;
+    }
+    try {
+        return decodeMarkdown(await readBlob(client, repository, { sha: change.origin.canvasSha }, maxCanvasFileBytes));
+    } catch {
+        return null;
+    }
+}
+
+function blockedReason(change: GithubChange, addedImages: CommitImage[], lfsImages: boolean) {
+    if (change.incompleteImport && !change.deleted) {
+        return "Some Markdown could not be imported, so this document cannot be committed.";
+    }
+    if (addedImages.length && lfsImages) {
+        return "This repository stores images with Git LFS. Remove the new images to commit this document.";
+    }
+    return null;
+}
+
+async function planDocument(
+    client: GithubClient,
+    repository: GithubRepository,
+    tree: GithubRepositoryTree,
+    change: GithubChange,
+    lfsImages: boolean,
+): Promise<CommitDocument | null> {
+    const kind = changeKind(change);
+    const canvasBefore = await readOriginCanvas(client, repository, change);
+    const removedPaths = originImagePaths(change);
+    let rendered: RenderedDocument | null = null;
+    if (!change.deleted) {
+        if (!change.snapshot) {
+            return null;
+        }
+        rendered = await renderDocument(change, change.snapshot);
+        for (const path of rendered.keptImagePaths) {
+            removedPaths.delete(path);
+        }
+    }
+
+    const renamed = kind === "R";
+    const markdownBefore = change.origin?.markdown ?? "";
+    const markdownChanged = !change.origin || renamed || (rendered !== null && rendered.markdown !== markdownBefore);
+    const canvasSha = rendered ? await gitBlobSha(encoder.encode(rendered.canvas)) : null;
+    const canvasChanged = !change.origin || renamed || (rendered !== null && canvasSha !== change.origin.canvasSha);
+    const removedImages = [...removedPaths].flatMap((path) => {
+        const entry = tree.entries.get(path);
+        const mimeType = imageMimeTypeFor(path);
+        return entry?.type === "blob" && mimeType ? [{ path, sha: entry.sha, mimeType, checked: true }] : [];
+    });
+
+    if (kind === "M" && !markdownChanged && !canvasChanged && !removedImages.length) {
+        return null;
+    }
+
+    const addedImages = rendered?.addedImages ?? [];
+    return {
+        path: change.path,
+        kind,
+        origin: change.origin && {
+            path: change.origin.path,
+            markdownSha: change.origin.markdownSha,
+            canvasSha: change.origin.canvasSha,
+        },
+        markdownBefore,
+        markdownAfter: rendered?.markdown ?? null,
+        markdownChanged,
+        canvasBefore,
+        canvasAfter: rendered?.canvas ?? null,
+        canvasChanged,
+        addedImages,
+        removedImages,
+        blocked: blockedReason(change, addedImages, lfsImages),
+    };
+}
+
+async function readsLfsImages(client: GithubClient, repository: GithubRepository, tree: GithubRepositoryTree) {
+    const attributes = tree.entries.get(".gitattributes");
+    if (attributes?.type !== "blob") {
+        return false;
+    }
+    const text = decodeMarkdown(await readBlob(client, repository, attributes, 1024 * 1024));
+    return text.split("\n").some((line) => line.includes("filter=lfs") && lfsImagePattern.test(line));
+}
+
+/**
+ * 지울 이미지를 다른 문서가 쓰는지 확인한다. 로컬에서 고친 문서는 새 내용을 본다.
+ * 처음 받아야 할 md가 maxUncheckedReferenceFiles를 넘거나 트리가 잘렸으면 확인하지 않고 false를 돌려준다.
+ */
+async function checkImageReferences(
+    client: GithubClient,
+    repository: GithubRepository,
+    tree: GithubRepositoryTree,
+    documents: CommitDocument[],
+    changes: GithubChange[],
+) {
+    const candidates = documents.flatMap((document) => document.removedImages);
+    if (!candidates.length) {
+        return true;
+    }
+    if (!tree.complete) {
+        return false;
+    }
+
+    const localPaths = new Set(changes.flatMap((change) => change.origin ? [change.path, change.origin.path] : [change.path]));
+    const remoteMarkdown = [...tree.entries.values()].filter((entry) => {
+        return entry.type === "blob" && isMarkdownPath(entry.path) && !isInternalPath(entry.path) && !localPaths.has(entry.path);
+    });
+    const cached = await Promise.all(remoteMarkdown.map((entry) => readCachedBlob(entry.sha).catch(() => undefined)));
+    if (cached.filter((bytes) => !bytes).length > maxUncheckedReferenceFiles) {
+        return false;
+    }
+
+    const texts = documents.flatMap((document) => document.markdownAfter ?? []);
+    for (const change of changes) {
+        if (!documents.some((document) => document.path === change.path) && change.origin && !change.deleted) {
+            texts.push(change.origin.markdown);
+        }
+    }
+    for (const entry of remoteMarkdown) {
+        texts.push(decodeMarkdown(await readBlob(client, repository, entry, maxMarkdownImportBytes)));
+    }
+
+    for (const document of documents) {
+        document.removedImages = document.removedImages.filter((image) => {
+            const name = baseName(image.path);
+            return !texts.some((text) => text.includes(name));
+        });
+    }
+    return true;
+}
+
+export async function prepareCommit(
+    client: GithubClient,
+    repository: GithubRepository,
+    tree: GithubRepositoryTree,
+    changes: GithubChange[],
+): Promise<CommitPlan> {
+    const lfsImages = await readsLfsImages(client, repository, tree);
+    const documents: CommitDocument[] = [];
+    for (const change of changes) {
+        const document = await planDocument(client, repository, tree, change, lfsImages);
+        if (document) {
+            documents.push(document);
+        }
+    }
+
+    const referencesChecked = await checkImageReferences(client, repository, tree, documents, changes);
+    if (!referencesChecked) {
+        for (const document of documents) {
+            document.removedImages = document.removedImages.map((image) => ({ ...image, checked: false }));
+        }
+    }
+    documents.sort((left, right) => left.path.localeCompare(right.path));
+    return { documents, referencesChecked };
+}
+
+function documentPaths(document: CommitDocument, removedImages: ReadonlySet<string>) {
+    const paths = new Set([document.path, canvasPathFor(document.path)]);
+    if (document.origin) {
+        paths.add(document.origin.path);
+        paths.add(canvasPathFor(document.origin.path));
+    }
+    for (const image of document.addedImages) {
+        paths.add(image.path);
+    }
+    for (const image of document.removedImages) {
+        if (removedImages.has(image.path)) {
+            paths.add(image.path);
+        }
+    }
+    return paths;
+}
+
+/** 브랜치 head가 움직였어도 이 문서가 건드리는 파일이 그대로면 통과한다. */
+function conflictReason(document: CommitDocument, entries: Map<string, { sha: string } | null>) {
+    const { origin } = document;
+    if (origin) {
+        if (entries.get(origin.path)?.sha !== origin.markdownSha) {
+            return "The Markdown file changed on GitHub.";
+        }
+        if ((entries.get(canvasPathFor(origin.path))?.sha ?? null) !== origin.canvasSha) {
+            return "The canvas file changed on GitHub.";
+        }
+    }
+    if ((document.kind === "A" || document.kind === "R") && entries.get(document.path)) {
+        return "A file with this name was added on GitHub.";
+    }
+    if (document.addedImages.some((image) => entries.get(image.path))) {
+        return "An image with the same name was added on GitHub.";
+    }
+    return null;
+}
+
+function fileChanges(documents: CommitDocument[], removedImages: ReadonlySet<string>, entries: Map<string, unknown>) {
+    const additions = new Map<string, GithubFileAddition>();
+    const deletions = new Set<string>();
+    const add = (path: string, text: string) => additions.set(path, { path, contents: encoder.encode(text) });
+
+    for (const document of documents) {
+        if (document.markdownAfter !== null && document.markdownChanged) {
+            add(document.path, document.markdownAfter);
+        }
+        if (document.canvasAfter !== null && document.canvasChanged) {
+            add(canvasPathFor(document.path), document.canvasAfter);
+        }
+        for (const image of document.addedImages) {
+            additions.set(image.path, { path: image.path, contents: image.data });
+        }
+        if (document.origin && (document.kind === "R" || document.kind === "D")) {
+            deletions.add(document.origin.path);
+            if (document.origin.canvasSha) {
+                deletions.add(canvasPathFor(document.origin.path));
+            }
+        }
+        for (const image of document.removedImages) {
+            if (removedImages.has(image.path) && entries.get(image.path)) {
+                deletions.add(image.path);
+            }
+        }
+    }
+
+    for (const path of additions.keys()) {
+        deletions.delete(path);
+    }
+    return { additions: [...additions.values()], deletions: [...deletions] };
+}
+
+/**
+ * 고른 문서를 한 커밋으로 올린다. 충돌한 문서는 빼고, 이미 지워진 이미지는 삭제 목록에서 뺀다.
+ * head가 그사이 다시 움직이면(STALE_DATA) 확인을 한 번 더 하고 재시도한다.
+ */
+export async function commitDocuments(
+    client: GithubClient,
+    repository: GithubRepository,
+    branch: string,
+    documents: CommitDocument[],
+    removedImages: ReadonlySet<string>,
+    message: CommitMessage,
+): Promise<CommitResult> {
+    for (let attempt = 0; ; attempt += 1) {
+        const head = await client.head(repository, branch);
+        const paths = new Set(documents.flatMap((document) => [...documentPaths(document, removedImages)]));
+        const entries = await readTreeEntries(client, repository, head.treeSha, [...paths]);
+        const conflicts: CommitConflict[] = [];
+        const ready = documents.filter((document) => {
+            const reason = conflictReason(document, entries);
+            if (reason) {
+                conflicts.push({ path: document.path, reason });
+            }
+            return !reason;
+        });
+        if (!ready.length) {
+            return { oid: head.commitSha, committed: [], conflicts };
+        }
+
+        const { additions, deletions } = fileChanges(ready, removedImages, entries);
+        try {
+            const oid = await client.commit({
+                repository,
+                branch,
+                expectedHeadOid: head.commitSha,
+                headline: message.headline,
+                body: message.body,
+                additions,
+                deletions,
+            });
+            return { oid, committed: ready.map((document) => document.path), conflicts };
+        } catch (error) {
+            if (!(error instanceof GithubCommitError && error.stale && attempt === 0)) {
+                throw error;
+            }
+        }
+    }
+}

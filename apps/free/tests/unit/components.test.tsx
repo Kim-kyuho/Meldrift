@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import BoardMenu from "@/features/board/BoardMenu";
 import BoardNavigator from "@meldrift/ui/BoardNavigator";
@@ -28,9 +28,9 @@ describe("ConfirmDialog 동작", () => {
     it("포탈로 렌더링하고 확인·취소 동작을 전달한다", () => {
         const onConfirm = vi.fn();
         const onCancel = vi.fn();
-        render(<ConfirmDialog title="Reset Meldrift Free Edition?" message="Once deleted, your board data cannot be recovered." onConfirm={onConfirm} onCancel={onCancel} />);
+        render(<ConfirmDialog title="Reset Meldrift Free Board?" message="Once deleted, your board data cannot be recovered." onConfirm={onConfirm} onCancel={onCancel} />);
 
-        expect(screen.getByRole("heading", { name: "Reset Meldrift Free Edition?" })).toBeInTheDocument();
+        expect(screen.getByRole("heading", { name: "Reset Meldrift Free Board?" })).toBeInTheDocument();
         expect(screen.getByText("Once deleted, your board data cannot be recovered.")).toBeInTheDocument();
         fireEvent.click(screen.getByRole("button", { name: "Yes" }));
         fireEvent.click(screen.getByRole("button", { name: "No" }));
@@ -83,6 +83,48 @@ describe("프리 보드 컨트롤", () => {
         fireEvent.click(resetButton);
         expect(setMenuOpen).toHaveBeenCalledWith(false);
         expect(onReset).toHaveBeenCalledOnce();
+    });
+
+    it("Reset 아래 Connections 하위 메뉴에 Google Drive와 GitHub를 보여 준다", () => {
+        render(<BoardMenu menuOpen setMenuOpen={vi.fn()} showExplorer showGithub boardActions={{
+            reorderOpen: false,
+            exportDisabled: false,
+            exportPaused: false,
+            importDisabled: false,
+            resetDisabled: false,
+            onReorder: vi.fn(),
+            onExport: vi.fn(),
+            onImport: vi.fn(),
+            onCompileMarkdown: vi.fn(),
+            onReset: vi.fn(),
+        }} />);
+
+        const connections = screen.getByRole("button", { name: "Connections" });
+        const resetButton = screen.getByRole("button", { name: "Reset" });
+        expect(resetButton.compareDocumentPosition(connections) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(connections).toHaveAttribute("aria-expanded", "false");
+        expect(connections.querySelector(".lucide-chevron-left")).toBeInTheDocument();
+        expect(screen.queryByRole("link", { name: "Google Drive" })).not.toBeInTheDocument();
+
+        fireEvent.click(connections);
+        expect(connections).toHaveAttribute("aria-expanded", "true");
+        const group = screen.getByRole("group", { name: "Connections" });
+        const drive = within(group).getByRole("link", { name: "Google Drive" });
+        const github = within(group).getByRole("link", { name: "GitHub" });
+        expect(drive).toHaveAttribute("href", "/explorer");
+        expect(drive.querySelector(".google-drive-mark")).toBeInTheDocument();
+        expect(github).toHaveAttribute("href", "/github");
+        expect(github.querySelector(".github-mark")).toBeInTheDocument();
+    });
+
+    it("메뉴 안을 누르면 유지하고 바깥을 누르면 닫는다", () => {
+        const setMenuOpen = vi.fn();
+        render(<BoardMenu menuOpen setMenuOpen={setMenuOpen} showExplorer />);
+
+        fireEvent.pointerDown(screen.getByRole("button", { name: "Connections" }));
+        expect(setMenuOpen).not.toHaveBeenCalled();
+        fireEvent.pointerDown(screen.getByRole("link", { name: "Meldrift home" }));
+        expect(setMenuOpen).toHaveBeenCalledWith(false);
     });
 
     it("중복 패닝 도구 없이 드로잉·지우개 컨트롤만 제공한다", () => {

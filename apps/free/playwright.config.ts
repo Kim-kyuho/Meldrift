@@ -84,6 +84,11 @@ export default defineConfig({
                 NEXT_PUBLIC_GOOGLE_DRIVE_CLIENT_ID: "e2e-drive-client.apps.googleusercontent.com",
                 // .env.local에 서버 세션용 시크릿이 있어도 테스트는 모킹 가능한 브라우저 토큰 방식으로 연결한다.
                 GOOGLE_DRIVE_CLIENT_SECRET: "",
+                // GitHub 세션 라우트를 켜기만 하는 더미 값이다. 테스트는 세션 응답과 GitHub API를 모킹한다.
+                GITHUB_APP_CLIENT_ID: "e2e-github-client",
+                GITHUB_APP_CLIENT_SECRET: "e2e-github-secret",
+                GITHUB_SESSION_KEY: "0".repeat(64),
+                GITHUB_OAUTH_ORIGIN: "https://localhost:3100",
                 // 운영 빌드에서도 협업 방을 Redis 없이 메모리에 둔다.
                 E2E_TEST_SERVER: "true",
             },

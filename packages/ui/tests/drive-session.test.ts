@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { disconnectDriveSession, resumeDriveClient } from "../src/features/explorer/drive-session";
+import { disconnectDriveSession, resumeDriveClient } from "../src/features/google-drive/drive-session";
 
 afterEach(() => {
     vi.restoreAllMocks();

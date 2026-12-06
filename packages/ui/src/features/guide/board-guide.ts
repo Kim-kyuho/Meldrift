@@ -9,6 +9,9 @@ export type BoardGuide = {
     mascotUrl: string;
 };
 
+/** 이 브라우저에서 처음 여는 빈 보드에 먼저 보여 줄 안내. */
+export type BoardOnboarding = "help" | "tutorial";
+
 export type BoardHelpOptions = {
     guide: BoardGuide;
     autoOpen: boolean;

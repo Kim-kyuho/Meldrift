@@ -16,6 +16,11 @@ async function openNewMemo(page: Page, text: string) {
     await getBoardToolButton(page, "lucide-square-pen").click();
     await page.locator('[class*="memo-rnd-"][data-card-mode="selected"]').dblclick();
     await expect(editor(page)).toBeFocused();
+    // 더블클릭이 끝나면 react-draggable이 다음 프레임에 문서의 글자 선택을 지운다. 그 전에 고른 글자는 선택이 풀리므로
+    // 그 프레임이 지날 때까지 기다린다.
+    await page.evaluate(() => new Promise<void>((resolve) => {
+        requestAnimationFrame(() => resolve());
+    }));
     await page.keyboard.type(text);
 }
 

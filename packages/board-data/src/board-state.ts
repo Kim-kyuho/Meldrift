@@ -178,7 +178,7 @@ const snapshotWithImageReferences = boardSnapshotSchema.extend({ images: z.array
 export function parseBoardSnapshot(value: unknown, imageMode: SnapshotImageMode = "embedded"): BoardSnapshot {
     const result = (imageMode === "references" ? snapshotWithImageReferences : boardSnapshotSchema).safeParse(value);
     if (!result.success) {
-        throw new Error("The SQLite file contains invalid Meldrift Free Edition data.");
+        throw new Error("The SQLite file contains invalid Meldrift Free Board data.");
     }
     const snapshot = result.data;
     const syncIds = new Set<string>();

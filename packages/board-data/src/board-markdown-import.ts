@@ -12,16 +12,20 @@ import {
     tableSourceSchema,
     type TableSource,
 } from "@meldrift/core/table-card";
+import { renderAttachmentMarkdown, sectionFingerprint, type BoardAttachmentContent, type MarkdownSource } from "./board-markdown";
 import { createSeededRandom, findSectionPosition, type PreviousSection, type ScatterSection } from "./board-scatter";
 import {
+    createAssetId,
     createSyncId,
     parseBoardSnapshot,
+    type BoardImage,
     type BoardInfo,
     type BoardMemo,
     type BoardMermaid,
     type BoardSnapshot,
     type BoardTable,
 } from "./board-state";
+import { fitImageSize } from "./image-file";
 import { fitTableToContent } from "./table-fit";
 
 export const maxMarkdownImportBytes = 2 * 1024 * 1024;
@@ -35,34 +39,55 @@ const linkGap = 24;
 const stackedAttachmentGap = cornerLinkRadius + linkGap;
 const maxAttachmentsPerMemo = 4;
 
+export type MarkdownImageLink = {
+    label: string | null;
+    target: string;
+};
+
+export type ResolvedMarkdownImage = {
+    data: Uint8Array;
+    mimeType: string;
+    width: number;
+    height: number;
+};
+
 export type ImportedAttachment =
     | { type: "mermaid"; source: string }
-    | { type: "table"; source: TableSource };
+    | { type: "table"; source: TableSource }
+    | { type: "image"; link: MarkdownImageLink };
 
 export type ImportedSection = {
     headingLevel: number | null;
     headingTitle: string;
     markdown: string;
     attachments: ImportedAttachment[];
+    source: string;
 };
 
 export type MarkdownImportStats = {
     memos: number;
     tables: number;
     mermaids: number;
+    images: number;
 };
 
 export type MarkdownImportResult = {
     snapshot: BoardSnapshot;
     stats: MarkdownImportStats;
     droppedSections: number;
+    imageLinks: Record<string, string>;
 };
+
+type ImageLinkFilter = (link: MarkdownImageLink) => boolean;
 
 const fenceOpenPattern = /^ {0,3}(`{3,}|~{3,})([^\n]*)$/;
 const atxHeadingPattern = /^ {0,3}(#{1,6})(?:[ \t]+(.*?))?[ \t]*#*$/;
 const wideCharacterPattern = /[\u1100-\u11FF\u2E80-\uA4CF\uAC00-\uD7A3\uF900-\uFAFF\uFE30-\uFE4F\uFF00-\uFF60]/;
 const headingHeightScale: Record<number, number> = { 1: 2, 2: 1.7, 3: 1.4, 4: 1.2, 5: 1.1, 6: 1 };
 const blockTagNewlinePattern = /\n*(<\/?(?:p|h[1-6]|ul|ol|li|blockquote|pre|hr|br|nav|aside|section)\b[^>]*>)\n*/g;
+const imageLinePattern = /^ {0,3}!\[((?:[^\\[\]]|\\.)*)\]\(([^()\s]+)\)[ \t]*$/;
+const imageDisplayWidth = 400;
+const imageDisplayHeight = 300;
 
 const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max);
 
@@ -133,6 +158,20 @@ function splitPipeRow(line: string): string[] | null {
     return cells.length > 0 ? cells : null;
 }
 
+function isBlockBoundary(line: string | undefined): boolean {
+    return line === undefined || line.trim().length === 0 || atxHeadingPattern.test(line);
+}
+
+// 앞뒤가 빈 줄(또는 제목, 문서 끝)인 줄에 이미지 문법 하나만 있을 때만 이미지로 본다. 문단 속 이미지는 글자로 남긴다.
+function readImageLine(lines: string[], index: number): MarkdownImageLink | null {
+    const match = imageLinePattern.exec(lines[index]);
+    if (!match || !isBlockBoundary(lines[index - 1]) || !isBlockBoundary(lines[index + 1])) {
+        return null;
+    }
+    const label = match[1].replace(/\\([\\[\]])/g, "$1");
+    return { label: label || null, target: match[2] };
+}
+
 function isSeparatorCell(cell: string): boolean {
     return /^:?-{3,}:?$/.test(cell.trim());
 }
@@ -182,30 +221,39 @@ function parseGfmTable(headerCells: string[], bodyLines: string[]): TableSource 
     return validated.success ? validated.data : null;
 }
 
-export function parseMarkdownToSections(markdown: string): ImportedSection[] {
-    const lines = markdown.replace(/\r\n?/g, "\n").split("\n");
+/**
+ * 마크다운을 제목 단위 섹션으로 나눈다. 섹션의 source는 원문에서 그 섹션이 차지하는 줄 전체(뒤의 빈 줄과 줄바꿈 포함)라서,
+ * 모든 섹션의 source를 이어 붙이면 줄 끝을 LF로 바꾼 원문이 된다.
+ * isImageLink가 받아들인 이미지 줄은 이미지 첨부가 되고, 그 밖의 이미지 문법은 메모 글자로 남는다.
+ */
+export function parseMarkdownToSections(markdown: string, isImageLink?: ImageLinkFilter): ImportedSection[] {
+    const lines = normalizeLineEndings(markdown).split("\n");
     const sections: ImportedSection[] = [];
 
     let headingLevel: number | null = null;
     let headingTitle = "";
     let markdownLines: string[] = [];
     let attachments: ImportedAttachment[] = [];
+    let sourceStart = 0;
 
-    const flushSection = () => {
+    const flushSection = (end: number) => {
         const joined = markdownLines.join("\n").trim();
         if (joined.length === 0 && attachments.length === 0) {
             return;
         }
+        const sourceLines = lines.slice(sourceStart, end).join("\n");
         sections.push({
             headingLevel,
             headingTitle,
             markdown: joined,
             attachments,
+            source: end < lines.length ? `${sourceLines}\n` : sourceLines,
         });
         headingLevel = null;
         headingTitle = "";
         markdownLines = [];
         attachments = [];
+        sourceStart = end;
     };
 
     let index = 0;
@@ -255,7 +303,7 @@ export function parseMarkdownToSections(markdown: string): ImportedSection[] {
         // 2. ATX Heading (# ~ ######)
         const headingMatch = atxHeadingPattern.exec(line);
         if (headingMatch) {
-            flushSection();
+            flushSection(index);
             headingLevel = headingMatch[1].length;
             headingTitle = (headingMatch[2] ?? "").trim();
             markdownLines.push(line);
@@ -291,13 +339,74 @@ export function parseMarkdownToSections(markdown: string): ImportedSection[] {
             }
         }
 
-        // 4. Plain markdown line
+        // 4. Image-only line
+        const image = isImageLink ? readImageLine(lines, index) : null;
+        if (image && isImageLink?.(image)) {
+            attachments.push({ type: "image", link: image });
+            index += 1;
+            continue;
+        }
+
+        // 5. Plain markdown line
         markdownLines.push(line);
         index += 1;
     }
 
-    flushSection();
+    flushSection(lines.length);
     return sections;
+}
+
+function normalizeLineEndings(markdown: string) {
+    return markdown.replace(/\r\n?/g, "\n");
+}
+
+/** 메모 카드 경계 안에 따로 있는 이미지 줄을 찾는다. 이 가운데 카드로 만들 이미지를 고를 때 쓴다. */
+export function findMarkdownImageLinks(markdown: string): MarkdownImageLink[] {
+    const links: MarkdownImageLink[] = [];
+    parseMarkdownToSections(markdown, (link) => {
+        links.push(link);
+        return false;
+    });
+    return links;
+}
+
+function importedAttachmentContent(attachment: ImportedAttachment): BoardAttachmentContent {
+    if (attachment.type === "image") {
+        return { kind: "image", label: attachment.link.label, assetPath: attachment.link.target, url: "" };
+    }
+    return attachment.type === "table"
+        ? { kind: "table", source: attachment.source }
+        : { kind: "mermaid", source: attachment.source };
+}
+
+function compileSectionContent(section: ImportedSection) {
+    return section.markdown ? compileMemoContent(section.markdown) : "";
+}
+
+/**
+ * 가져온 보드를 다시 마크다운으로 쓸 때 고치지 않은 섹션의 원문을 그대로 쓰도록 섹션 원문과 지문을 만든다.
+ * isImageLink는 가져올 때와 같아야 한다. 한 메모에 다 넣지 못해 나뉘는 섹션은 지문을 만들지 않는다.
+ */
+export function readMarkdownSource(markdown: string, isImageLink?: ImageLinkFilter): MarkdownSource {
+    const bom = markdown.startsWith("\uFEFF");
+    const text = bom ? markdown.slice(1) : markdown;
+    const normalized = normalizeLineEndings(text);
+    const sections = parseMarkdownToSections(text, isImageLink).map((section) => {
+        const fingerprint = section.attachments.length > maxAttachmentsPerMemo
+            ? null
+            : sectionFingerprint(
+                compileSectionContent(section),
+                section.attachments.map((attachment) => renderAttachmentMarkdown(importedAttachmentContent(attachment))),
+            );
+        return { source: section.source, fingerprint };
+    });
+
+    return {
+        sections,
+        eol: text.includes("\r\n") ? "\r\n" : "\n",
+        bom,
+        finalNewline: normalized.length === 0 || normalized.endsWith("\n"),
+    };
 }
 
 function splitOversizedAttachments(sections: ImportedSection[]): ImportedSection[] {
@@ -329,6 +438,7 @@ function splitOversizedAttachments(sections: ImportedSection[]): ImportedSection
                 headingTitle: title,
                 markdown: `${hashes} ${title}`,
                 attachments: chunk,
+                source: "",
             });
         }
     }
@@ -372,9 +482,16 @@ function estimateMemoCardHeight(markdown: string): number {
 }
 
 // 표는 모든 열과 행이 보이도록 열 너비·행 높이를 내용에 맞춘 표로 바꿔 카드 크기를 정한다.
-function sizeAttachment(attachment: ImportedAttachment): { attachment: ImportedAttachment; width: number; height: number } {
+function sizeAttachment(
+    attachment: ImportedAttachment,
+    images: ReadonlyMap<string, ResolvedMarkdownImage>,
+): { attachment: ImportedAttachment; width: number; height: number } {
     if (attachment.type === "mermaid") {
         return { attachment, ...mermaidSize };
+    }
+    if (attachment.type === "image") {
+        const image = images.get(attachment.link.target)!;
+        return { attachment, ...fitImageSize(image.width, image.height, imageDisplayWidth, imageDisplayHeight) };
     }
     const fitted = fitTableToContent(attachment.source);
     return {
@@ -425,11 +542,11 @@ type SectionLayout = {
     }>;
 };
 
-function computeSectionLayout(section: ImportedSection): SectionLayout {
+function computeSectionLayout(section: ImportedSection, images: ReadonlyMap<string, ResolvedMarkdownImage>): SectionLayout {
     const slots = cornerSlotsForCount(section.attachments.length);
     const sized = section.attachments.map((attachment, index) => ({
         slot: slots[index],
-        ...sizeAttachment(attachment),
+        ...sizeAttachment(attachment, images),
     }));
 
     const tl = sized.find((item) => item.slot === "TL");
@@ -516,9 +633,14 @@ function toScatterSection(layout: SectionLayout): ScatterSection {
  * 섹션(메모와 첨부 카드 묶음)은 일렬로 쌓지 않고, 앞 섹션에서 정해진 간격 안의 빈자리에 무작위로 이어 놓는다.
  * 첫 섹션은 보드 왼쪽 위에서 안쪽에 두고, 다음 섹션은 앞 섹션 메모의 왼쪽 위로 가지 않는다(findSectionPosition).
  * 문서 순서는 메모 sortOrder가 정하므로 자리와 상관없다. 난수 시드가 Markdown이라 같은 문서는 같은 배치가 된다.
+ * images에 있는 링크 대상의 이미지 줄은 이미지 카드가 된다. 결과의 imageLinks는 카드의 assetId와 원래 링크 대상이다.
  */
-export function importMarkdownToBoard(markdown: string, targetBoard: BoardInfo): MarkdownImportResult {
-    const rawSections = parseMarkdownToSections(markdown);
+export function importMarkdownToBoard(
+    markdown: string,
+    targetBoard: BoardInfo,
+    images: ReadonlyMap<string, ResolvedMarkdownImage> = new Map(),
+): MarkdownImportResult {
+    const rawSections = parseMarkdownToSections(markdown, (link) => images.has(link.target));
     if (rawSections.length === 0) {
         throw new Error("The Markdown file is empty.");
     }
@@ -529,17 +651,20 @@ export function importMarkdownToBoard(markdown: string, targetBoard: BoardInfo):
 
     const layouts = limited.map((section) => ({
         section,
-        layout: computeSectionLayout(section),
+        layout: computeSectionLayout(section, images),
     }));
 
     const memos: BoardMemo[] = [];
     const tables: BoardTable[] = [];
     const mermaids: BoardMermaid[] = [];
+    const boardImages: BoardImage[] = [];
+    const imageLinks: Record<string, string> = {};
 
     let nextZ = 1;
     let nextMemoId = 1;
     let nextTableId = 1;
     let nextMermaidId = 1;
+    let nextImageId = 1;
 
     const random = createSeededRandom(markdown);
     const occupied: Rect[] = [];
@@ -570,7 +695,7 @@ export function importMarkdownToBoard(markdown: string, targetBoard: BoardInfo):
 
         const memoX = Math.round(position.x + layout.memoOffsetX);
         const memoY = Math.round(position.y);
-        const content = section.markdown ? compileMemoContent(section.markdown) : "";
+        const content = compileSectionContent(section);
 
         memos.push({
             id: nextMemoId,
@@ -607,12 +732,32 @@ export function importMarkdownToBoard(markdown: string, targetBoard: BoardInfo):
                     width: placed.width,
                     height: placed.height,
                 });
-            } else {
+            } else if (placed.attachment.type === "mermaid") {
                 mermaids.push({
                     id: nextMermaidId++,
                     syncId: createSyncId(),
                     boardId: targetBoard.boardId,
                     source: placed.attachment.source,
+                    x: placed.x,
+                    y: placed.y,
+                    z: nextZ++,
+                    width: placed.width,
+                    height: placed.height,
+                });
+            } else {
+                const { link } = placed.attachment;
+                const image = images.get(link.target)!;
+                const assetId = createAssetId();
+                imageLinks[assetId] = link.target;
+                boardImages.push({
+                    imageId: nextImageId++,
+                    syncId: createSyncId(),
+                    boardId: targetBoard.boardId,
+                    assetId,
+                    url: "",
+                    data: image.data,
+                    mimeType: image.mimeType,
+                    label: link.label,
                     x: placed.x,
                     y: placed.y,
                     z: nextZ++,
@@ -630,7 +775,7 @@ export function importMarkdownToBoard(markdown: string, targetBoard: BoardInfo):
     const snapshot = parseBoardSnapshot({
         board: targetBoard,
         memos,
-        images: [],
+        images: boardImages,
         mermaids,
         tables,
         strokes: [],
@@ -642,7 +787,9 @@ export function importMarkdownToBoard(markdown: string, targetBoard: BoardInfo):
             memos: memos.length,
             tables: tables.length,
             mermaids: mermaids.length,
+            images: boardImages.length,
         },
         droppedSections,
+        imageLinks,
     };
 }

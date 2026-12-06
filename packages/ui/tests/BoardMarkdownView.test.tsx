@@ -89,8 +89,8 @@ describe("BoardMarkdownView 동작", () => {
         const onClose = vi.fn();
         render(
             <BoardMarkdownView
-                markdown="![Preview](./images/image-1.png)"
-                previewImageUrls={{ "./images/image-1.png": "blob:preview" }}
+                markdown="![Preview](./screenshot/image-1.png)"
+                previewImageUrls={{ "./screenshot/image-1.png": "blob:preview" }}
                 errorMessage=""
                 loading={false}
                 onDownload={onDownload}

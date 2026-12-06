@@ -1,49 +1,78 @@
 import { dragAndDropFeature, hotkeysCoreFeature, selectionFeature, syncDataLoaderFeature } from "@headless-tree/core";
 import { useTree } from "@headless-tree/react";
-import { ChevronRight, FileText, Folder, FolderOpen, GripVertical } from "lucide-react";
+import { ChevronRight, File, FileText, Folder, FolderOpen, GripVertical } from "lucide-react";
 import { useEffect, useEffectEvent, type ComponentProps, type ReactNode } from "react";
-import type { DriveFile } from "./drive-api";
 import { useExplorerTouchDrag } from "./useExplorerTouchDrag";
 
-type DocumentEntry = { name: string; path: string; kind: "markdown"; file: DriveFile };
-type DirectoryEntry = { name: string; path: string; kind: "directory"; file?: DriveFile; children: string[] };
+export type ExplorerEntryStatus = {
+    badge?: "A" | "M" | "D" | "R";
+    deleted?: boolean;
+    muted?: boolean;
+    title?: string;
+};
 
-export type ExplorerTreeEntry = DocumentEntry | DirectoryEntry;
+type EntryBase = { name: string; path: string; status?: ExplorerEntryStatus };
+type DocumentEntry<T> = EntryBase & { kind: "markdown"; file: T };
+type FileEntry<T> = EntryBase & { kind: "file"; file?: T };
+type DirectoryEntry<T> = EntryBase & { kind: "directory"; file?: T; children: string[] };
+
+export type ExplorerTreeEntry<T> = DocumentEntry<T> | FileEntry<T> | DirectoryEntry<T>;
+export type ExplorerDirectoryEntry<T> = DirectoryEntry<T>;
+
+export type ExplorerMove<T> = {
+    canMove: (entry: ExplorerTreeEntry<T>) => boolean;
+    canDrop: (source: ExplorerTreeEntry<T>, destination: DirectoryEntry<T>) => boolean;
+    onMove: (source: ExplorerTreeEntry<T>, destination: DirectoryEntry<T>) => Promise<boolean>;
+};
 
 type RootDropProps = Pick<ComponentProps<"button">, "onDragOver" | "onDrop"> & {
     "data-drop-target": string;
     "data-drop-active"?: true;
 };
 
-type ExplorerTreeProps = {
-    data: { entries: Map<string, ExplorerTreeEntry> };
-    root: DriveFile;
+type ExplorerTreeProps<T> = {
+    label: string;
+    data: { entries: Map<string, ExplorerTreeEntry<T>> };
     activePath?: string;
     busy: boolean;
-    onOpen: (entry: DocumentEntry) => void;
+    onOpen: (entry: DocumentEntry<T>) => void;
     onFolder: (id: string) => void;
     onExpand: (id: string) => void;
-    onMove: (id: string, parentId: string) => Promise<boolean>;
+    move?: ExplorerMove<T>;
     renderToolbar: (rootDrop: RootDropProps) => ReactNode;
     selectedPath?: string;
 };
 
 const itemClass = "flex min-h-8 w-full min-w-0 select-none items-center gap-1 rounded-md pr-2 text-left text-sm text-black [-webkit-touch-callout:none] hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-sky-700 aria-selected:bg-sky-100";
 const dropRing = "ring-2 ring-inset ring-sky-500";
+const badgeTone: Record<NonNullable<ExplorerEntryStatus["badge"]>, string> = {
+    A: "text-emerald-700",
+    M: "text-amber-700",
+    D: "text-rose-700",
+    R: "text-sky-700",
+};
 
-export default function ExplorerTree({
+function entryIcon<T>(entry: ExplorerTreeEntry<T>, expanded: boolean) {
+    if (entry.kind === "directory") {
+        return expanded ? FolderOpen : Folder;
+    }
+    return entry.kind === "markdown" ? FileText : File;
+}
+
+export default function ExplorerTree<T>({
+    label,
     data,
-    root,
     activePath,
     busy,
     onOpen,
     onFolder,
     onExpand,
-    onMove,
+    move,
     renderToolbar,
     selectedPath,
-}: ExplorerTreeProps) {
-    const tree = useTree<ExplorerTreeEntry>({
+}: ExplorerTreeProps<T>) {
+    const canMove = (entry: ExplorerTreeEntry<T> | undefined) => Boolean(entry && move?.canMove(entry));
+    const tree = useTree<ExplorerTreeEntry<T>>({
         rootItemId: "",
         indent: 12,
         canReorder: false,
@@ -63,31 +92,29 @@ export default function ExplorerTree({
             }
             if (entry.kind === "markdown") {
                 onOpen(entry);
-            } else {
+            } else if (entry.kind === "directory") {
                 onFolder(entry.path);
             }
         },
         canDrag: (items) => {
             return !busy
                 && items.length === 1
-                && items[0].getItemData().file?.capabilities?.canMoveItemWithinDrive === true;
+                && canMove(items[0].getItemData());
         },
         canDrop: (items, { item }) => {
             const source = items[0]?.getItemData();
             const destination = item.getItemData();
-            if (busy || items.length !== 1 || !source?.file || destination.kind !== "directory") {
+            if (!move || busy || items.length !== 1 || !source || destination.kind !== "directory") {
                 return false;
             }
-
-            const parent = destination.file ?? root;
-            return parent.capabilities?.canAddChildren === true
-                && !source.file.parents?.includes(parent.id)
-                && source.file.id !== parent.id
-                && !item.isDescendentOf(source.path);
+            return move.canDrop(source, destination) && !item.isDescendentOf(source.path);
         },
         onDrop: async ([item], { item: destination }) => {
-            const parent = destination.getItemData().file ?? root;
-            const moved = await onMove(item.getId(), parent.id);
+            const target = destination.getItemData();
+            if (!move || target.kind !== "directory") {
+                return;
+            }
+            const moved = await move.onMove(item.getItemData(), target);
             if (moved && destination.getId()) {
                 destination.expand();
             }
@@ -125,11 +152,13 @@ export default function ExplorerTree({
     }, [expanded]);
 
     const draggedItems = tree.getState().dnd?.draggedItems;
-    const dragItem = draggedItems?.[0]?.getItemData().file;
-    const canDropOnRoot = !busy
-        && dragItem
-        && root.capabilities?.canAddChildren === true
-        && !dragItem.parents?.includes(root.id);
+    const dragEntry = draggedItems?.[0]?.getItemData();
+    const rootEntry = data.entries.get("");
+    const canDropOnRoot = Boolean(!busy
+        && move
+        && dragEntry
+        && rootEntry?.kind === "directory"
+        && move.canDrop(dragEntry, rootEntry));
     const touchDraggingEntry = touchDrag.draggingId ? data.entries.get(touchDrag.draggingId) : undefined;
 
     return (
@@ -145,17 +174,17 @@ export default function ExplorerTree({
                     event.dataTransfer.dropEffect = "move";
                 },
                 onDrop: (event) => {
-                    if (!canDropOnRoot || !dragItem) {
+                    if (!canDropOnRoot || !move || !dragEntry || rootEntry?.kind !== "directory") {
                         return;
                     }
                     event.preventDefault();
-                    void onMove(dragItem.id, root.id);
+                    void move.onMove(dragEntry, rootEntry);
                 },
             })}
             <div className={`min-h-0 flex-1 overflow-auto ${touchDrag.draggingId ? "touch-none select-none" : ""}`}>
                 <div
                     {...tree.getContainerProps()}
-                    aria-label="Markdown files"
+                    aria-label={label}
                     aria-busy={busy}
                     className="min-h-full space-y-0.5 p-2"
                 >
@@ -166,12 +195,13 @@ export default function ExplorerTree({
                         }
 
                         const isFolder = entry.kind === "directory";
-                        const Icon = isFolder ? (item.isExpanded() ? FolderOpen : Folder) : FileText;
+                        const Icon = entryIcon(entry, item.isExpanded());
                         const itemProps = item.getProps();
                         const dropAllowed = draggedItems && tree.getConfig().canDrop?.(draggedItems, { item });
                         const targeted = (dropAllowed && item.isDragTarget()) || touchDrag.targetId === entry.path;
                         const dragged = touchDrag.draggingId === entry.path;
-                        const movable = !busy && entry.file?.capabilities?.canMoveItemWithinDrive === true;
+                        const movable = !busy && canMove(entry);
+                        const muted = entry.kind === "file" || entry.status?.muted || entry.status?.deleted;
                         return (
                             <button
                                 type="button"
@@ -222,15 +252,24 @@ export default function ExplorerTree({
                                 }}
                                 aria-selected={selectedPath === entry.path}
                                 aria-current={activePath === entry.path ? "page" : undefined}
-                                title={entry.path}
-                                className={`${itemClass} ${targeted ? dropRing : ""} ${dragged ? "opacity-50" : ""}`}
+                                aria-disabled={entry.kind === "file" ? true : undefined}
+                                title={entry.status?.title ?? entry.path}
+                                className={`${itemClass} ${targeted ? dropRing : ""} ${dragged ? "opacity-50" : ""} ${muted ? "text-neutral-400" : ""}`}
                                 style={{ paddingLeft: Math.min(item.getItemMeta().level, 10) * 12 + 6 }}
                             >
                                 {isFolder
                                     ? <ChevronRight aria-hidden="true" className={`size-3 shrink-0 ${item.isExpanded() ? "rotate-90" : ""}`} />
                                     : <span aria-hidden="true" className="w-3 shrink-0" />}
-                                <Icon aria-hidden="true" className={`size-4 shrink-0 ${isFolder ? "text-sky-700" : "text-neutral-500"}`} />
-                                <span className="min-w-0 flex-1 truncate">{entry.name}</span>
+                                <Icon aria-hidden="true" className={`size-4 shrink-0 ${isFolder && !muted ? "text-sky-700" : "text-neutral-500"} ${muted ? "opacity-60" : ""}`} />
+                                <span className={`min-w-0 flex-1 truncate ${entry.status?.deleted ? "line-through" : ""}`}>{entry.name}</span>
+                                {entry.status?.badge && (
+                                    <span
+                                        aria-label={`Status ${entry.status.badge}`}
+                                        className={`shrink-0 font-mono text-xs font-semibold ${badgeTone[entry.status.badge]}`}
+                                    >
+                                        {entry.status.badge}
+                                    </span>
+                                )}
                                 {movable && (
                                     <span
                                         aria-hidden="true"

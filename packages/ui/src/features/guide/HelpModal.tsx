@@ -116,8 +116,8 @@ export default function HelpModal({ guide, onClose }: HelpModalProps) {
                 className="fixed left-1/2 top-1/2 flex h-[min(52rem,calc(100dvh-2rem))] w-[min(64rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl bg-white text-neutral-900 shadow-xl"
                 style={{ zIndex: 60001 }}
             >
-                <header className="flex flex-wrap items-center justify-between gap-3 border-b border-neutral-200 px-5 py-3">
-                    <div className="flex flex-wrap items-center gap-3">
+                <header className="flex items-start justify-between gap-3 border-b border-neutral-200 px-5 py-3 sm:items-center">
+                    <div className="flex min-w-0 flex-1 flex-wrap items-center gap-3">
                         <h2 id="help-title" className="text-base font-bold">Help</h2>
                         <kbd
                             className="rounded-md bg-neutral-100 px-2 py-1 font-mono text-sm font-semibold text-neutral-500"
@@ -157,7 +157,7 @@ export default function HelpModal({ guide, onClose }: HelpModalProps) {
                         </div>
                     </div>
                     <PressableButton
-                        className="border-0 p-1 outline-none focus:outline-none focus-visible:outline-none focus-visible:ring-0"
+                        className="shrink-0 border-0 p-1 outline-none focus:outline-none focus-visible:outline-none focus-visible:ring-0"
                         onClick={onClose}
                         aria-label="Close Help"
                     >

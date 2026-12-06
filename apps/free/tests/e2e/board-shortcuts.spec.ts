@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { createMemo, getBoardToolButton, openTestBoard } from "./helpers";
+import { createMemo, getBoardToolButton, openTestBoard, waitForMermaidFit } from "./helpers";
 
 test.beforeEach(async ({ page }) => {
     await openTestBoard(page);
@@ -39,6 +39,9 @@ for (const [key, cardType] of [["m", "memo"], ["t", "table"], ["d", "mermaid"]])
         await expect(selected).toHaveCount(1);
         if (cardType === "memo") {
             await expect(selected).toContainText("Double-tap to edit text");
+        }
+        if (cardType === "mermaid") {
+            await waitForMermaidFit(selected);
         }
         await selected.dblclick();
         if (cardType === "mermaid") {

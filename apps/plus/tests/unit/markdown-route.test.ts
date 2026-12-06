@@ -4,7 +4,7 @@ import type { SQL } from "drizzle-orm";
 import { GET } from "@/app/api/boards/[boardId]/markdown/route";
 import { createEmptyBoardSnapshot } from "@meldrift/board-data/board-state";
 
-// 문서 순서는 메모의 sort_order다. 판정식이 Free Edition의 compileBoardMarkdown과 같아야 한다.
+// 문서 순서는 메모의 sort_order다. 판정식이 Free Board의 compileBoardMarkdown과 같아야 한다.
 
 const mocks = vi.hoisted(() => ({
     getDb: vi.fn(),
