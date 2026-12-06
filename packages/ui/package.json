@@ -89,7 +89,7 @@
     "@meldrift/markdown-engine": "^0.5.0",
     "@meldrift/table-engine": "^0.4.0",
     "fflate": "^0.8.3",
-    "lucide-react": "^1.82.0",
+    "lucide-react": "^1.87.0",
     "react-markdown": "^10.1.0",
     "react-rnd": "^10.5.3",
     "rehype-raw": "^7.0.0",
