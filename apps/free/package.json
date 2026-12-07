@@ -33,7 +33,7 @@
     "dompurify": "^3.5.1",
     "fflate": "^0.8.3",
     "lucide-react": "^1.87.0",
-    "next": "^16.4.6",
+    "next": "^16.5.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-markdown": "^10.1.0",
@@ -45,7 +45,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@playwright/test": "1.65.1",
+    "@playwright/test": "1.65.2",
     "@tailwindcss/postcss": "^4.3.5",
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",
@@ -54,7 +54,7 @@
     "@types/react-dom": "^19",
     "@types/turndown": "^5.0.6",
     "eslint": "^10.16.0",
-    "eslint-config-next": "^16.4.6",
+    "eslint-config-next": "^16.5.0",
     "jsdom": "^31.0.1",
     "tailwindcss": "^4",
     "typescript": "7.0.2",
