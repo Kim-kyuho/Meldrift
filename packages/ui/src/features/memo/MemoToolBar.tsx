@@ -95,14 +95,16 @@ export default function MemoToolBar({
                                 <Palette />
                             </CardToolButton>
                             {openMemoColorMenu && (
-                                <div className="absolute right-full top-0 mr-2 grid w-40 grid-cols-4 place-items-center gap-1.5 rounded-md bg-white p-2 shadow-md">
+                                <div className="absolute right-full top-0 mr-2 grid w-50 grid-cols-5 place-items-center gap-1.5 rounded-md bg-white p-2 shadow-md">
                                     {memoColors.map((color) => (
                                         <button
                                             key={color.value}
                                             type="button"
                                             aria-label={color.name}
                                             title={color.name}
-                                            className="h-8 w-8 rounded-full border border-neutral-300 transition hover:scale-105 active:scale-95"
+                                            className={`h-8 w-8 rounded-full border border-neutral-300 transition hover:scale-105 active:scale-95 ${
+                                                color.value === "transparent" ? "transparent-swatch" : ""
+                                            }`}
                                             style={{ backgroundColor: color.value }}
                                             onClick={() => handleColorSelect(color.value)}
                                         />

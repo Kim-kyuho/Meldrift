@@ -33,6 +33,11 @@ const isEditableTarget = (target: EventTarget | null) => {
 const isInsideActiveCard = (target: EventTarget | null) =>
     target instanceof Element && Boolean(target.closest("[data-card-active='true'], [data-editing='true']"));
 
+// iPadOS는 트랙패드·마우스 스크롤을 네이티브 스크롤 뷰로 움직이고, wheel은 제스처의 첫 이벤트만 막을 수 있다.
+// 직접 옮기면 긴 제스처 도중 네이티브 스크롤과 엇갈려 손을 떼면 원래 위치로 되돌아가므로 브라우저에 맡긴다.
+// 터치 기기이면서 Safari 제스처 이벤트가 있으면 iPadOS(iPhone 포함)의 WebKit이다.
+const usesNativeWheelScroll = () => navigator.maxTouchPoints > 0 && "GestureEvent" in window;
+
 export function useBoardScroll({ cardEditing, boardScrollRef }: UseBoardScrollOptions) {
     const [boardPanning, setBoardPanning] = useState(false);
     const boardPanRef = useRef<BoardPanState | null>(null);
@@ -147,7 +152,7 @@ export function useBoardScroll({ cardEditing, boardScrollRef }: UseBoardScrollOp
     // 브라우저에 맡기면 커서 아래 카드(메모·표·다이어그램)의 스크롤 영역이 이동을 가져가 보드가 멈추므로 직접 옮긴다.
     useEffect(() => {
         const boardScrollElement = boardScrollRef.current;
-        if (!boardScrollElement) {
+        if (!boardScrollElement || usesNativeWheelScroll()) {
             return;
         }
 

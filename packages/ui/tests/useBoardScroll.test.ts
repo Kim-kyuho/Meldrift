@@ -71,3 +71,39 @@ describe("useBoardScroll 두 손가락·휠 패닝", () => {
         expect(viewport.scrollTop).toBe(348);
     });
 });
+
+describe("useBoardScroll 기기별 wheel 처리", () => {
+    afterEach(() => {
+        cleanup();
+        Reflect.deleteProperty(navigator, "maxTouchPoints");
+        Reflect.deleteProperty(window, "GestureEvent");
+    });
+
+    const wheelOn = ({ maxTouchPoints, gestureEvents }: { maxTouchPoints: number; gestureEvents: boolean }) => {
+        Object.defineProperty(navigator, "maxTouchPoints", { value: maxTouchPoints, configurable: true });
+        if (gestureEvents) {
+            Object.defineProperty(window, "GestureEvent", { value: class {}, configurable: true });
+        }
+        const viewport = document.createElement("div");
+        document.body.append(viewport);
+        renderHook(() => useBoardScroll({ cardEditing: false, boardScrollRef: { current: viewport } }));
+        const event = new WheelEvent("wheel", { bubbles: true, cancelable: true, deltaY: 60 });
+        act(() => {
+            viewport.dispatchEvent(event);
+        });
+        viewport.remove();
+        return { prevented: event.defaultPrevented, scrollTop: viewport.scrollTop };
+    };
+
+    it("iPadOS(터치 기기의 WebKit)에서는 wheel을 막지 않고 네이티브 스크롤에 맡긴다", () => {
+        expect(wheelOn({ maxTouchPoints: 5, gestureEvents: true })).toEqual({ prevented: false, scrollTop: 0 });
+    });
+
+    it.each([
+        ["macOS Safari", 0, true],
+        ["터치스크린 Windows·Android", 10, false],
+        ["터치 없는 데스크톱", 0, false],
+    ])("%s에서는 지금처럼 직접 옮긴다", (_label, maxTouchPoints, gestureEvents) => {
+        expect(wheelOn({ maxTouchPoints, gestureEvents })).toEqual({ prevented: true, scrollTop: 60 });
+    });
+});

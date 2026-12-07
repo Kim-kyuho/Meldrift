@@ -193,6 +193,24 @@ describe("카드 2단계 클릭·터치 피드백", () => {
             expect(screen.getByRole("button", { name: "Text formatting" })).toBeInTheDocument();
             expect(screen.getByRole("button", { name: "Block formatting" })).toBeInTheDocument();
         });
+
+        it("투명한 메모는 글이 없을 때만 회색 점선으로 자리를 보여 준다", () => {
+            const frame = (container: HTMLElement) => container.querySelector(".memo-editor-content")?.parentElement;
+
+            const empty = renderMemo("idle", { color: "transparent", content: "" });
+            expect(frame(empty.container)).toHaveClass("outline-dashed");
+            expect(frame(empty.container)).not.toHaveClass("shadow-md");
+            empty.unmount();
+
+            const written = renderMemo("idle", { color: "transparent", content: "<p>Label</p>" });
+            expect(frame(written.container)).not.toHaveClass("outline-dashed");
+            expect(frame(written.container)).not.toHaveClass("shadow-md");
+            written.unmount();
+
+            const colored = renderMemo("idle", { content: "" });
+            expect(frame(colored.container)).not.toHaveClass("outline-dashed");
+            expect(frame(colored.container)).toHaveClass("shadow-md");
+        });
     });
 
     describe("TableCard", () => {

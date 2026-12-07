@@ -41,6 +41,11 @@
   background: url("../src/features/github/github-mark.svg") center / contain no-repeat;
 }
 
+.transparent-swatch {
+  background-image: conic-gradient(#d4d4d4 25%, #ffffff 0 50%, #d4d4d4 0 75%, #ffffff 0);
+  background-size: 50% 50%;
+}
+
 @media (prefers-reduced-motion: reduce) {
   :root {
     --meldrift-attention-animation: none;

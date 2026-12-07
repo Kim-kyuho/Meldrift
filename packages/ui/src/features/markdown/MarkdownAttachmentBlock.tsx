@@ -314,7 +314,6 @@ export default function MarkdownAttachmentBlock({
                                 {source.columns.map((column) => (
                                     <td
                                         key={column.id}
-                                        className="whitespace-pre-wrap"
                                         dangerouslySetInnerHTML={tableCellHtml(row.cells[column.id] ?? "")}
                                     />
                                 ))}
