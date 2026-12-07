@@ -169,6 +169,32 @@ describe("BoardMarkdownEditor 선형 편집 및 Apply 흐름", () => {
         expect(screen.getByRole("button", { name: "Edit section 2" })).toHaveTextContent("<tag>");
     });
 
+    it("편집 전 표에도 셀의 인라인 Markdown을 적용하고 HTML은 글자로 남긴다", () => {
+        const initial = sampleSnapshot();
+        initial.tables[0].source = {
+            columns: [{ id: "c1", name: "**Name**" }],
+            rows: [
+                { id: "r1", cells: { c1: "*soft* `code`\n~~old~~ <b>raw</b>" } },
+                { id: "r2", cells: { c1: "[site](https://example.com)" } },
+            ],
+        };
+        render(<Harness initial={initial} onCommitSpy={vi.fn()} />);
+
+        const table = document.querySelector('[data-linear-table="10"]') as HTMLElement;
+        expect(table.querySelector("th strong")).toHaveTextContent("Name");
+        const cell = table.querySelector("td") as HTMLElement;
+        expect(cell.querySelector("em")).toHaveTextContent("soft");
+        expect(cell.querySelector("code")).toHaveTextContent("code");
+        expect(cell.querySelector("br")).not.toBeNull();
+        expect(cell.querySelector("del, s")).toHaveTextContent("old");
+        expect(cell.querySelector("b")).toBeNull();
+        expect(cell).toHaveTextContent("<b>raw</b>");
+
+        const link = screen.getByRole("link", { name: "site" });
+        expect(fireEvent.click(link)).toBe(false);
+        expect(document.querySelector('[data-linear-table-editing="10"]')).toBeInTheDocument();
+    });
+
     it("편집 내용은 캔버스 프리뷰에 실시간 반영되지만 Apply 전까지 저장되지 않는다", async () => {
         const onCommitSpy = vi.fn();
         render(<Harness initial={sampleSnapshot()} onCommitSpy={onCommitSpy} />);
