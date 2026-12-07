@@ -7,6 +7,7 @@ import {
 } from "react";
 import { ArrowDown, ArrowUp, Check, Pencil, Trash2 } from "lucide-react";
 import { createDiagramEditor, type DiagramEditor } from "@meldrift/diagram-engine";
+import { compileInlineMarkdown } from "@meldrift/markdown-engine";
 import type { BoardDocumentAttachment } from "@meldrift/board-data/board-markdown";
 import type { DraftAttachmentKind } from "@meldrift/board-data/board-markdown-draft";
 import type { TableSource } from "@meldrift/core/table-card";
@@ -104,6 +105,11 @@ function InlineMermaidCodeEditor({
     }
 
     return <div ref={hostRef} className="h-52 border-t border-neutral-200" />;
+}
+
+// 캔버스 표 카드(@meldrift/table-engine)와 같은 방식으로 셀 글자를 그린다.
+function tableCellHtml(value: string) {
+    return { __html: compileInlineMarkdown(value.replace(/\r?\n/g, "<br>")) };
 }
 
 const attachmentTypeLabel: Record<DraftAttachmentKind, string> = {
@@ -280,7 +286,15 @@ export default function MarkdownAttachmentBlock({
         return (
             <div
                 data-linear-table={id}
-                onClick={canEdit ? onActivate : undefined}
+                onClick={(event) => {
+                    // 캔버스 표 카드처럼 셀 안 링크는 눌러도 이동하지 않는다.
+                    if (event.target instanceof Element && event.target.closest("a")) {
+                        event.preventDefault();
+                    }
+                    if (canEdit) {
+                        onActivate();
+                    }
+                }}
                 className={`group/att relative my-3 overflow-x-auto rounded-lg ${
                     canEdit ? "cursor-pointer transition hover:ring-2 hover:ring-sky-200" : ""
                 }`}
@@ -290,7 +304,7 @@ export default function MarkdownAttachmentBlock({
                     <thead>
                         <tr>
                             {source.columns.map((column) => (
-                                <th key={column.id}>{column.name}</th>
+                                <th key={column.id} dangerouslySetInnerHTML={tableCellHtml(column.name)} />
                             ))}
                         </tr>
                     </thead>
@@ -298,9 +312,11 @@ export default function MarkdownAttachmentBlock({
                         {source.rows.map((row) => (
                             <tr key={row.id}>
                                 {source.columns.map((column) => (
-                                    <td key={column.id} className="whitespace-pre-wrap">
-                                        {row.cells[column.id] ?? ""}
-                                    </td>
+                                    <td
+                                        key={column.id}
+                                        className="whitespace-pre-wrap"
+                                        dangerouslySetInnerHTML={tableCellHtml(row.cells[column.id] ?? "")}
+                                    />
                                 ))}
                             </tr>
                         ))}
