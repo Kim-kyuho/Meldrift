@@ -89,7 +89,9 @@ export default function MemoReorderPanel({
                                     </span>
                                     <span
                                         aria-hidden="true"
-                                        className="h-3 w-3 shrink-0 rounded-full border border-black/10"
+                                        className={`h-3 w-3 shrink-0 rounded-full border border-black/10 ${
+                                            memo.color === "transparent" ? "transparent-swatch" : ""
+                                        }`}
                                         style={{ backgroundColor: memo.color }}
                                     />
                                     <button

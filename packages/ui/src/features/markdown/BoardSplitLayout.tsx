@@ -10,7 +10,6 @@ import {
     type ReactNode,
     type RefObject,
 } from "react";
-import { GripVertical } from "lucide-react";
 
 const splitRatioStorageKey = "meldrift:markdown-split-ratio";
 const defaultSplitRatio = 0.5;
@@ -223,22 +222,19 @@ export default function BoardSplitLayout({
                     onPointerCancel={finishDrag}
                     onDoubleClick={handleResetRatio}
                     onKeyDown={handleDividerKeyDown}
-                    className={`board-split-divider relative z-20 flex w-3 shrink-0 cursor-col-resize select-none items-center justify-center border-x border-neutral-300/80 transition-colors ${
-                        dragging ? "bg-sky-200/80" : "bg-neutral-200/90 hover:bg-neutral-300/90"
+                    // 선은 1px이지만 잡기 쉽도록 양옆 6px까지 누를 수 있게 한다.
+                    className={`group relative z-20 w-px shrink-0 cursor-col-resize select-none outline-none transition-colors before:absolute before:inset-y-0 before:-inset-x-1.5 ${
+                        dragging ? "bg-sky-500" : "bg-neutral-300 hover:bg-neutral-400 focus-visible:bg-sky-500"
                     }`}
                     style={{ touchAction: "none" }}
                     title="Drag to resize panels (double-click to reset)"
                 >
                     <span
-                        className={`flex h-12 w-5 items-center justify-center rounded-full border bg-white shadow-sm transition-colors ${
-                            dragging
-                                ? "border-sky-400 text-sky-600"
-                                : "border-neutral-300 text-neutral-500 hover:border-neutral-400 hover:text-neutral-700"
-                        }`}
                         aria-hidden="true"
-                    >
-                        <GripVertical className="h-3.5 w-3.5" />
-                    </span>
+                        className={`pointer-events-none absolute left-1/2 top-1/2 h-8 w-1 -translate-x-1/2 -translate-y-1/2 rounded-full transition-colors ${
+                            dragging ? "bg-sky-500" : "bg-neutral-400 group-hover:bg-neutral-500 group-focus-visible:bg-sky-500"
+                        }`}
+                    />
                 </div>
             )}
             {open && (

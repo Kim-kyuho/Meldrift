@@ -39,6 +39,7 @@ export const planMemoColors = [
     "#ffedd5",
     "#ccfbf1",
     "#f1f5f9",
+    "transparent",
 ] as const;
 
 export const layoutModes = ["column", "grid", "tree", "scatter"] as const;

@@ -20,6 +20,7 @@ export function useMemoToolBar({
         { name: "Peach", value: "#ffedd5" },
         { name: "Mint", value: "#ccfbf1" },
         { name: "Gray", value: "#f1f5f9" },
+        { name: "Transparent", value: "transparent" },
     ];
 
     const headingLevels = [

@@ -52,6 +52,17 @@ type MemoCardProps = {
     onSendToBack: () => void;
 };
 
+function memoFrameClass(selected: boolean, transparent: boolean, empty: boolean) {
+    if (selected) {
+        return "shadow-xl";
+    }
+    if (!transparent) {
+        return "shadow-md";
+    }
+    // 투명한 빈 메모는 보이지 않으므로 회색 점선으로 자리를 알린다.
+    return empty ? "outline-1 -outline-offset-1 outline-dashed outline-neutral-400" : "";
+}
+
 export default function MemoCard(props: MemoCardProps) {
     const {
         memo,
@@ -111,7 +122,8 @@ export default function MemoCard(props: MemoCardProps) {
 
     const memoEditorRef = useRef<MemoEditorHandle>(null);
     const canManipulateCard = isSelected && canEdit;
-    const showDoubleTapHint = isSelected && isMemoContentEmpty(memoContent);
+    const contentEmpty = isMemoContentEmpty(memoContent);
+    const showDoubleTapHint = isSelected && contentEmpty;
 
     return (
         <>
@@ -141,8 +153,8 @@ export default function MemoCard(props: MemoCardProps) {
                 }}
                 bounds="parent"
                 scale={zoom}
-                minWidth={180}
-                minHeight={180}
+                minWidth={45}
+                minHeight={45}
                 disableDragging={!canManipulateCard}
                 enableResizing={canManipulateCard}
                 onDragStart={gesture.handleDragStart}
@@ -171,7 +183,9 @@ export default function MemoCard(props: MemoCardProps) {
                         </div>
                     ) : (
                         <div
-                            className={`h-full w-full rounded-xl p-4 text-neutral-900 ${isSelected ? "shadow-xl" : "shadow-md"}`}
+                            className={`h-full w-full rounded-xl p-4 text-neutral-900 ${
+                                memoFrameClass(isSelected, memoColor === "transparent", contentEmpty)
+                            }`}
                             style={{
                                 backgroundColor: memoColor,
                                 WebkitTouchCallout: "none",
