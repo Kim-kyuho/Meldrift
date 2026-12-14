@@ -88,10 +88,10 @@
     "@meldrift/diagram-engine": "^0.2.2",
     "@meldrift/markdown-engine": "^0.5.0",
     "@meldrift/table-engine": "^0.4.0",
-    "fflate": "^0.8.3",
-    "lucide-react": "^1.87.0",
+    "fflate": "^0.8.4",
+    "lucide-react": "^1.90.0",
     "react-markdown": "^10.1.0",
-    "react-rnd": "^10.5.3",
+    "react-rnd": "^10.5.6",
     "rehype-raw": "^7.0.0",
     "rehype-sanitize": "^6.0.0",
     "remark-gfm": "^4.0.1"
