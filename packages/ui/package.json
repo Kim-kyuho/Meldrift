@@ -80,7 +80,7 @@
   },
   "dependencies": {
     "@codemirror/state": "^6.7.6",
-    "@codemirror/view": "^6.44.2",
+    "@codemirror/view": "^6.44.3",
     "@headless-tree/core": "1.8.1",
     "@headless-tree/react": "1.8.1",
     "@meldrift/board-data": "*",
@@ -88,10 +88,10 @@
     "@meldrift/diagram-engine": "^0.2.3",
     "@meldrift/markdown-engine": "^0.5.1",
     "@meldrift/table-engine": "^0.4.1",
-    "fflate": "^0.8.3",
-    "lucide-react": "^1.82.0",
+    "fflate": "^0.8.4",
+    "lucide-react": "^1.90.0",
     "react-markdown": "^10.1.0",
-    "react-rnd": "^10.5.3",
+    "react-rnd": "^10.5.6",
     "rehype-raw": "^7.0.0",
     "rehype-sanitize": "^6.0.0",
     "remark-gfm": "^4.0.1"

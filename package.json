@@ -28,7 +28,7 @@
     "test:e2e:plus": "npm run test:e2e --workspace=meldrift-plus"
   },
   "devDependencies": {
-    "concurrently": "^10.0.7",
+    "concurrently": "^10.1.0",
     "jsdom": "31.0.1"
   },
   "optionalDependencies": {

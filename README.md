@@ -6,7 +6,7 @@ Meldrift is a personal project for organizing ideas on a visual board and compil
 
 Ideas do not always begin in a clear order. Meldrift allows memos, images, tables, diagrams, and drawings to be placed freely before their contents are organized into a Markdown document.
 
-![Meldrift screenshot1](screenshot/Readme.png)
+![Meldrift screenshot1](screenshot/ReadMe.png)
 
 ## Features
 
