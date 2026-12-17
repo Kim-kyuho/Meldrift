@@ -135,7 +135,7 @@ describe("DriveExplorer Markdown 파일 업로드 UI", () => {
         await waitFor(() => {
             expect(screen.getByTestId("mock-explorer-workspace")).toHaveTextContent("imported.md");
         });
-        expect(screen.getByRole("treeitem", { name: "imported.md" })).toBeInTheDocument();
+        expect(await screen.findByRole("treeitem", { name: "imported.md" })).toBeInTheDocument();
         expect(upload).toHaveBeenCalledOnce();
     });
 
@@ -156,8 +156,8 @@ describe("DriveExplorer Markdown 파일 업로드 UI", () => {
         await waitFor(() => {
             expect(screen.getByText("Uploaded 2 Markdown files")).toBeInTheDocument();
         });
-        expect(screen.getByRole("treeitem", { name: "one.md" })).toBeInTheDocument();
-        expect(screen.getByRole("treeitem", { name: "two.markdown" })).toBeInTheDocument();
+        expect(await screen.findByRole("treeitem", { name: "one.md" })).toBeInTheDocument();
+        expect(await screen.findByRole("treeitem", { name: "two.markdown" })).toBeInTheDocument();
         expect(upload).toHaveBeenCalledTimes(2);
     });
 });
