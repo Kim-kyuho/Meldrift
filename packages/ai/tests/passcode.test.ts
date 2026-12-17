@@ -30,28 +30,28 @@ describe("isAiPasswordConfigured 동작", () => {
 });
 
 describe("verifyAiPassword 동작", () => {
-    it("설정된 비밀번호를 허용한다", () => {
-        expect(verifyAiPassword(password, password)).toBe(true);
+    it("설정된 비밀번호를 허용한다", async () => {
+        expect(await verifyAiPassword(password, password)).toBe(true);
     });
 
-    it("잘못된 비밀번호를 거부한다", () => {
-        expect(verifyAiPassword("wrong", password)).toBe(false);
-        expect(verifyAiPassword(`${password} `, password)).toBe(false);
-        expect(verifyAiPassword(password.slice(0, -1), password)).toBe(false);
+    it("잘못된 비밀번호를 거부한다", async () => {
+        expect(await verifyAiPassword("wrong", password)).toBe(false);
+        expect(await verifyAiPassword(`${password} `, password)).toBe(false);
+        expect(await verifyAiPassword(password.slice(0, -1), password)).toBe(false);
     });
 
-    it("문자열이 아닌 입력을 거부한다", () => {
-        expect(verifyAiPassword(undefined, password)).toBe(false);
-        expect(verifyAiPassword(null, password)).toBe(false);
-        expect(verifyAiPassword(123, password)).toBe(false);
-        expect(verifyAiPassword({}, password)).toBe(false);
+    it("문자열이 아닌 입력을 거부한다", async () => {
+        expect(await verifyAiPassword(undefined, password)).toBe(false);
+        expect(await verifyAiPassword(null, password)).toBe(false);
+        expect(await verifyAiPassword(123, password)).toBe(false);
+        expect(await verifyAiPassword({}, password)).toBe(false);
     });
 
     // 비밀번호를 설정하지 않은 서버가 무료 어시스턴트가 되면 안 된다.
-    it("비밀번호를 설정하지 않았으면 모든 입력을 거부한다", () => {
-        expect(verifyAiPassword("", "")).toBe(false);
-        expect(verifyAiPassword("anything", "")).toBe(false);
-        expect(verifyAiPassword("anything", undefined)).toBe(false);
+    it("비밀번호를 설정하지 않았으면 모든 입력을 거부한다", async () => {
+        expect(await verifyAiPassword("", "")).toBe(false);
+        expect(await verifyAiPassword("anything", "")).toBe(false);
+        expect(await verifyAiPassword("anything", undefined)).toBe(false);
     });
 });
 

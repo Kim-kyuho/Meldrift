@@ -66,7 +66,7 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ ok: false, message: "Enter the assistant password." }, { status: 400 });
     }
 
-    if (!verifyAiPassword(password)) {
+    if (!(await verifyAiPassword(password))) {
         const failures = recordFailure(attemptKey);
         const remaining = Math.max(0, maxFailedAttempts - failures);
 
