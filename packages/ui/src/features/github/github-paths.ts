@@ -1,5 +1,6 @@
 import { screenshotFolder } from "@meldrift/board-data/board-markdown";
 import { isSupportedImageMimeType, type SupportedImageMimeType } from "@meldrift/board-data/image-file";
+import { findFileLanguage } from "@meldrift/code-engine";
 import { isMarkdownName } from "../explorer/explorer-name";
 
 export const internalFolder = "meldrift";
@@ -18,6 +19,7 @@ const imageMimeTypes: Record<string, SupportedImageMimeType> = {
 };
 
 export const isMarkdownPath = (path: string) => isMarkdownName(baseName(path));
+export const isCodePath = (path: string) => findFileLanguage(baseName(path)) !== null;
 export const isInternalPath = (path: string) => path === internalFolder || path.startsWith(`${internalFolder}/`);
 export const isScreenshotPath = (path: string) => path.startsWith(`${screenshotFolder}/`);
 export const canvasPathFor = (path: string) => `${canvasFolder}/${path}.json`;

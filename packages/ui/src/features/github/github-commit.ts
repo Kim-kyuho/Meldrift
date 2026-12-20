@@ -9,7 +9,9 @@ import {
     type GithubFileAddition,
     type GithubRepository,
 } from "./github-api";
-import { changeKind, readCachedBlob, type GithubChange, type GithubChangeKind } from "./github-changes";
+import {
+    changeKind, readCachedBlob, type GithubChange, type GithubChangeKind, type GithubCodeChange, type GithubMarkdownChange,
+} from "./github-changes";
 import { decodeMarkdown, maxCanvasFileBytes, readBlob, readTreeEntries, type GithubRepositoryTree } from "./github-project";
 import {
     baseName, canvasPathFor, imageMimeTypeFor, isInternalPath, isMarkdownPath, isScreenshotPath, relativeLink, resolveLink,
@@ -22,13 +24,14 @@ export type CommitImage = { path: string; mimeType: string; data: Uint8Array };
 
 export type RemovedImage = { path: string; sha: string; mimeType: string; checked: boolean };
 
+/** 커밋할 문서. md는 원문과 배치 파일을, 코드 파일은 원문만 바꾼다(canvas 항목은 null). */
 export type CommitDocument = {
     path: string;
     kind: GithubChangeKind;
-    origin: { path: string; markdownSha: string; canvasSha: string | null } | null;
-    markdownBefore: string;
-    markdownAfter: string | null;
-    markdownChanged: boolean;
+    origin: { path: string; sha: string; canvasSha: string | null } | null;
+    textBefore: string;
+    textAfter: string | null;
+    textChanged: boolean;
     canvasBefore: string | null;
     canvasAfter: string | null;
     canvasChanged: boolean;
@@ -63,7 +66,7 @@ const encoder = new TextEncoder();
 const lfsImagePattern = /\.(png|jpe?g|webp)\b|\*\s/i;
 
 /** 현재 보드로 md와 배치 파일을 만든다. 저장소에서 온 이미지는 원래 링크를 쓰고, 새 이미지는 screenshot/에 올린다. */
-async function renderDocument(change: GithubChange, snapshot: BoardSnapshot): Promise<RenderedDocument> {
+async function renderDocument(change: GithubMarkdownChange, snapshot: BoardSnapshot): Promise<RenderedDocument> {
     const imageLinks: Record<string, string> = {};
     const imagePaths = new Map<string, string>();
     const addedImages = new Map<string, CommitImage>();
@@ -99,7 +102,7 @@ async function renderDocument(change: GithubChange, snapshot: BoardSnapshot): Pr
     return { markdown, canvas, addedImages: [...addedImages.values()], keptImagePaths };
 }
 
-function originImagePaths(change: GithubChange) {
+function originImagePaths(change: GithubMarkdownChange) {
     const paths = new Set<string>();
     if (!change.origin) {
         return paths;
@@ -113,7 +116,7 @@ function originImagePaths(change: GithubChange) {
     return paths;
 }
 
-async function readOriginCanvas(client: GithubClient, repository: GithubRepository, change: GithubChange) {
+async function readOriginCanvas(client: GithubClient, repository: GithubRepository, change: GithubMarkdownChange) {
     if (!change.origin?.canvasSha) {
         return null;
     }
@@ -124,7 +127,7 @@ async function readOriginCanvas(client: GithubClient, repository: GithubReposito
     }
 }
 
-function blockedReason(change: GithubChange, addedImages: CommitImage[], lfsImages: boolean) {
+function blockedReason(change: GithubMarkdownChange, addedImages: CommitImage[], lfsImages: boolean) {
     if (change.incompleteImport && !change.deleted) {
         return "Some Markdown could not be imported, so this document cannot be committed.";
     }
@@ -134,6 +137,34 @@ function blockedReason(change: GithubChange, addedImages: CommitImage[], lfsImag
     return null;
 }
 
+function planCodeDocument(change: GithubCodeChange): CommitDocument | null {
+    const kind = changeKind(change);
+    if (!change.deleted && change.text === null) {
+        return null;
+    }
+
+    const textBefore = change.origin?.text ?? "";
+    const textChanged = !change.origin || kind === "R" || (change.text !== null && change.text !== textBefore);
+    if (kind === "M" && !textChanged) {
+        return null;
+    }
+
+    return {
+        path: change.path,
+        kind,
+        origin: change.origin && { path: change.origin.path, sha: change.origin.sha, canvasSha: null },
+        textBefore,
+        textAfter: change.text,
+        textChanged,
+        canvasBefore: null,
+        canvasAfter: null,
+        canvasChanged: false,
+        addedImages: [],
+        removedImages: [],
+        blocked: null,
+    };
+}
+
 async function planDocument(
     client: GithubClient,
     repository: GithubRepository,
@@ -141,6 +172,10 @@ async function planDocument(
     change: GithubChange,
     lfsImages: boolean,
 ): Promise<CommitDocument | null> {
+    if (change.kind === "code") {
+        return planCodeDocument(change);
+    }
+
     const kind = changeKind(change);
     const canvasBefore = await readOriginCanvas(client, repository, change);
     const removedPaths = originImagePaths(change);
@@ -156,8 +191,8 @@ async function planDocument(
     }
 
     const renamed = kind === "R";
-    const markdownBefore = change.origin?.markdown ?? "";
-    const markdownChanged = !change.origin || renamed || (rendered !== null && rendered.markdown !== markdownBefore);
+    const textBefore = change.origin?.markdown ?? "";
+    const textChanged = !change.origin || renamed || (rendered !== null && rendered.markdown !== textBefore);
     const canvasSha = rendered ? await gitBlobSha(encoder.encode(rendered.canvas)) : null;
     const canvasChanged = !change.origin || renamed || (rendered !== null && canvasSha !== change.origin.canvasSha);
     const removedImages = [...removedPaths].flatMap((path) => {
@@ -166,7 +201,7 @@ async function planDocument(
         return entry?.type === "blob" && mimeType ? [{ path, sha: entry.sha, mimeType, checked: true }] : [];
     });
 
-    if (kind === "M" && !markdownChanged && !canvasChanged && !removedImages.length) {
+    if (kind === "M" && !textChanged && !canvasChanged && !removedImages.length) {
         return null;
     }
 
@@ -176,12 +211,12 @@ async function planDocument(
         kind,
         origin: change.origin && {
             path: change.origin.path,
-            markdownSha: change.origin.markdownSha,
+            sha: change.origin.markdownSha,
             canvasSha: change.origin.canvasSha,
         },
-        markdownBefore,
-        markdownAfter: rendered?.markdown ?? null,
-        markdownChanged,
+        textBefore,
+        textAfter: rendered?.markdown ?? null,
+        textChanged,
         canvasBefore,
         canvasAfter: rendered?.canvas ?? null,
         canvasChanged,
@@ -228,8 +263,11 @@ async function checkImageReferences(
         return false;
     }
 
-    const texts = documents.flatMap((document) => document.markdownAfter ?? []);
+    const texts = documents.flatMap((document) => isMarkdownPath(document.path) ? document.textAfter ?? [] : []);
     for (const change of changes) {
+        if (change.kind === "code") {
+            continue;
+        }
         if (!documents.some((document) => document.path === change.path) && change.origin && !change.deleted) {
             texts.push(change.origin.markdown);
         }
@@ -293,8 +331,8 @@ function documentPaths(document: CommitDocument, removedImages: ReadonlySet<stri
 function conflictReason(document: CommitDocument, entries: Map<string, { sha: string } | null>) {
     const { origin } = document;
     if (origin) {
-        if (entries.get(origin.path)?.sha !== origin.markdownSha) {
-            return "The Markdown file changed on GitHub.";
+        if (entries.get(origin.path)?.sha !== origin.sha) {
+            return isMarkdownPath(origin.path) ? "The Markdown file changed on GitHub." : "The file changed on GitHub.";
         }
         if ((entries.get(canvasPathFor(origin.path))?.sha ?? null) !== origin.canvasSha) {
             return "The canvas file changed on GitHub.";
@@ -315,8 +353,8 @@ function fileChanges(documents: CommitDocument[], removedImages: ReadonlySet<str
     const add = (path: string, text: string) => additions.set(path, { path, contents: encoder.encode(text) });
 
     for (const document of documents) {
-        if (document.markdownAfter !== null && document.markdownChanged) {
-            add(document.path, document.markdownAfter);
+        if (document.textAfter !== null && document.textChanged) {
+            add(document.path, document.textAfter);
         }
         if (document.canvasAfter !== null && document.canvasChanged) {
             add(canvasPathFor(document.path), document.canvasAfter);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { gitBlobSha } from "../src/features/github/github-api";
-import { changeKind, type GithubChange, type GithubOrigin } from "../src/features/github/github-changes";
+import { changeKind, type GithubMarkdownChange, type GithubOrigin } from "../src/features/github/github-changes";
 import { diffLines } from "../src/features/github/github-diff";
 import {
     canvasPathFor, isInternalPath, relativeLink, resolveLink, screenshotPathFor,
@@ -8,7 +8,7 @@ import {
 import { newMarkdownPath, renamedMarkdownPath } from "../src/features/github/github-project";
 
 const origin = (path: string) => ({ path } as GithubOrigin);
-const change = (path: string, values: Partial<GithubChange> = {}): GithubChange => ({
+const change = (path: string, values: Partial<GithubMarkdownChange> = {}): GithubMarkdownChange => ({
     path,
     origin: origin(path),
     deleted: false,

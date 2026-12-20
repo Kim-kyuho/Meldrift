@@ -11,9 +11,10 @@ import { explorerActionTone as tone, explorerIconButton } from "../explorer/expl
 import type { GithubTreeEntry } from "./github-api";
 import { changeKind, type GithubChange } from "./github-changes";
 import type { CommitConflict, CommitPlan } from "./github-commit";
-import { baseName, directoryOf, isInternalPath, isMarkdownPath } from "./github-paths";
+import { baseName, directoryOf, isCodePath, isInternalPath, isMarkdownPath } from "./github-paths";
 import type { GithubRepositoryTree } from "./github-project";
 import GithubBranchMenu from "./GithubBranchMenu";
+import GithubCodeWorkspace from "./GithubCodeWorkspace";
 import GithubCommitDialog, { type CommitSelection } from "./GithubCommitDialog";
 import { useGithubProject } from "./useGithubProject";
 
@@ -21,6 +22,8 @@ type GithubExplorerProps = {
     homeHref: string;
     sessionEndpoint?: string;
     appSlug?: string;
+    /** 코드 캔버스의 tree-sitter wasm을 받을 경로. 앱의 public/code-engine에 복사해 둔다. */
+    codeAssetsPath?: string;
 };
 
 type GithubTreeFile = { path: string; change: GithubChange | null };
@@ -63,10 +66,11 @@ function fileEntry(path: string, remote: GithubTreeEntry | null, change: GithubC
     const title = kind === "R" && change?.origin ? `${path} (renamed from ${change.origin.path})` : kind ? `${path} (${statusTitles[kind]})` : path;
     const status = { badge: kind, deleted: kind === "D", muted: isInternalPath(path), title };
     const regularFile = !remote || (remote.type === "blob" && remote.mode !== "120000");
-    if (!isMarkdownPath(path) || isInternalPath(path) || !regularFile) {
+    const code = isCodePath(path);
+    if (!(isMarkdownPath(path) || code) || isInternalPath(path) || !regularFile) {
         return { name: baseName(path), path, kind: "file", status };
     }
-    return { name: baseName(path), path, kind: "markdown", file: { path, change }, status };
+    return { name: baseName(path), path, kind: code ? "code" : "markdown", file: { path, change }, status };
 }
 
 /** 원격 트리에 로컬 변경 기록을 겹친다. 이름을 바꾼 파일은 원래 자리에서 빼고, 삭제한 파일은 취소선으로 남긴다. */
@@ -133,7 +137,7 @@ function sidebarClassName(hidden: boolean, overlay: boolean) {
     return overlay ? overlaySidebar : fullSidebar;
 }
 
-export default function GithubExplorer({ homeHref, sessionEndpoint, appSlug }: GithubExplorerProps) {
+export default function GithubExplorer({ homeHref, sessionEndpoint, appSlug, codeAssetsPath = "/code-engine" }: GithubExplorerProps) {
     const [sidebarOpen, setSidebarOpen] = useState(true);
     const [selectedPath, setSelectedPath] = useState("");
     const [trackedActive, setTrackedActive] = useState<string | null>(null);
@@ -157,7 +161,7 @@ export default function GithubExplorer({ homeHref, sessionEndpoint, appSlug }: G
     }
 
     const selectedEntry = tree.entries.get(selectedPath);
-    const selectedFile = selectedEntry?.kind === "markdown" ? selectedEntry : undefined;
+    const selectedFile = selectedEntry?.kind === "markdown" || selectedEntry?.kind === "code" ? selectedEntry : undefined;
     const selectedChange = selectedFile?.file.change ?? null;
     const selectedKind = selectedChange ? changeKind(selectedChange) : null;
     const folder = selectedEntry?.kind === "directory" ? selectedPath : directoryOf(selectedPath);
@@ -190,7 +194,7 @@ export default function GithubExplorer({ homeHref, sessionEndpoint, appSlug }: G
         setSelectedPath(path);
     }
 
-    function selectFile(entry: Extract<TreeEntry, { kind: "markdown" }>) {
+    function selectFile(entry: Extract<TreeEntry, { kind: "markdown" | "code" }>) {
         setSelectedPath(entry.path);
         if (!entry.status?.deleted) {
             void project.openDocument(entry.path);
@@ -257,9 +261,12 @@ export default function GithubExplorer({ homeHref, sessionEndpoint, appSlug }: G
     const namePrompt = action === "markdown" || action === "branch" || action === "rename";
     const connectLabel = project.expired ? "Reconnect GitHub" : "Connect GitHub";
     const changeCount = project.changes.length;
+    const codeIndex = project.codeIndex;
     const statusText = project.busy
         ? "Working..."
-        : project.notice || (changeCount ? `${changeCount} uncommitted change${changeCount === 1 ? "" : "s"}` : "");
+        : project.notice
+            || (codeIndex ? `Reading code files for imports ${codeIndex.loaded}/${codeIndex.total}` : "")
+            || (changeCount ? `${changeCount} uncommitted change${changeCount === 1 ? "" : "s"}` : "");
     const folderActions = [
         ["New Markdown", FilePlus2, () => show({ action: "markdown" }), tone.emerald],
         ["Refresh files", RefreshCw, project.refresh, tone.sky],
@@ -450,14 +457,32 @@ export default function GithubExplorer({ homeHref, sessionEndpoint, appSlug }: G
                     {floatingText}
                 </p>
             )}
-            <ExplorerWorkspace
-                active={active && { name: baseName(active.path), initial: active.initial }}
-                canvasKey={project.canvasKey}
-                locked={locked}
-                sidebarHidden={hideSidebar}
-                onShowSidebar={() => setSidebarOpen(true)}
-                onWorkspaceState={project.updateWorkspace}
-            />
+            {active?.kind === "code" ? (
+                <GithubCodeWorkspace
+                    files={active.files}
+                    path={active.path}
+                    focus={active.focus}
+                    assetsPath={codeAssetsPath}
+                    locked={locked}
+                    sidebarHidden={hideSidebar}
+                    onShowSidebar={() => setSidebarOpen(true)}
+                    onEditor={project.attachCodeEditor}
+                    onText={project.updateCodeText}
+                    onOpenFile={(path, focus) => {
+                        void project.openDocument(path, focus);
+                    }}
+                    onMessage={project.showNotice}
+                />
+            ) : (
+                <ExplorerWorkspace
+                    active={active && { name: baseName(active.path), initial: active.initial }}
+                    canvasKey={project.canvasKey}
+                    locked={locked}
+                    sidebarHidden={hideSidebar}
+                    onShowSidebar={() => setSidebarOpen(true)}
+                    onWorkspaceState={project.updateWorkspace}
+                />
+            )}
             {plan && (
                 <GithubCommitDialog
                     plan={plan}

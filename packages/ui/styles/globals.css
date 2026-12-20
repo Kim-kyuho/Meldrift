@@ -3,6 +3,7 @@
 @import "@meldrift/markdown-engine/style.css";
 @import "@meldrift/table-engine/style.css";
 @import "@meldrift/diagram-engine/style.css";
+@import "@meldrift/code-engine/style.css";
 /* 공유 패키지는 node_modules 심링크라 자동 탐지 대상이 아니기 때문에 명시적으로 스캔한다. */
 @source "../src";
 

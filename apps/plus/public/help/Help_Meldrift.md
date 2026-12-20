@@ -65,6 +65,23 @@ Use **Connect Google Drive** or **Connect GitHub** at the top of the board list 
 - **Google Drive** asks only for the `drive.file` permission, so Meldrift can reach only the files it creates or that you open with it. Images are saved in a `screenshot` folder next to the document.
 - **GitHub** works on repositories where the Meldrift GitHub App is installed. Sections you did not edit keep their original text. Board layouts are committed to `meldrift/canvases/` and images to `screenshot/`. When you commit, images you removed from the board are listed for deletion from `screenshot/`.
 
+## Meldrift-code <span class="help-beta-label">beta</span>
+
+**Optional GitHub-only add-on.** Meldrift-code is available only inside the GitHub connection and does not affect Meldrift+ boards or Google Drive documents.
+
+Connect GitHub, choose a repository and branch, then open a supported source file. The **Canvas** shows relationships such as function calls, references, and imports, while the **Source** view lets you inspect and edit the code alongside it before committing. Code canvas layouts stay in this browser and are not committed to your repository.
+
+Meldrift-code is in beta and still under development.
+
+[![Meldrift-code showing a GitHub file tree, a relationship canvas, and the corresponding source code](/plus/help/meldrift-code.png)](/plus/help/meldrift-code.png)
+
+| Language | File extensions | Analysis |
+| --- | --- | --- |
+| TypeScript / JavaScript | `.ts` `.tsx` `.mts` `.cts` `.js` `.jsx` `.mjs` `.cjs` | TypeScript compiler |
+| Java | `.java` | Tree-sitter |
+| C# | `.cs` | Tree-sitter |
+| Python | `.py` | Tree-sitter |
+
 ## Syntax References
 
 - [Markdown syntax](https://commonmark.org/help/)

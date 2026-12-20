@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { BookOpen, Keyboard, X } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import rehypeRaw from "rehype-raw";
-import rehypeSanitize from "rehype-sanitize";
+import rehypeSanitize, { defaultSchema } from "rehype-sanitize";
 import remarkGfm from "remark-gfm";
 
 import MermaidDiagramView from "@meldrift/ui/MermaidDiagramView";
@@ -18,6 +18,14 @@ type HelpTab = "introduce" | "short-cut";
 type HelpModalProps = {
     guide: BoardGuide;
     onClose: () => void;
+};
+
+const helpMarkdownSchema = {
+    ...defaultSchema,
+    attributes: {
+        ...defaultSchema.attributes,
+        span: [...(defaultSchema.attributes?.span ?? []), ["className", "help-beta-label"]],
+    },
 };
 
 const HELP_TABS: Array<{
@@ -175,7 +183,7 @@ export default function HelpModal({ guide, onClose }: HelpModalProps) {
                     {activeError ? (
                         <p className="text-sm font-semibold text-rose-600">{activeError}</p>
                     ) : activeMarkdown ? (
-                        <article className="board-markdown-content">
+                        <article className="board-markdown-content [&_.help-beta-label]:ml-1 [&_.help-beta-label]:text-xs [&_.help-beta-label]:font-semibold [&_.help-beta-label]:text-rose-700">
                             {markdownSections.map((section, index) =>
                                 index % 2 === 1 ? (
                                     <MermaidDiagramView
@@ -187,7 +195,7 @@ export default function HelpModal({ guide, onClose }: HelpModalProps) {
                                     <ReactMarkdown
                                         key={`markdown-${activeTab}-${index}`}
                                         remarkPlugins={[remarkGfm]}
-                                        rehypePlugins={[rehypeRaw, rehypeSanitize]}
+                                        rehypePlugins={[rehypeRaw, [rehypeSanitize, helpMarkdownSchema]]}
                                     >
                                         {section}
                                     </ReactMarkdown>

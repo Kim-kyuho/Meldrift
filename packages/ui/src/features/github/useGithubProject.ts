@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import type { BoardSnapshot } from "@meldrift/board-data/board-state";
 import { maxStoredImageBytes } from "@meldrift/board-data/image-file";
+import { findFileLanguage, type FocusRequest } from "@meldrift/code-engine";
 import type { BoardWorkspaceState } from "../board/BoardWorkspace";
 import {
     GithubError,
@@ -16,8 +17,12 @@ import {
     writeGithubChange,
     type GithubBranchKey,
     type GithubChange,
+    type GithubCodeChange,
+    type GithubCodeOrigin,
+    type GithubMarkdownChange,
     type GithubOrigin,
 } from "./github-changes";
+import { GithubCodeFiles, maxIndexedCodeFiles, openGithubCode, type CodeIndexProgress } from "./github-code";
 import {
     commitDocuments,
     prepareCommit,
@@ -26,6 +31,7 @@ import {
     type CommitResult,
     type RemovedImage,
 } from "./github-commit";
+import { isCodePath } from "./github-paths";
 import {
     createdChange,
     findTreeEntries,
@@ -34,6 +40,7 @@ import {
     newMarkdownPath,
     openGithubDocument,
     readBlob,
+    renamedCodePath,
     renamedMarkdownPath,
     type GithubRepositoryTree,
 } from "./github-project";
@@ -43,16 +50,30 @@ type Session = { user: GithubUser; client: GithubClient };
 type Location = { repository: GithubRepository; branch: string };
 type BranchView = { tree: GithubRepositoryTree; changes: GithubChange[] };
 type BranchContext = Session & Location & BranchView & { key: GithubBranchKey };
-type Active = {
+type MarkdownActive = {
+    kind: "markdown";
     path: string;
     origin: GithubOrigin | null;
     incompleteImport: boolean;
     initial: BoardSnapshot;
     checkpoint: BoardSnapshot | null;
 };
+type CodeActive = {
+    kind: "code";
+    path: string;
+    origin: GithubCodeOrigin | null;
+    initial: string;
+    checkpoint: string;
+    files: GithubCodeFiles;
+    focus: FocusRequest | null;
+};
+type Active = MarkdownActive | CodeActive;
 type StoredLocation = { account: number; repository: number; branch: string };
 
 const locationStorageKey = "meldrift:github-location";
+
+/** 코드 편집기가 아직 프로젝트에 넘기지 않은 입력을 넘긴다. 기록을 저장하기 전에 부른다. */
+export type GithubCodeEditor = { flush: () => void };
 
 function sameSnapshot(left: BoardSnapshot, right: BoardSnapshot) {
     return left.board === right.board
@@ -105,6 +126,8 @@ export function useGithubProject(sessionEndpoint?: string) {
     const [changes, setChanges] = useState<GithubChange[]>([]);
     const [active, setActive] = useState<Active | null>(null);
     const [workspace, setWorkspace] = useState<BoardWorkspaceState | null>(null);
+    const [codeText, setCodeText] = useState<{ path: string; text: string } | null>(null);
+    const [codeIndex, setCodeIndex] = useState<CodeIndexProgress | null>(null);
     const [canvasKey, setCanvasKey] = useState(0);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
@@ -114,8 +137,13 @@ export function useGithubProject(sessionEndpoint?: string) {
     const draftTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
     const workspaceRef = useRef<BoardWorkspaceState | null>(null);
     const loadingFolders = useRef(new Set<string>());
-    const snapshot = workspace?.snapshot ?? active?.initial;
-    const dirty = Boolean(active && snapshot && (!active.checkpoint || !sameSnapshot(snapshot, active.checkpoint)));
+    const codeFiles = useRef<GithubCodeFiles | null>(null);
+    const codeEditor = useRef<GithubCodeEditor | null>(null);
+    const snapshot = active?.kind === "markdown" ? workspace?.snapshot ?? active.initial : undefined;
+    const activeText = active?.kind === "code" ? (codeText?.path === active.path ? codeText.text : active.initial) : undefined;
+    const dirty = active?.kind === "code"
+        ? activeText !== active.checkpoint
+        : Boolean(active && snapshot && (!active.checkpoint || !sameSnapshot(snapshot, active.checkpoint)));
     const blocked = workspace?.blocked ?? false;
     const branchKey: GithubBranchKey | null = session && location
         ? { account: String(session.user.id), repository: String(location.repository.id), branch: location.branch }
@@ -123,6 +151,16 @@ export function useGithubProject(sessionEndpoint?: string) {
 
     function changeFor(path: string) {
         return changes.find((change) => change.path === path);
+    }
+
+    function markdownChangeFor(path: string) {
+        const change = changeFor(path);
+        return change?.kind === "code" ? undefined : change;
+    }
+
+    function codeChangeFor(path: string) {
+        const change = changeFor(path);
+        return change?.kind === "code" ? change : undefined;
     }
 
     async function storeChange(key: GithubBranchKey, change: GithubChange, previousPath?: string) {
@@ -138,13 +176,44 @@ export function useGithubProject(sessionEndpoint?: string) {
         setChanges((previous) => previous.filter((item) => item.path !== path));
     }
 
-    // 원격 문서는 처음 고칠 때 기록을 만든다. 기록이 있으면 새 보드로 덮는다.
-    async function preserveActive() {
-        if (!branchKey || !active || !snapshot || !dirty || blocked) {
+    // 열린 코드 파일의 내용은 프로젝트가 가지고 있다. 편집기에 남은 입력을 먼저 넘긴다.
+    function readCodeText(current: CodeActive) {
+        codeEditor.current?.flush();
+        return current.files.read(current.path) ?? current.initial;
+    }
+
+    async function preserveCode(key: GithubBranchKey, current: CodeActive) {
+        const text = readCodeText(current);
+        if (text === current.checkpoint) {
             return;
         }
-        const existing = changeFor(active.path);
-        const change: GithubChange = {
+        const existing = codeChangeFor(current.path);
+        const change: GithubCodeChange = {
+            kind: "code",
+            path: current.path,
+            origin: existing ? existing.origin : current.origin,
+            deleted: false,
+            text,
+            updatedAt: Date.now(),
+        };
+        await storeChange(key, change);
+        setActive((value) => value?.kind === "code" && value.path === change.path ? { ...value, checkpoint: text } : value);
+    }
+
+    // 원격 문서는 처음 고칠 때 기록을 만든다. 기록이 있으면 새 보드로 덮는다.
+    async function preserveActive() {
+        if (!branchKey || !active || blocked) {
+            return;
+        }
+        if (active.kind === "code") {
+            await preserveCode(branchKey, active);
+            return;
+        }
+        if (!snapshot || !dirty) {
+            return;
+        }
+        const existing = markdownChangeFor(active.path);
+        const change: GithubMarkdownChange = {
             path: active.path,
             origin: existing ? existing.origin : active.origin,
             deleted: false,
@@ -153,7 +222,7 @@ export function useGithubProject(sessionEndpoint?: string) {
             updatedAt: Date.now(),
         };
         await storeChange(branchKey, change);
-        setActive((value) => value && value.path === change.path ? { ...value, checkpoint: snapshot } : value);
+        setActive((value) => value?.kind === "markdown" && value.path === change.path ? { ...value, checkpoint: snapshot } : value);
     }
 
     const preserve = useEffectEvent(async () => {
@@ -174,7 +243,7 @@ export function useGithubProject(sessionEndpoint?: string) {
                 clearTimeout(draftTimer.current);
             }
         };
-    }, [dirty, blocked, busy, snapshot, active]);
+    }, [dirty, blocked, busy, snapshot, activeText, active]);
 
     const uncommitted = changes.length > 0;
     useEffect(() => {
@@ -240,11 +309,68 @@ export function useGithubProject(sessionEndpoint?: string) {
         setWorkspace(next);
     }, []);
 
+    const updateCodeText = useCallback((path: string, text: string) => {
+        setNotice("");
+        setCodeText({ path, text });
+    }, []);
+
+    const attachCodeEditor = useCallback((editor: GithubCodeEditor | null) => {
+        codeEditor.current = editor;
+    }, []);
+
     function activate(next: Active | null) {
         setActive(next);
         workspaceRef.current = null;
         setWorkspace(null);
+        setCodeText(null);
         setCanvasKey((key) => key + 1);
+    }
+
+    // 같은 저장소의 같은 head면 받은 코드 파일과 import 색인을 다시 쓴다.
+    function codeFilesFor({ client, repository, tree: current }: BranchContext) {
+        if (codeFiles.current?.matches(repository, current)) {
+            return codeFiles.current;
+        }
+        dropCodeFiles();
+        codeFiles.current = new GithubCodeFiles(client, repository, current);
+        return codeFiles.current;
+    }
+
+    function dropCodeFiles() {
+        codeFiles.current?.dispose();
+        codeFiles.current = null;
+        setCodeIndex(null);
+    }
+
+    function indexCode(files: GithubCodeFiles, path: string, records: GithubChange[]) {
+        const language = findFileLanguage(path);
+        if (!language) {
+            return;
+        }
+
+        const current = () => codeFiles.current === files;
+        files.index(language, records, (progress) => {
+            if (current()) {
+                setCodeIndex(progress.loaded < progress.total ? progress : null);
+            }
+        })
+            .then((result) => {
+                if (!current()) {
+                    return;
+                }
+                setCodeIndex(null);
+                if (result === "too-many-files") {
+                    setNotice(`Imports are not linked: more than ${maxIndexedCodeFiles.toLocaleString("en-US")} files use this language.`);
+                } else if (result === "incomplete-tree") {
+                    setNotice("Imports are not linked: GitHub listed only part of this repository.");
+                }
+            })
+            .catch((cause: unknown) => {
+                if (current()) {
+                    setCodeIndex(null);
+                    report(cause);
+                }
+            });
     }
 
     function requireSession() {
@@ -375,6 +501,7 @@ export function useGithubProject(sessionEndpoint?: string) {
             setTree(null);
             setChanges([]);
             activate(null);
+            dropCodeFiles();
         });
     }
 
@@ -387,6 +514,7 @@ export function useGithubProject(sessionEndpoint?: string) {
                 throw new Error("Choose a repository first.");
             }
             activate(null);
+            dropCodeFiles();
             await showRepository(client, user, repository);
         });
     }
@@ -399,6 +527,7 @@ export function useGithubProject(sessionEndpoint?: string) {
                 throw new Error("Choose a repository first.");
             }
             activate(null);
+            dropCodeFiles();
             await showBranch(client, user, location.repository, branch);
         });
     }
@@ -456,10 +585,39 @@ export function useGithubProject(sessionEndpoint?: string) {
             });
     }
 
-    async function openPath({ client, repository, tree: current, changes: records }: BranchContext, path: string) {
+    async function openCodePath(context: BranchContext, path: string, focus: FocusRequest | null) {
+        const { client, repository, tree: current, changes: records } = context;
+        const files = codeFilesFor(context);
         const local = records.find((change) => change.path === path);
-        if (local && !local.deleted && local.snapshot) {
+        let opened: { origin: GithubCodeOrigin | null; text: string };
+        if (local?.kind === "code" && !local.deleted && local.text !== null) {
+            opened = { origin: local.origin, text: local.text };
+            const remote = local.origin ? (await findTreeEntries(client, repository, current, [local.origin.path])).get(local.origin.path) : null;
+            if (local.origin && remote?.sha !== local.origin.sha) {
+                setNotice("The file changed on GitHub. Your local changes will be checked for conflicts when you commit.");
+            } else {
+                setNotice("Local changes restored");
+            }
+        } else {
+            opened = await openGithubCode(client, repository, current, path);
+        }
+
+        files.write(path, opened.text);
+        activate({ kind: "code", path, origin: opened.origin, initial: opened.text, checkpoint: opened.text, files, focus });
+        indexCode(files, path, records);
+    }
+
+    async function openPath(context: BranchContext, path: string, focus: FocusRequest | null = null) {
+        if (isCodePath(path)) {
+            await openCodePath(context, path, focus);
+            return;
+        }
+
+        const { client, repository, tree: current, changes: records } = context;
+        const local = records.find((change) => change.path === path);
+        if (local && local.kind !== "code" && !local.deleted && local.snapshot) {
             activate({
+                kind: "markdown",
                 path,
                 origin: local.origin,
                 incompleteImport: local.incompleteImport,
@@ -477,6 +635,7 @@ export function useGithubProject(sessionEndpoint?: string) {
 
         const opened = await openGithubDocument(client, repository, current, path);
         activate({
+            kind: "markdown",
             path,
             origin: opened.origin,
             incompleteImport: opened.incompleteImport,
@@ -490,13 +649,13 @@ export function useGithubProject(sessionEndpoint?: string) {
         }
     }
 
-    function openDocument(path: string) {
+    function openDocument(path: string, focus: FocusRequest | null = null) {
         if (active?.path === path) {
             return Promise.resolve(false);
         }
         return run(async () => {
             await keepDraft();
-            await openPath(requireBranch(), path);
+            await openPath(requireBranch(), path, focus);
         });
     }
 
@@ -508,21 +667,39 @@ export function useGithubProject(sessionEndpoint?: string) {
             const deleted = changes.find((change) => change.deleted && change.path === path);
             const change = createdChange(path, deleted);
             await storeChange(key, change);
-            activate({ path, origin: change.origin, incompleteImport: false, initial: change.snapshot!, checkpoint: change.snapshot });
+            activate({ kind: "markdown", path, origin: change.origin, incompleteImport: false, initial: change.snapshot!, checkpoint: change.snapshot });
         });
+    }
+
+    async function codeRecordFor(path: string): Promise<GithubCodeChange> {
+        const openCode = active?.kind === "code" && active.path === path ? active : null;
+        const openText = openCode ? readCodeText(openCode) : null;
+        const local = codeChangeFor(path);
+        if (local) {
+            return openText !== null && !local.deleted ? { ...local, text: openText } : local;
+        }
+        const { client, repository, tree: current } = requireBranch();
+        const opened = openCode?.origin
+            ? { origin: openCode.origin, text: openCode.initial }
+            : await openGithubCode(client, repository, current, path);
+        return { kind: "code", path, origin: opened.origin, deleted: false, text: openText ?? opened.text, updatedAt: Date.now() };
     }
 
     // 삭제나 이름 바꾸기만 해도 diff와 이미지 삭제 후보를 계산하도록 원격 원문을 받아 기록을 만든다.
     // 열린 문서는 아직 상태에 반영되지 않았을 수 있는 최신 보드를 쓴다.
     async function recordFor(path: string): Promise<GithubChange> {
-        const openSnapshot = active?.path === path ? snapshot ?? active.initial : null;
-        const local = changeFor(path);
+        if (isCodePath(path)) {
+            return codeRecordFor(path);
+        }
+        const openMarkdown = active?.kind === "markdown" && active.path === path ? active : null;
+        const openSnapshot = openMarkdown ? snapshot ?? openMarkdown.initial : null;
+        const local = markdownChangeFor(path);
         if (local) {
             return openSnapshot && !local.deleted ? { ...local, snapshot: openSnapshot } : local;
         }
         const { client, repository, tree: current } = requireBranch();
-        const opened = openSnapshot && active?.origin
-            ? { origin: active.origin, snapshot: openSnapshot, incompleteImport: active.incompleteImport }
+        const opened = openSnapshot && openMarkdown?.origin
+            ? { origin: openMarkdown.origin, snapshot: openSnapshot, incompleteImport: openMarkdown.incompleteImport }
             : await openGithubDocument(client, repository, current, path);
         return {
             path,
@@ -539,11 +716,16 @@ export function useGithubProject(sessionEndpoint?: string) {
             await keepDraft();
             const { key } = requireBranch();
             const change = await recordFor(path);
-            if (!change.origin) {
+            const { origin } = change;
+            if (!origin) {
                 await removeChange(key, path);
+            } else if (change.kind === "code") {
+                await storeChange(key, { ...change, path: origin.path, deleted: true, text: null, updatedAt: Date.now() }, path);
             } else {
-                const deleted = { ...change, path: change.origin.path, deleted: true, snapshot: null, updatedAt: Date.now() };
-                await storeChange(key, deleted, path);
+                await storeChange(key, { ...change, path: origin.path, deleted: true, snapshot: null, updatedAt: Date.now() }, path);
+            }
+            if (change.kind === "code") {
+                codeFiles.current?.remove(path);
             }
             if (active?.path === path) {
                 activate(null);
@@ -556,11 +738,17 @@ export function useGithubProject(sessionEndpoint?: string) {
             await keepDraft();
             const { tree: current, key } = requireBranch();
             const change = await recordFor(path);
-            const nextPath = renamedMarkdownPath(change, name, current.entries.keys(), changes);
+            const nextPath = change.kind === "code"
+                ? renamedCodePath(change, name, current.entries.keys(), changes)
+                : renamedMarkdownPath(change, name, current.entries.keys(), changes);
             if (nextPath === path) {
                 return;
             }
             await storeChange(key, { ...change, path: nextPath, updatedAt: Date.now() }, path);
+            if (change.kind === "code" && change.text !== null) {
+                codeFiles.current?.write(nextPath, change.text);
+                codeFiles.current?.remove(path);
+            }
             if (active?.path === path) {
                 setActive({ ...active, path: nextPath });
             }
@@ -576,6 +764,9 @@ export function useGithubProject(sessionEndpoint?: string) {
                 return;
             }
             await removeChange(key, path);
+            if (change.kind === "code") {
+                restoreCodeFile(change);
+            }
             if (active?.path === path) {
                 activate(null);
                 if (change.origin && !change.deleted) {
@@ -584,6 +775,20 @@ export function useGithubProject(sessionEndpoint?: string) {
                 }
             }
         });
+    }
+
+    // 받아 둔 코드 파일을 원격 내용으로 되돌려 import 연결이 기록을 지운 상태를 따르게 한다.
+    function restoreCodeFile(change: GithubCodeChange) {
+        const files = codeFiles.current;
+        if (!files) {
+            return;
+        }
+        if (!change.origin || change.origin.path !== change.path) {
+            files.remove(change.path);
+        }
+        if (change.origin) {
+            files.write(change.origin.path, change.origin.text);
+        }
     }
 
     function readImage(image: RemovedImage) {
@@ -664,6 +869,10 @@ export function useGithubProject(sessionEndpoint?: string) {
         active,
         canvasKey,
         updateWorkspace,
+        updateCodeText,
+        attachCodeEditor,
+        codeIndex,
+        showNotice: setNotice,
         blocked,
         busy,
         error,

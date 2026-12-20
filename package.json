@@ -38,6 +38,7 @@
     "lightningcss-linux-x64-gnu": "1.33.0"
   },
   "dependencies": {
+    "@meldrift/code-engine": "^0.2.0",
     "@meldrift/diagram-engine": "^0.2.2",
     "@meldrift/markdown-engine": "^0.5.2"
   }

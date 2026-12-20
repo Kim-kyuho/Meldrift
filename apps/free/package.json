@@ -7,7 +7,9 @@
     "node": "24.x"
   },
   "scripts": {
+    "predev": "node ../../scripts/copy-code-grammars.mjs public/code-engine",
     "dev": "NODE_ENV=development next dev",
+    "prebuild": "node ../../scripts/copy-code-grammars.mjs public/code-engine",
     "build": "next build --webpack",
     "start": "next start",
     "lint": "eslint",

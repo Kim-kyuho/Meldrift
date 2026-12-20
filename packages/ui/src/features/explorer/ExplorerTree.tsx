@@ -1,6 +1,6 @@
 import { dragAndDropFeature, hotkeysCoreFeature, selectionFeature, syncDataLoaderFeature } from "@headless-tree/core";
 import { useTree } from "@headless-tree/react";
-import { ChevronRight, File, FileText, Folder, FolderOpen, GripVertical } from "lucide-react";
+import { ChevronRight, File, FileCode, FileText, Folder, FolderOpen, GripVertical } from "lucide-react";
 import { useEffect, useEffectEvent, type ComponentProps, type ReactNode } from "react";
 import { useExplorerTouchDrag } from "./useExplorerTouchDrag";
 
@@ -12,7 +12,7 @@ export type ExplorerEntryStatus = {
 };
 
 type EntryBase = { name: string; path: string; status?: ExplorerEntryStatus };
-type DocumentEntry<T> = EntryBase & { kind: "markdown"; file: T };
+type DocumentEntry<T> = EntryBase & { kind: "markdown" | "code"; file: T };
 type FileEntry<T> = EntryBase & { kind: "file"; file?: T };
 type DirectoryEntry<T> = EntryBase & { kind: "directory"; file?: T; children: string[] };
 
@@ -56,6 +56,9 @@ function entryIcon<T>(entry: ExplorerTreeEntry<T>, expanded: boolean) {
     if (entry.kind === "directory") {
         return expanded ? FolderOpen : Folder;
     }
+    if (entry.kind === "code") {
+        return FileCode;
+    }
     return entry.kind === "markdown" ? FileText : File;
 }
 
@@ -90,7 +93,7 @@ export default function ExplorerTree<T>({
             if (busy) {
                 return;
             }
-            if (entry.kind === "markdown") {
+            if (entry.kind === "markdown" || entry.kind === "code") {
                 onOpen(entry);
             } else if (entry.kind === "directory") {
                 onFolder(entry.path);

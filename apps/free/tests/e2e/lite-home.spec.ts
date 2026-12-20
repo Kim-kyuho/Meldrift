@@ -197,6 +197,19 @@ test.describe("Meldrift 프리 보드 첫 방문과 도움말", () => {
         await expect(helpDialog).toHaveCount(0);
     });
 
+    test("도움말에 Meldrift-code 베타 소개와 스크린샷이 표시된다", async ({ page }) => {
+        await gotoHydratedPage(page, "/");
+        await page.getByRole("button", { name: "Open help" }).click();
+        const help = page.getByRole("dialog", { name: "Help" });
+        const heading = help.getByRole("heading", { name: "Meldrift-code beta" });
+        await expect(heading.locator(".help-beta-label")).toHaveText("beta");
+        await expect(help.getByText(/still under development/)).toBeVisible();
+        const screenshot = help.getByRole("img", { name: /Meldrift-code showing/ });
+        await expect(screenshot).toHaveAttribute("src", "/help/meldrift-code.png");
+        await expect.poll(() => screenshot.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+        await expect(help.getByRole("row", { name: /^C#/ })).toContainText("Tree-sitter");
+    });
+
     test("? 버튼과 Ctrl·Command 도움말 단축키로 도움말을 연다", async ({ page }) => {
         await gotoHydratedPage(page, "/");
         const helpDialog = page.getByRole("dialog", { name: "Help" });

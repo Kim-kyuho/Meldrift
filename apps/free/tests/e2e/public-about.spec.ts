@@ -12,6 +12,15 @@ test("공개 소개 페이지에서 로그인과 JavaScript 없이 앱 설명과
     await expect(page.getByRole("img", { name: /A Meldrift board/ })).toBeVisible();
     await expect(page.getByRole("heading", { name: "How it works" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "From canvas to Markdown" })).toBeVisible();
+    const code = page.getByRole("region", { name: "Meldrift-code beta" });
+    await expect(code.getByRole("heading", { name: "Meldrift-code beta" })).toBeVisible();
+    await expect(code.getByText(/still under development/)).toBeVisible();
+    const screenshot = code.getByRole("img", { name: /Meldrift-code showing/ });
+    await screenshot.scrollIntoViewIfNeeded();
+    await expect(screenshot).toHaveJSProperty("complete", true);
+    await expect.poll(() => screenshot.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+    await expect(code.getByRole("row", { name: /TypeScript \/ JavaScript/ })).toContainText("TypeScript compiler");
+    await expect(code.getByRole("row", { name: /^Python/ })).toContainText("Tree-sitter");
     await expect(page.getByRole("heading", { name: "Why Meldrift?" })).toBeVisible();
     const legal = page.getByRole("navigation", { name: "Legal" });
     const privacy = legal.getByRole("link", { name: "Privacy Policy" });

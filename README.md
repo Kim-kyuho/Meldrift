@@ -1,4 +1,4 @@
-# Meldrift Beta 3.0
+# Meldrift Beta 4.0
 
 Meldrift is a personal project for organizing ideas on a visual board and compiling them into Markdown documents.
 
@@ -10,9 +10,9 @@ Ideas do not always begin in a clear order. Meldrift allows memos, images, table
 
 ## Features
 
-- [New] **Google Drive Integration**: Open Markdown files from your own Google Drive as canvases and save them back, from the Free board menu or the Plus board list. Meldrift requests only the `drive.file` permission, keeps each document's images in an `image` folder beside it, saves only when you choose to, preserves unsaved changes as local drafts, detects changes made elsewhere in Drive, and can reconnect automatically.
-- [New] **Live Collaboration Board**: Collaborate in real time with live presence, cursors, card locks, and drag previews over peer-to-peer WebRTC — available in both Free (invite link, host approval, up to 8 participants) and Plus (shared collaborative boards with automatic host election).
-- [New] **Markdown Import**: Import `.md` / `.markdown` files directly from the unified Import menu, automatically splitting `#`–`######` headings into memo cards and extracting tables and Mermaid diagrams into corner-linked Table and Mermaid cards. Sections are placed freely, each one near the previous section, and Table cards are sized so every column and row is visible.
+- **Google Drive Integration**: Open Markdown files from your own Google Drive as canvases and save them back, from the Free board menu or the Plus board list. Meldrift requests only the `drive.file` permission, keeps each document's images in an `image` folder beside it, saves only when you choose to, preserves unsaved changes as local drafts, detects changes made elsewhere in Drive, and can reconnect automatically.
+- **Live Collaboration Board**: Collaborate in real time with live presence, cursors, card locks, and drag previews over peer-to-peer WebRTC — available in both Free (invite link, host approval, up to 8 participants) and Plus (shared collaborative boards with automatic host election).
+- **Markdown Import**: Import `.md` / `.markdown` files directly from the unified Import menu, automatically splitting `#`–`######` headings into memo cards and extracting tables and Mermaid diagrams into corner-linked Table and Mermaid cards. Sections are placed freely, each one near the previous section, and Table cards are sized so every column and row is visible.
 - Create and manage multiple boards in Plus, or use a single local board in Free.
 - Write rich text memo cards.
 - Write memos with the Meldrift Markdown Engine, which replaces TipTap and turns Markdown syntax into formatting as you type.
@@ -33,6 +33,10 @@ Ideas do not always begin in a clear order. Meldrift allows memos, images, table
 - Compile board contents into Markdown and download the result.
 - Export SQLite save files containing the complete board and image data, and import either SQLite save files or Markdown documents from the unified Import menu.
 - Use an AI assistant to create, edit, delete, and arrange cards after reviewing its proposed changes.
+
+## Optional Add-on (GitHub)
+
+- [New] **Meldrift-code (beta)**: An optional, experimental add-on available only inside the GitHub connection. Open a supported source file (TypeScript, JavaScript, Java, C#, or Python) from a connected repository to inspect its calls, references, and imports on a canvas alongside the code, and make edits and commits when needed. Local boards, Google Drive documents, and the core Markdown workflow are unaffected, and code canvas layouts stay in your browser rather than the repository.
 
 ## Structure
 
