@@ -12,8 +12,20 @@ export type GithubOrigin = {
     imageLinks: Record<string, string>;
 };
 
-/** 커밋 전의 로컬 변경 기록. origin이 null이면 새 파일이고, 삭제면 path는 원래 경로다. */
-export type GithubChange = {
+/** 코드 파일 기록을 처음 만들 때의 원격 파일. diff 기준과 충돌 확인에 쓴다. */
+export type GithubCodeOrigin = {
+    path: string;
+    commitSha: string;
+    sha: string;
+    text: string;
+};
+
+/**
+ * 커밋 전의 로컬 변경 기록. origin이 null이면 새 파일이고, 삭제면 path는 원래 경로다.
+ * md 기록은 코드 파일을 다루기 전에 저장한 것도 있어 kind가 없을 수 있다.
+ */
+export type GithubMarkdownChange = {
+    kind?: "markdown";
     path: string;
     origin: GithubOrigin | null;
     deleted: boolean;
@@ -21,6 +33,17 @@ export type GithubChange = {
     incompleteImport: boolean;
     updatedAt: number;
 };
+
+export type GithubCodeChange = {
+    kind: "code";
+    path: string;
+    origin: GithubCodeOrigin | null;
+    deleted: boolean;
+    text: string | null;
+    updatedAt: number;
+};
+
+export type GithubChange = GithubMarkdownChange | GithubCodeChange;
 
 export type GithubChangeKind = "A" | "M" | "R" | "D";
 

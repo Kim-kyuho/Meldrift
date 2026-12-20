@@ -10,9 +10,9 @@ import { createEmptyBoardSnapshot, parseBoardSnapshot, type BoardSnapshot } from
 import { imageBytesToBlob, maxStoredImageBytes } from "@meldrift/board-data/image-file";
 import { normalizeExplorerName } from "../explorer/explorer-name";
 import type { GithubClient, GithubHead, GithubRepository, GithubTreeEntry } from "./github-api";
-import { readCachedBlob, writeCachedBlob, type GithubChange, type GithubOrigin } from "./github-changes";
+import { readCachedBlob, writeCachedBlob, type GithubChange, type GithubMarkdownChange, type GithubOrigin } from "./github-changes";
 import {
-    baseName, canvasPathFor, directoryOf, imageMimeTypeFor, isInternalPath, isMarkdownPath, joinPath, resolveLink,
+    baseName, canvasPathFor, directoryOf, imageMimeTypeFor, isCodePath, isInternalPath, isMarkdownPath, joinPath, resolveLink,
 } from "./github-paths";
 
 export const maxCanvasFileBytes = 20 * 1024 * 1024;
@@ -323,14 +323,7 @@ export function newMarkdownPath(directory: string, name: string, remotePaths: It
     return path;
 }
 
-/** 같은 폴더 안에서만 이름을 바꾼다. 폴더가 같아야 md 안의 상대 이미지 링크가 그대로 맞는다. */
-export function renamedMarkdownPath(
-    change: Pick<GithubChange, "path" | "origin">,
-    name: string,
-    remotePaths: Iterable<string>,
-    changes: GithubChange[],
-) {
-    const path = markdownPath(directoryOf(change.path), name);
+function renamedPath(change: Pick<GithubChange, "path" | "origin">, path: string, remotePaths: Iterable<string>, changes: GithubChange[]) {
     if (path === change.path || path === change.origin?.path) {
         return path;
     }
@@ -340,11 +333,35 @@ export function renamedMarkdownPath(
     return path;
 }
 
-export function createdChange(path: string, deleted: GithubChange | undefined): GithubChange {
+/** 같은 폴더 안에서만 이름을 바꾼다. 폴더가 같아야 md 안의 상대 이미지 링크가 그대로 맞는다. */
+export function renamedMarkdownPath(
+    change: Pick<GithubChange, "path" | "origin">,
+    name: string,
+    remotePaths: Iterable<string>,
+    changes: GithubChange[],
+) {
+    return renamedPath(change, markdownPath(directoryOf(change.path), name), remotePaths, changes);
+}
+
+/** 코드 파일도 같은 폴더 안에서만 바꾼다. 확장자가 코드 파일이어야 캔버스로 다시 열 수 있다. */
+export function renamedCodePath(
+    change: Pick<GithubChange, "path" | "origin">,
+    name: string,
+    remotePaths: Iterable<string>,
+    changes: GithubChange[],
+) {
+    const path = joinPath(directoryOf(change.path), normalizeExplorerName(name, false));
+    if (!isCodePath(path)) {
+        throw new Error("Keep a supported code file extension.");
+    }
+    return renamedPath(change, path, remotePaths, changes);
+}
+
+export function createdChange(path: string, deleted: GithubChange | undefined): GithubMarkdownChange {
     const empty = createEmptyBoardSnapshot();
     return {
         path,
-        origin: deleted?.origin ?? null,
+        origin: deleted?.kind === "code" ? null : deleted?.origin ?? null,
         deleted: false,
         snapshot: { ...empty, board: { ...empty.board, title: baseName(path) } },
         incompleteImport: false,

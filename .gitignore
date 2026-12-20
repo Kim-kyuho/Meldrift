@@ -20,6 +20,9 @@
 **/.next/
 /out/
 
+# tree-sitter wasm copied from @meldrift/code-engine
+apps/*/public/code-engine/
+
 # production
 /build
 

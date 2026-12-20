@@ -12,6 +12,12 @@ export const metadata: Metadata = {
 
 const contactLink = "flex items-center gap-3 rounded-lg px-3 py-2 transition hover:bg-neutral-100";
 const policyLink = "inline-flex min-h-8 items-center rounded-md px-1.5 py-1 text-sky-800 hover:bg-sky-50";
+const codeLanguages = [
+    ["TypeScript / JavaScript", [".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs"], "TypeScript compiler"],
+    ["Java", [".java"], "Tree-sitter"],
+    ["C#", [".cs"], "Tree-sitter"],
+    ["Python", [".py"], "Tree-sitter"],
+] as const;
 
 export default function AboutPage() {
     return (
@@ -94,6 +100,50 @@ export default function AboutPage() {
                             Markdown file and its associated image assets.
                         </li>
                     </ul>
+                </section>
+                <section className="mt-8 space-y-3 text-sm leading-7 text-neutral-700" aria-labelledby="meldrift-code">
+                    <h2 id="meldrift-code" className="text-lg font-bold text-neutral-900">
+                        Meldrift-code{" "}<span className="ml-1 text-xs font-semibold text-rose-700">beta</span>
+                    </h2>
+                    <p>
+                        Meldrift-code visualizes the relationships in source code from a connected GitHub repository.
+                        Explore function calls, references, and imports on the canvas alongside the source file.
+                    </p>
+                    <p>Meldrift-code is in beta and still under development.</p>
+                    <a href="/help/meldrift-code.png" className="block rounded-lg">
+                        <Image
+                            src="/help/meldrift-code.png"
+                            width={4014}
+                            height={2252}
+                            sizes="(min-width: 768px) 704px, 100vw"
+                            alt="Meldrift-code showing a GitHub file tree, a relationship canvas, and the corresponding source code"
+                            className="h-auto w-full rounded-lg border border-neutral-200"
+                        />
+                    </a>
+                    <div className="overflow-x-auto">
+                        <table className="w-full border-collapse text-left leading-6">
+                            <thead className="bg-neutral-100 text-neutral-900">
+                                <tr>
+                                    <th scope="col" className="px-2 py-2 sm:px-3">Language</th>
+                                    <th scope="col" className="px-2 py-2 sm:px-3">File extensions</th>
+                                    <th scope="col" className="px-2 py-2 sm:px-3">Analysis</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {codeLanguages.map(([language, extensions, analyzer]) => (
+                                    <tr key={language} className="border-b border-neutral-200">
+                                        <th scope="row" className="px-2 py-2 align-top font-medium text-neutral-900 sm:px-3">{language}</th>
+                                        <td className="px-2 py-2 align-top sm:px-3">
+                                            {extensions.map((extension, index) => (
+                                                <span key={extension}>{index > 0 && " "}<code>{extension}</code></span>
+                                            ))}
+                                        </td>
+                                        <td className="px-2 py-2 align-top sm:px-3">{analyzer}</td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
                 </section>
                 <section className="mt-8 space-y-3 text-sm leading-7 text-neutral-700" aria-labelledby="why-meldrift">
                     <h2 id="why-meldrift" className="text-lg font-bold text-neutral-900">Why Meldrift?</h2>

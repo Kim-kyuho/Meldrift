@@ -3,7 +3,7 @@ import { ImageOff } from "lucide-react";
 import { imageBytesToBlob } from "@meldrift/board-data/image-file";
 import ExplorerDialog from "../explorer/ExplorerDialog";
 import { explorerActionTone as tone } from "../explorer/explorer-action-style";
-import { canvasPathFor } from "./github-paths";
+import { canvasPathFor, isMarkdownPath } from "./github-paths";
 import type { CommitConflict, CommitDocument, CommitMessage, CommitPlan, RemovedImage } from "./github-commit";
 import GithubDiffView, { diffSummary, type DiffMode } from "./GithubDiffView";
 
@@ -41,18 +41,19 @@ function formatBytes(bytes: number) {
 
 function documentSummary(document: CommitDocument) {
     if (document.kind === "D") {
-        return `−${diffSummary(document.markdownBefore, "").removed}`;
+        return `−${diffSummary(document.textBefore, "").removed}`;
     }
-    const after = document.markdownAfter ?? "";
-    if (after === document.markdownBefore) {
+    const after = document.textAfter ?? "";
+    if (after === document.textBefore) {
         return document.kind === "R" ? "No content changes" : "Canvas only";
     }
-    const { added, removed } = diffSummary(document.markdownBefore, after);
+    const { added, removed } = diffSummary(document.textBefore, after);
     return `+${added} −${removed}`;
 }
 
-function downloadMarkdown(document: CommitDocument) {
-    const url = URL.createObjectURL(new Blob([document.markdownAfter ?? ""], { type: "text/markdown" }));
+function downloadDocument(document: CommitDocument) {
+    const type = isMarkdownPath(document.path) ? "text/markdown" : "text/plain";
+    const url = URL.createObjectURL(new Blob([document.textAfter ?? ""], { type }));
     const link = window.document.createElement("a");
     link.href = url;
     link.download = document.path.split("/").pop() ?? "document.md";
@@ -118,9 +119,9 @@ function ConflictList({ conflicts, plan, busy, onDiscard, onClose }: {
                         <li key={conflict.path} className="flex flex-wrap items-center gap-2 rounded-md border border-neutral-200 p-2">
                             <span className="min-w-0 flex-1 truncate font-medium" title={conflict.path}>{conflict.path}</span>
                             <span className="w-full text-xs text-rose-700">{conflict.reason}</span>
-                            {document && document.markdownAfter !== null && (
-                                <button type="button" className={button} disabled={busy} onClick={() => downloadMarkdown(document)}>
-                                    Download Markdown
+                            {document && document.textAfter !== null && (
+                                <button type="button" className={button} disabled={busy} onClick={() => downloadDocument(document)}>
+                                    {isMarkdownPath(document.path) ? "Download Markdown" : "Download file"}
                                 </button>
                             )}
                             <button type="button" className={`${button} ${tone.rose}`} disabled={busy} onClick={() => onDiscard(conflict.path)}>
@@ -273,9 +274,9 @@ export default function GithubCommitDialog({
                         {focused && (
                             <div className="max-h-[50dvh] space-y-2 overflow-auto rounded-md border border-neutral-200">
                                 <GithubDiffView
-                                    label="Markdown diff"
-                                    before={focused.markdownBefore}
-                                    after={focused.markdownAfter ?? ""}
+                                    label={isMarkdownPath(focused.path) ? "Markdown diff" : "Code diff"}
+                                    before={focused.textBefore}
+                                    after={focused.textAfter ?? ""}
                                     mode={mode}
                                 />
                                 {(focused.canvasChanged || focused.kind === "D") && (focused.canvasBefore !== null || focused.canvasAfter !== null) && (

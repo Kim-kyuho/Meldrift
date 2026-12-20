@@ -6,6 +6,9 @@ const pixel = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQ
 const readme = "# Notes\n\nHello world.\n\n![](screenshot/image-readme.png)\n";
 const guide = "# Guide\n\nStep one.\n\n![](../screenshot/image-guide.png)\n";
 const repository = { id: 1, name: "notes", full_name: "octo/notes", default_branch: "main", owner: { login: "octo" } };
+const storeSource = "export function createTodo(title: string) {\n    return { title, done: false };\n}\n";
+const appSource = "import { createTodo } from \"./store\";\n\nexport function addTodo(title: string) {\n    return createTodo(title);\n}\n";
+const toolSource = "def greet(name):\n    return f\"Hello {name}\"\n";
 
 type FileChange = { path: string; contents?: string };
 type CommitInput = {
@@ -18,7 +21,7 @@ function blobSha(bytes: Buffer) {
     return createHash("sha1").update(`blob ${bytes.byteLength}\0`).update(bytes).digest("hex");
 }
 
-async function mockGithub(page: Page) {
+async function mockGithub(page: Page, extraFiles: Record<string, string> = {}) {
     const blobs = new Map<string, Buffer>();
     const files = new Map<string, string>();
     const commits: CommitInput[] = [];
@@ -33,6 +36,9 @@ async function mockGithub(page: Page) {
     store("package.json", Buffer.from("{}\n"));
     store("screenshot/image-readme.png", pixel);
     store("screenshot/image-guide.png", pixel);
+    for (const [path, text] of Object.entries(extraFiles)) {
+        store(path, Buffer.from(text));
+    }
 
     const treeEntries = () => {
         const folders = new Set<string>();
@@ -218,6 +224,61 @@ test("GitHub 문서의 이름 바꾸기·생성·삭제를 새로고침 후에�
     await expect(page.getByRole("treeitem", { name: "README.md" })).toHaveCount(0);
     await expect(explorer.getByRole("button", { name: "Commit (0)" })).toBeDisabled();
     expect(github.files.has("screenshot/image-readme.png")).toBe(true);
+});
+
+test("GitHub 코드 파일을 캔버스로 열고 import를 따라가며, 고친 내용을 diff 확인 뒤 커밋한다", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop-chromium", "코드 캔버스의 GitHub 연동은 데스크톱에서 검증한다");
+    const github = await mockGithub(page, { "src/app.ts": appSource, "src/store.ts": storeSource, "scripts/tool.py": toolSource });
+    await page.goto("/github");
+    test.skip(await page.getByText("GitHub is not configured.").isVisible(), "외부 서버에 GitHub App이 설정되지 않았다");
+    await page.getByRole("button", { name: "Connect GitHub", exact: true }).click();
+    const explorer = page.getByRole("complementary", { name: "GitHub Explorer" });
+    await expect(explorer.getByText("@octocat")).toBeVisible();
+
+    await page.getByRole("treeitem", { name: "src" }).click();
+    await page.getByRole("treeitem", { name: "app.ts" }).click();
+    await expect(page.getByRole("treeitem", { name: "app.ts" })).toHaveAttribute("aria-current", "page");
+    const canvas = page.locator(".meldrift-code-canvas");
+    await expect(canvas.locator("[data-card-key='addTodo']")).toBeVisible({ timeout: 20_000 });
+    const source = page.locator(".meldrift-code-source");
+    expect((await canvas.boundingBox())!.x).toBeLessThan((await source.boundingBox())!.x);
+    const panels = page.getByRole("group", { name: "Panels" });
+    await panels.getByRole("button", { name: "Source" }).click();
+    await expect(source).toBeHidden();
+    await expect(panels.getByRole("button", { name: "Canvas" })).toBeDisabled();
+    await panels.getByRole("button", { name: "Source" }).click();
+    await expect(source).toBeVisible();
+    await expect(panels.getByRole("button", { name: "Canvas" })).toBeEnabled();
+
+    await canvas.locator("[data-card-key='import:./store']").dblclick();
+    await expect(page.getByRole("treeitem", { name: "store.ts" })).toHaveAttribute("aria-current", "page");
+    await expect(canvas.locator("[data-card-key='createTodo']")).toHaveClass(/is-selected/);
+    await expect(canvas.locator("[data-card-key^='importer:']")).toContainText("app.ts");
+
+    await page.locator(".meldrift-code-source .cm-content").click();
+    await page.keyboard.press("ControlOrMeta+End");
+    await page.keyboard.type("export const limit = 10;\n");
+    await expect(canvas.locator("[data-card-key='limit']")).toBeVisible();
+    await expect(page.getByRole("treeitem", { name: "store.ts" }).getByText("M", { exact: true })).toBeVisible();
+
+    await page.reload();
+    await expect(explorer.getByRole("status")).toHaveText("1 uncommitted change");
+    await page.getByRole("treeitem", { name: "scripts" }).click();
+    await page.getByRole("treeitem", { name: "tool.py" }).click();
+    await expect(canvas.locator("[data-card-key='greet']")).toBeVisible({ timeout: 20_000 });
+
+    await explorer.getByRole("button", { name: "Commit (1)" }).click();
+    const commitDialog = page.getByRole("dialog", { name: "Commit to main" });
+    await expect(commitDialog.getByRole("table", { name: "Code diff" })).toContainText("+ export const limit = 10;");
+    await commitDialog.getByRole("textbox", { name: "Message" }).fill("Add limit");
+    await commitDialog.getByRole("button", { name: "Commit 1 file" }).click();
+    await expect(commitDialog).toHaveCount(0);
+
+    expect(github.commits).toHaveLength(1);
+    const [commit] = github.commits;
+    expect(commit.fileChanges.additions.map((file) => file.path)).toEqual(["src/store.ts"]);
+    expect(commit.fileChanges.deletions).toEqual([]);
+    expect(Buffer.from(commit.fileChanges.additions[0].contents ?? "", "base64").toString("utf8")).toBe(`${storeSource}export const limit = 10;\n`);
 });
 
 test("보드 메뉴에서 GitHub 탐색기로 이동한다", async ({ page }) => {

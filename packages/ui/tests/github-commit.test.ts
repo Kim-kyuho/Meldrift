@@ -3,7 +3,8 @@ import { parseCanvasFile } from "@meldrift/board-data/board-canvas-json";
 import {
     gitBlobSha, GithubCommitError, type GithubClient, type GithubCommitInput, type GithubRepository, type GithubTreeEntry,
 } from "../src/features/github/github-api";
-import type { GithubChange } from "../src/features/github/github-changes";
+import type { GithubCodeChange, GithubMarkdownChange } from "../src/features/github/github-changes";
+import { openGithubCode } from "../src/features/github/github-code";
 import { commitDocuments, prepareCommit } from "../src/features/github/github-commit";
 import { loadRepositoryTree, openGithubDocument } from "../src/features/github/github-project";
 
@@ -86,7 +87,7 @@ function fakeRepository(initial: Record<string, Uint8Array>) {
     };
 }
 
-async function openChange(client: GithubClient, path: string): Promise<GithubChange> {
+async function openChange(client: GithubClient, path: string): Promise<GithubMarkdownChange> {
     const tree = await loadRepositoryTree(client, repository, "main");
     const opened = await openGithubDocument(client, repository, tree, path);
     return { path, origin: opened.origin, deleted: false, snapshot: opened.snapshot, incompleteImport: false, updatedAt: 0 };
@@ -121,13 +122,13 @@ describe("GitHub 커밋 계획", () => {
         const plan = await prepareCommit(repo.client, repository, tree, [edited]);
         expect(plan.referencesChecked).toBe(true);
         const [document] = plan.documents;
-        expect(document).toMatchObject({ path: "docs/guide.md", kind: "M", markdownChanged: true, canvasChanged: true, blocked: null });
-        expect(document.markdownAfter).toBe(guide.replace("- npm i", "- npm install").replace(/\n!\[old shot\][^\n]*\n/, ""));
+        expect(document).toMatchObject({ path: "docs/guide.md", kind: "M", textChanged: true, canvasChanged: true, blocked: null });
+        expect(document.textAfter).toBe(guide.replace("- npm i", "- npm install").replace(/\n!\[old shot\][^\n]*\n/, ""));
         expect(document.addedImages.map((image) => image.path)).toEqual(["screenshot/image-fresh.png"]);
         expect(document.removedImages).toMatchObject([{ path: "screenshot/image-old.png", checked: true }]);
 
         const canvas = parseCanvasFile(document.canvasAfter!);
-        expect(canvas.markdownSha).toBe(await gitBlobSha(encode(document.markdownAfter!)));
+        expect(canvas.markdownSha).toBe(await gitBlobSha(encode(document.textAfter!)));
         expect(canvas.imageLinks).toEqual({ fresh: "../screenshot/image-fresh.png" });
 
         const result = await commitDocuments(repo.client, repository, "main", plan.documents, new Set(["screenshot/image-old.png"]), {
@@ -173,7 +174,7 @@ describe("GitHub 커밋 계획", () => {
         const plan = await prepareCommit(repo.client, repository, tree, [renamed, deleted]);
         const setup = plan.documents.find((document) => document.path === "docs/setup.md")!;
         expect(setup.kind).toBe("R");
-        expect(setup.markdownAfter).toBe(guide);
+        expect(setup.textAfter).toBe(guide);
         expect(setup.removedImages).toEqual([]);
 
         await commitDocuments(repo.client, repository, "main", plan.documents, new Set(), { headline: "Move", body: "" });
@@ -186,7 +187,7 @@ describe("GitHub 커밋 계획", () => {
         const repo = fakeRepository({ "a.md": encode("# A\n"), "b.md": encode("# B\n") });
         const a = await openChange(repo.client, "a.md");
         const b = await openChange(repo.client, "b.md");
-        const edit = (change: GithubChange) => ({
+        const edit = (change: GithubMarkdownChange) => ({
             ...change,
             snapshot: { ...change.snapshot!, memos: change.snapshot!.memos.map((memo) => ({ ...memo, content: `${memo.content}<p>more</p>` })) },
         });
@@ -215,5 +216,59 @@ describe("GitHub 커밋 계획", () => {
             body: "",
         });
         expect(repo.commits[0].deletions).toEqual(["docs/guide.md"]);
+    });
+});
+
+async function openCodeChange(client: GithubClient, path: string): Promise<GithubCodeChange> {
+    const tree = await loadRepositoryTree(client, repository, "main");
+    const opened = await openGithubCode(client, repository, tree, path);
+    return { kind: "code", path, origin: opened.origin, deleted: false, text: opened.text, updatedAt: 0 };
+}
+
+describe("GitHub 코드 파일 커밋", () => {
+    it("고친 코드 파일은 원문만 커밋하고 배치 파일은 만들지 않는다", async () => {
+        const repo = fakeRepository({ "src/a.ts": encode("export const a = 1;\n"), "src/b.ts": encode("export const b = 2;\n") });
+        const a = await openCodeChange(repo.client, "src/a.ts");
+        const b = await openCodeChange(repo.client, "src/b.ts");
+        const tree = await loadRepositoryTree(repo.client, repository, "main");
+        const plan = await prepareCommit(repo.client, repository, tree, [{ ...a, text: "export const a = 10;\n" }, b]);
+
+        expect(plan.documents).toHaveLength(1);
+        expect(plan.documents[0]).toMatchObject({
+            path: "src/a.ts",
+            kind: "M",
+            textBefore: "export const a = 1;\n",
+            textAfter: "export const a = 10;\n",
+            textChanged: true,
+            canvasAfter: null,
+            canvasChanged: false,
+            blocked: null,
+        });
+
+        await commitDocuments(repo.client, repository, "main", plan.documents, new Set(), { headline: "Edit a", body: "" });
+        expect(repo.commits[0].additions.map((file) => file.path)).toEqual(["src/a.ts"]);
+        expect(repo.commits[0].deletions).toEqual([]);
+        expect(new TextDecoder().decode(repo.files.get("src/a.ts"))).toBe("export const a = 10;\n");
+    });
+
+    it("이름 바꾸기와 삭제를 바꾸고, 원격에서 바뀐 코드 파일은 빼고 커밋한다", async () => {
+        const repo = fakeRepository({
+            "src/old.py": encode("def old():\n    pass\n"),
+            "src/gone.py": encode("x = 1\n"),
+            "src/edit.py": encode("y = 1\n"),
+        });
+        const renamed = { ...await openCodeChange(repo.client, "src/old.py"), path: "src/new.py" };
+        const deleted = { ...await openCodeChange(repo.client, "src/gone.py"), deleted: true, text: null };
+        const edited = { ...await openCodeChange(repo.client, "src/edit.py"), text: "y = 2\n" };
+        const tree = await loadRepositoryTree(repo.client, repository, "main");
+        const plan = await prepareCommit(repo.client, repository, tree, [renamed, deleted, edited]);
+        expect(plan.documents.map((document) => [document.path, document.kind])).toEqual([
+            ["src/edit.py", "M"], ["src/gone.py", "D"], ["src/new.py", "R"],
+        ]);
+
+        repo.push("src/edit.py", "y = 3\n");
+        const result = await commitDocuments(repo.client, repository, "main", plan.documents, new Set(), { headline: "Move", body: "" });
+        expect(result.conflicts).toEqual([{ path: "src/edit.py", reason: "The file changed on GitHub." }]);
+        expect([...repo.files.keys()].sort()).toEqual(["src/edit.py", "src/new.py"]);
     });
 });
