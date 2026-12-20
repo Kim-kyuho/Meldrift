@@ -67,7 +67,9 @@ Use **Connect Google Drive** or **Connect GitHub** at the top of the board list 
 
 ## Meldrift-code <span class="help-beta-label">beta</span>
 
-Connect GitHub, choose a repository and branch, then open a supported source file. The **Canvas** shows relationships such as function calls, references, and imports. The **Source** view shows the code alongside the graph.
+**Optional GitHub-only add-on.** Meldrift-code is available only inside the GitHub connection and does not affect Meldrift+ boards or Google Drive documents.
+
+Connect GitHub, choose a repository and branch, then open a supported source file. The **Canvas** shows relationships such as function calls, references, and imports, while the **Source** view lets you inspect and edit the code alongside it before committing. Code canvas layouts stay in this browser and are not committed to your repository.
 
 Meldrift-code is in beta and still under development.
 

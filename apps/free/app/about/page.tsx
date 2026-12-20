@@ -6,7 +6,7 @@ import { tutorialEntryHref } from "@/features/board/board-entry";
 
 export const metadata: Metadata = {
     title: "About Meldrift",
-    description: "Meldrift is a spatial Markdown compiler. Organize Markdown on a canvas and compile it back into a single document, with optional GitHub and Google Drive integration.",
+    description: "Meldrift is a spatial Markdown compiler. Organize Markdown on a canvas and compile it back into a single document, with optional Google Drive and GitHub integration, including a GitHub-only add-on to inspect relationships between parts of your code.",
     alternates: { canonical: "https://meldrift.com/about" },
 };
 
@@ -102,14 +102,23 @@ export default function AboutPage() {
                     </ul>
                 </section>
                 <section className="mt-8 space-y-3 text-sm leading-7 text-neutral-700" aria-labelledby="meldrift-code">
-                    <h2 id="meldrift-code" className="text-lg font-bold text-neutral-900">
-                        Meldrift-code{" "}<span className="ml-1 text-xs font-semibold text-rose-700">beta</span>
-                    </h2>
+                    <div>
+                        <p className="text-xs font-semibold uppercase tracking-wide text-neutral-500">Optional GitHub add-on</p>
+                        <h2 id="meldrift-code" className="text-lg font-bold text-neutral-900">
+                            Meldrift-code{" "}<span className="ml-1 text-xs font-semibold text-rose-700">beta</span>
+                        </h2>
+                    </div>
                     <p>
-                        Meldrift-code visualizes the relationships in source code from a connected GitHub repository.
-                        Explore function calls, references, and imports on the canvas alongside the source file.
+                        Meldrift-code is an optional add-on available only inside the GitHub connection. While Meldrift focuses
+                        on Markdown documents, it lets you open supported source files from a connected repository to explore
+                        function calls, references, and imports on a canvas alongside the code — and make quick edits and
+                        commits when needed.
                     </p>
-                    <p>Meldrift-code is in beta and still under development.</p>
+                    <p>
+                        It does not affect local boards, Google Drive documents, or the core Markdown workflow. Code canvas
+                        layouts stay in your browser and are not committed to the repository. Meldrift-code is in beta and
+                        still under development.
+                    </p>
                     <a href="/help/meldrift-code.png" className="block rounded-lg">
                         <Image
                             src="/help/meldrift-code.png"

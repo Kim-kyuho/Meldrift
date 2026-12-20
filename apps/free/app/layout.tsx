@@ -5,7 +5,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
     title: "Meldrift",
-    description: "Meld your Drifting ideas into clarity. Write and manage Markdown on a canvas, laying out memos, images, tables, and diagrams freely.",
+    description: "Meld your Drifting ideas into clarity. Write and manage Markdown on a canvas with memos, images, tables, and diagrams — plus an optional GitHub-only add-on to inspect relationships between parts of your code.",
     icons: {
         apple: "/apple-touch-icon.png?v=4",
     },
