@@ -229,22 +229,45 @@ body:has(.board-scroll-layer) {
   line-height: 1.45;
 }
 
-.memo-editor-content ul {
-  margin: 0.5rem 0;
-  padding-left: 1.25rem;
-  list-style-type: disc;
-}
-
-/* 번호는 본문 밖에 그려지므로 두 자리 번호까지 잘리지 않게 들여쓴다. */
+/* 글머리표 목록도 번호 목록과 같은 열에서 본문이 시작한다. */
+.memo-editor-content ul,
 .memo-editor-content ol {
   margin: 0.5rem 0;
   padding-left: 2em;
+}
+
+.memo-editor-content ul {
+  list-style-type: disc;
+}
+
+.memo-editor-content ol {
   list-style-type: decimal;
+}
+
+/*
+ * 기본 번호는 마침표를 기준으로 왼쪽으로 넓어지므로 번호를 직접 그린다.
+ * 첫 자리는 들여쓰기 시작점에 고정되고, 본문 열을 넘는 번호는 첫 줄 본문을 오른쪽으로 민다.
+ * Chrome은 reversed 목록의 번호를 counter로 세지 못해 기본 번호를 그대로 쓴다.
+ */
+.memo-editor-content ol:not([reversed]),
+.board-markdown-content ol:not([reversed]) {
+  list-style-type: none;
+}
+
+.memo-editor-content ol:not([reversed]) > li::before,
+.board-markdown-content ol:not([reversed]) > li::before {
+  content: counter(list-item) ".";
+  float: left;
+  min-width: 2em;
+  margin-left: -2em;
+  padding-right: 0.25em;
 }
 
 /* LINE Seed는 숫자 폭이 제각각이라 번호만 고정폭 숫자가 있는 시스템 글꼴로 맞춘다. */
 .memo-editor-content ol > li::marker,
-.board-markdown-content ol > li::marker {
+.memo-editor-content ol > li::before,
+.board-markdown-content ol > li::marker,
+.board-markdown-content ol > li::before {
   font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
   font-variant-numeric: tabular-nums;
 }
@@ -450,7 +473,7 @@ body:has(.board-scroll-layer) {
 .board-markdown-content ul,
 .board-markdown-content ol {
   margin: 0.75rem 0;
-  padding-left: 1.5rem;
+  padding-left: 2em;
 }
 
 .board-markdown-content ul {
@@ -458,7 +481,6 @@ body:has(.board-scroll-layer) {
 }
 
 .board-markdown-content ol {
-  padding-left: 2em;
   list-style-type: decimal;
 }
 
