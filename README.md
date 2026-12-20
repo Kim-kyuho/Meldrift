@@ -1,4 +1,4 @@
-# Meldrift Beta 3.0
+# Meldrift Beta 4.0
 
 Meldrift is a personal project for organizing ideas on a visual board and compiling them into Markdown documents.
 
@@ -10,6 +10,7 @@ Ideas do not always begin in a clear order. Meldrift allows memos, images, table
 
 ## Features
 
+- [New] **Meldrift-code (beta)**: Open a source file from a connected GitHub repository and explore its calls, references, and imports on a canvas alongside the code. Supports TypeScript, JavaScript, Java, C#, and Python.
 - [New] **Google Drive Integration**: Open Markdown files from your own Google Drive as canvases and save them back, from the Free board menu or the Plus board list. Meldrift requests only the `drive.file` permission, keeps each document's images in an `image` folder beside it, saves only when you choose to, preserves unsaved changes as local drafts, detects changes made elsewhere in Drive, and can reconnect automatically.
 - [New] **Live Collaboration Board**: Collaborate in real time with live presence, cursors, card locks, and drag previews over peer-to-peer WebRTC — available in both Free (invite link, host approval, up to 8 participants) and Plus (shared collaborative boards with automatic host election).
 - [New] **Markdown Import**: Import `.md` / `.markdown` files directly from the unified Import menu, automatically splitting `#`–`######` headings into memo cards and extracting tables and Mermaid diagrams into corner-linked Table and Mermaid cards. Sections are placed freely, each one near the previous section, and Table cards are sized so every column and row is visible.
