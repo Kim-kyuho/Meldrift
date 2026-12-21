@@ -84,7 +84,7 @@
     "@headless-tree/core": "1.8.1",
     "@headless-tree/react": "1.8.1",
     "@meldrift/board-data": "*",
-    "@meldrift/code-engine": "^0.2.0",
+    "@meldrift/code-engine": "^0.2.1",
     "@meldrift/core": "*",
     "@meldrift/diagram-engine": "^0.2.3",
     "@meldrift/markdown-engine": "^0.5.2",
