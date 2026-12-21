@@ -222,20 +222,10 @@ export default function BoardSplitLayout({
                     onPointerCancel={finishDrag}
                     onDoubleClick={handleResetRatio}
                     onKeyDown={handleDividerKeyDown}
-                    // 선은 1px이지만 잡기 쉽도록 양옆 6px까지 누를 수 있게 한다.
-                    className={`group relative z-20 w-px shrink-0 cursor-col-resize select-none outline-none transition-colors before:absolute before:inset-y-0 before:-inset-x-1.5 ${
-                        dragging ? "bg-sky-500" : "bg-neutral-300 hover:bg-neutral-400 focus-visible:bg-sky-500"
-                    }`}
-                    style={{ touchAction: "none" }}
+                    data-dragging={dragging ? "true" : undefined}
+                    className="split-divider"
                     title="Drag to resize panels (double-click to reset)"
-                >
-                    <span
-                        aria-hidden="true"
-                        className={`pointer-events-none absolute left-1/2 top-1/2 h-8 w-1 -translate-x-1/2 -translate-y-1/2 rounded-full transition-colors ${
-                            dragging ? "bg-sky-500" : "bg-neutral-400 group-hover:bg-neutral-500 group-focus-visible:bg-sky-500"
-                        }`}
-                    />
-                </div>
+                />
             )}
             {open && (
                 <div

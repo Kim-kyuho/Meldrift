@@ -70,6 +70,80 @@ body:has(.board-scroll-layer) {
   contain: layout;
 }
 
+/* 캔버스와 편집기 사이 경계선. 마크다운 분할 화면과 GitHub 코드 화면(코드 엔진이 만든 경계선)이 같이 쓴다.
+   선은 1px이지만 잡기 쉽도록 양옆 6px까지 누를 수 있게 하고, 가운데에 손잡이를 그린다. */
+.split-divider,
+.meldrift-code-split > .meldrift-code-divider {
+  position: relative;
+  z-index: 20;
+  flex: 0 0 1px;
+  cursor: col-resize;
+  user-select: none;
+  outline: none;
+  touch-action: none;
+  background-color: var(--color-neutral-300);
+  transition: background-color 150ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.split-divider::before,
+.meldrift-code-split > .meldrift-code-divider::before {
+  content: "";
+  position: absolute;
+  inset: 0 -6px;
+}
+
+.split-divider::after,
+.meldrift-code-split > .meldrift-code-divider::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 4px;
+  height: 32px;
+  border-radius: 9999px;
+  background-color: var(--color-neutral-400);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  transition: background-color 150ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* 좁은 화면에서 코드 화면은 캔버스를 위, 편집기를 아래에 두므로 경계선이 가로로 눕는다. */
+.meldrift-code-split > .meldrift-code-divider[aria-orientation="horizontal"] {
+  cursor: row-resize;
+}
+
+.meldrift-code-split > .meldrift-code-divider[aria-orientation="horizontal"]::before {
+  inset: -6px 0;
+}
+
+.meldrift-code-split > .meldrift-code-divider[aria-orientation="horizontal"]::after {
+  width: 32px;
+  height: 4px;
+}
+
+@media (hover: hover) {
+  .split-divider:hover,
+  .meldrift-code-split > .meldrift-code-divider:hover {
+    background-color: var(--color-neutral-400);
+  }
+
+  .split-divider:hover::after,
+  .meldrift-code-split > .meldrift-code-divider:hover::after {
+    background-color: var(--color-neutral-500);
+  }
+}
+
+.split-divider:focus-visible,
+.split-divider:focus-visible::after,
+.split-divider[data-dragging],
+.split-divider[data-dragging]::after,
+.meldrift-code-split > .meldrift-code-divider:focus-visible,
+.meldrift-code-split > .meldrift-code-divider:focus-visible::after,
+.meldrift-code-split.is-resizing > .meldrift-code-divider,
+.meldrift-code-split.is-resizing > .meldrift-code-divider::after {
+  background-color: var(--color-sky-500);
+}
+
 /* 선형 마크다운 편집기 내부에서는 메모 카드 스타일 대신 문서 타이포그래피를 사용한다. */
 .linear-markdown-memo-editor .memo-editor-content {
   height: auto;
