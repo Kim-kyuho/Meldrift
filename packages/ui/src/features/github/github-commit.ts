@@ -30,7 +30,10 @@ export type CommitImage = { path: string; mimeType: string; data: Uint8Array };
 
 export type RemovedImage = { path: string; sha: string; mimeType: string; checked: boolean };
 
-/** 커밋할 문서. md는 원문과 배치 파일을, 코드 파일은 원문만 바꾼다(canvas 항목은 null). 올린 이미지는 addedImages에 그 이미지만 둔다. */
+/**
+ * 커밋할 문서. md는 원문과 배치 파일을, 코드 파일은 원문만 바꾼다(canvas 항목은 null).
+ * 올린 이미지는 image에 내용을 두고 글 항목은 비운다. addedImages는 md가 screenshot/에 더하는 이미지다.
+ */
 export type CommitDocument = {
     path: string;
     kind: GithubChangeKind;
@@ -41,6 +44,7 @@ export type CommitDocument = {
     canvasBefore: string | null;
     canvasAfter: string | null;
     canvasChanged: boolean;
+    image: Pick<CommitImage, "mimeType" | "data"> | null;
     addedImages: CommitImage[];
     removedImages: RemovedImage[];
     blocked: string | null;
@@ -169,13 +173,14 @@ function planCodeDocument(change: GithubCodeChange): CommitDocument | null {
         canvasBefore: null,
         canvasAfter: null,
         canvasChanged: false,
+        image: null,
         addedImages: [],
         removedImages: [],
         blocked: null,
     };
 }
 
-// 올린 이미지는 문서 없이 이미지 파일 하나만 더한다.
+// 올린 이미지는 배치 파일 없이 이미지 파일 하나만 더한다.
 function planImageDocument(change: GithubImageChange, lfsImages: boolean): CommitDocument {
     return {
         path: change.path,
@@ -187,7 +192,8 @@ function planImageDocument(change: GithubImageChange, lfsImages: boolean): Commi
         canvasBefore: null,
         canvasAfter: null,
         canvasChanged: false,
-        addedImages: [{ path: change.path, mimeType: change.mimeType, data: change.data }],
+        image: { mimeType: change.mimeType, data: change.data },
+        addedImages: [],
         removedImages: [],
         blocked: lfsImages ? "This repository stores images with Git LFS. Images cannot be uploaded." : null,
     };
@@ -251,6 +257,7 @@ async function planDocument(
         canvasBefore,
         canvasAfter: rendered?.canvas ?? null,
         canvasChanged,
+        image: null,
         addedImages,
         removedImages,
         blocked: blockedReason(change, addedImages, lfsImages),
@@ -389,6 +396,9 @@ function fileChanges(documents: CommitDocument[], removedImages: ReadonlySet<str
         }
         if (document.canvasAfter !== null && document.canvasChanged) {
             add(canvasPathFor(document.path), document.canvasAfter);
+        }
+        if (document.image) {
+            additions.set(document.path, { path: document.path, contents: document.image.data });
         }
         for (const image of document.addedImages) {
             additions.set(image.path, { path: image.path, contents: image.data });

@@ -1,8 +1,10 @@
 import { maxMarkdownImportBytes } from "@meldrift/board-data/board-markdown-import";
 import { maxStoredImageBytes, prepareImageFile, type SupportedImageMimeType } from "@meldrift/board-data/image-file";
+import { GithubError, type GithubClient, type GithubRepository } from "./github-api";
+import type { GithubChange } from "./github-changes";
 import { decodeCode, maxCodeFileBytes } from "./github-code";
 import { imageMimeTypeFor, isCodePath, isMarkdownPath, withImageExtension } from "./github-paths";
-import { decodeMarkdown } from "./github-project";
+import { decodeMarkdown, uploadedMarkdownChange, uploadPath, type GithubRepositoryTree } from "./github-project";
 
 /** 올릴 파일을 읽은 결과. 이미지 이름은 줄이면서 형식이 바뀌면 확장자도 바뀐다. */
 export type PreparedUpload =
@@ -66,4 +68,48 @@ export async function prepareGithubUpload(file: File): Promise<PreparedUpload> {
         return { kind: "code", name: file.name, text: decodeCode(new Uint8Array(await file.arrayBuffer())) };
     }
     throw new Error("Only text files and JPEG, PNG, or WebP images can be uploaded.");
+}
+
+async function uploadedChange(
+    client: GithubClient,
+    repository: GithubRepository,
+    tree: GithubRepositoryTree,
+    directory: string,
+    file: File,
+    changes: GithubChange[],
+): Promise<GithubChange> {
+    // 줄이기 전에 이름과 자리를 확인한다. 줄이면서 확장자가 바뀌면 바뀐 이름으로 다시 확인한다.
+    uploadPath(directory, file.name, tree.entries.keys(), changes);
+    const prepared = await prepareGithubUpload(file);
+    const path = uploadPath(directory, prepared.name, tree.entries.keys(), changes);
+    if (prepared.kind === "markdown") {
+        return uploadedMarkdownChange(client, repository, tree, path, prepared.text);
+    }
+    if (prepared.kind === "code") {
+        return { kind: "code", path, origin: null, deleted: false, text: prepared.text, updatedAt: Date.now() };
+    }
+    return { kind: "image", path, origin: null, deleted: false, data: prepared.data, mimeType: prepared.mimeType, updatedAt: Date.now() };
+}
+
+/**
+ * 고른 폴더에 둘 새 기록들을 만든다. 같이 올리는 파일끼리도 이름이 겹치면 안 된다.
+ * 하나라도 올릴 수 없으면 그 파일 이름을 붙여 거부하므로, 호출한 쪽은 아무것도 기록하지 않게 된다.
+ */
+export async function uploadedChanges(
+    client: GithubClient,
+    repository: GithubRepository,
+    tree: GithubRepositoryTree,
+    directory: string,
+    files: File[],
+    changes: GithubChange[],
+) {
+    const uploaded: GithubChange[] = [];
+    for (const file of files) {
+        try {
+            uploaded.push(await uploadedChange(client, repository, tree, directory, file, [...changes, ...uploaded]));
+        } catch (cause) {
+            throw cause instanceof Error && !(cause instanceof GithubError) ? new Error(`${file.name}: ${cause.message}`) : cause;
+        }
+    }
+    return uploaded;
 }

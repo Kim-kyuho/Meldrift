@@ -39,14 +39,9 @@ function formatBytes(bytes: number) {
     return bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
 
-// 올린 이미지 문서는 자기 경로의 이미지 하나만 더한다.
-function uploadedImageOf(document: CommitDocument) {
-    return document.addedImages.find((image) => image.path === document.path);
-}
-
 function documentSummary(document: CommitDocument) {
-    if (uploadedImageOf(document)) {
-        return "Image";
+    if (document.image) {
+        return `Image ${formatBytes(document.image.data.byteLength)}`;
     }
     if (document.kind === "D") {
         return `−${diffSummary(document.textBefore, "").removed}`;
@@ -170,7 +165,6 @@ export default function GithubCommitDialog({
     const [toNewBranch, setToNewBranch] = useState(false);
     const [newBranch, setNewBranch] = useState("");
     const focused = useMemo(() => plan.documents.find((document) => document.path === focusedPath), [plan, focusedPath]);
-    const focusedImage = focused && uploadedImageOf(focused);
     const canCommit = !busy && selected.size > 0 && headline.trim().length > 0 && (!toNewBranch || newBranch.trim().length > 0);
 
     function toggle<T>(set: Set<T>, value: T, on: boolean) {
@@ -281,18 +275,18 @@ export default function GithubCommitDialog({
                                 ))}
                             </div>
                         </div>
-                        {focusedImage && (
+                        {focused?.image && (
                             <div className="flex max-h-[50dvh] justify-center overflow-auto rounded-md border border-neutral-200 p-3">
                                 <ImagePreview
-                                    label={focusedImage.path}
-                                    mimeType={focusedImage.mimeType}
-                                    data={focusedImage.data}
+                                    label={focused.path}
+                                    mimeType={focused.image.mimeType}
+                                    data={focused.image.data}
                                     readImage={readImage}
                                     className="max-h-[45dvh] max-w-full object-contain"
                                 />
                             </div>
                         )}
-                        {focused && !focusedImage && (
+                        {focused && !focused.image && (
                             <div className="max-h-[50dvh] space-y-2 overflow-auto rounded-md border border-neutral-200">
                                 <GithubDiffView
                                     label={isMarkdownPath(focused.path) ? "Markdown diff" : "Code diff"}

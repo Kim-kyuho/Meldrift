@@ -1,8 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import { maxMarkdownImportBytes } from "@meldrift/board-data/board-markdown-import";
 import { maxStoredImageBytes, prepareImageFile } from "@meldrift/board-data/image-file";
+import type { GithubClient, GithubRepository } from "../src/features/github/github-api";
+import type { GithubChange } from "../src/features/github/github-changes";
 import { maxCodeFileBytes } from "../src/features/github/github-code";
-import { imageMimeTypeOf, prepareGithubUpload } from "../src/features/github/github-upload";
+import type { GithubRepositoryTree } from "../src/features/github/github-project";
+import { imageMimeTypeOf, prepareGithubUpload, uploadedChanges } from "../src/features/github/github-upload";
 
 vi.mock("@meldrift/board-data/image-file", async (importOriginal) => ({
     ...await importOriginal<typeof import("@meldrift/board-data/image-file")>(),
@@ -49,5 +52,42 @@ describe("GitHub에 올릴 파일", () => {
         expect(imageMimeTypeOf(webp)).toBe("image/webp");
         expect(imageMimeTypeOf(new Uint8Array([0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x41, 0x56, 0x45]))).toBeNull();
         expect(imageMimeTypeOf(new Uint8Array())).toBeNull();
+    });
+});
+
+describe("GitHub에 올릴 파일 기록", () => {
+    const client = {} as GithubClient;
+    const repository: GithubRepository = { id: 1, owner: "octo", name: "notes", fullName: "octo/notes", defaultBranch: "main" };
+    const tree: GithubRepositoryTree = {
+        head: { commitSha: "commit-1", treeSha: "tree-1" },
+        entries: new Map([["docs/keep.md", { path: "docs/keep.md", type: "blob", mode: "100644", sha: "keep" }]]),
+        loadedDirectories: new Set([""]),
+        complete: true,
+    };
+
+    it("고른 폴더에 둘 새 기록을 만든다", async () => {
+        const changes = await uploadedChanges(client, repository, tree, "docs", [
+            new File(["# Plan\n"], "plan.md"),
+            new File(["a: 1\n"], "config.yml"),
+            new File([png], "logo.png"),
+        ], []);
+        expect(changes.map((change) => [change.kind ?? "markdown", change.path, change.origin, change.deleted])).toEqual([
+            ["markdown", "docs/plan.md", null, false],
+            ["code", "docs/config.yml", null, false],
+            ["image", "docs/logo.png", null, false],
+        ]);
+        expect(changes[0]).toMatchObject({ uploaded: { imageLinks: {} }, incompleteImport: false });
+    });
+
+    it("이미 있는 이름이나 같이 올리는 파일끼리 겹치는 이름은 파일 이름을 붙여 거부한다", async () => {
+        const deleted: GithubChange = { kind: "code", path: "docs/old.ts", origin: null, deleted: true, text: null, updatedAt: 0 };
+        await expect(uploadedChanges(client, repository, tree, "docs", [new File(["x"], "keep.md")], []))
+            .rejects.toThrow("keep.md: A file with this name already exists.");
+        await expect(uploadedChanges(client, repository, tree, "docs", [new File(["x"], "old.ts")], [deleted]))
+            .rejects.toThrow("old.ts: A file with this name already exists.");
+        await expect(uploadedChanges(client, repository, tree, "docs", [new File(["a"], "a.txt"), new File(["b"], "a.txt")], []))
+            .rejects.toThrow("a.txt: A file with this name already exists.");
+        await expect(uploadedChanges(client, repository, tree, "docs", [new File(["a"], "a.txt"), new File(["%PDF"], "b.pdf")], []))
+            .rejects.toThrow("b.pdf: Only text files");
     });
 });

@@ -44,11 +44,9 @@ import {
     readBlob,
     renamedCodePath,
     renamedMarkdownPath,
-    uploadedMarkdownChange,
-    uploadPath,
     type GithubRepositoryTree,
 } from "./github-project";
-import { prepareGithubUpload } from "./github-upload";
+import { uploadedChanges } from "./github-upload";
 import { disconnectGithubSession, resumeGithubClient, startGithubSession } from "./github-session";
 
 type Session = { user: GithubUser; client: GithubClient };
@@ -724,35 +722,13 @@ export function useGithubProject(sessionEndpoint?: string) {
         });
     }
 
-    async function uploadedChange(context: BranchContext, directory: string, file: File, records: GithubChange[]): Promise<GithubChange> {
-        const { client, repository, tree: current } = context;
-        // 줄이기 전에 이름과 자리를 확인한다. 줄이면서 확장자가 바뀌면 바뀐 이름으로 다시 확인한다.
-        uploadPath(directory, file.name, current.entries.keys(), records);
-        const prepared = await prepareGithubUpload(file);
-        const path = uploadPath(directory, prepared.name, current.entries.keys(), records);
-        if (prepared.kind === "markdown") {
-            return uploadedMarkdownChange(client, repository, current, path, prepared.text);
-        }
-        if (prepared.kind === "code") {
-            return { kind: "code", path, origin: null, deleted: false, text: prepared.text, updatedAt: Date.now() };
-        }
-        return { kind: "image", path, origin: null, deleted: false, data: prepared.data, mimeType: prepared.mimeType, updatedAt: Date.now() };
-    }
-
     /** 고른 폴더에 파일을 올린다. 하나라도 올릴 수 없으면 아무것도 기록하지 않는다. */
     function uploadFiles(directory: string, files: File[]) {
         return run(async () => {
             await keepDraft();
             const context = requireBranch();
-            const uploaded: GithubChange[] = [];
-            for (const file of files) {
-                try {
-                    uploaded.push(await uploadedChange(context, directory, file, [...changes, ...uploaded]));
-                } catch (cause) {
-                    throw cause instanceof Error && !(cause instanceof GithubError) ? new Error(`${file.name}: ${cause.message}`) : cause;
-                }
-            }
-
+            const { client, repository, tree: current } = context;
+            const uploaded = await uploadedChanges(client, repository, current, directory, files, changes);
             for (const change of uploaded) {
                 await storeChange(context.key, change);
                 if (change.kind === "code" && change.text !== null) {

@@ -300,7 +300,15 @@ describe("GitHub에 올린 파일 커밋", () => {
         const repo = fakeRepository({ "README.md": encode("# Readme\n") });
         const tree = await loadRepositoryTree(repo.client, repository, "main");
         const plan = await prepareCommit(repo.client, repository, tree, [image]);
-        expect(plan.documents[0]).toMatchObject({ path: "assets/logo.png", kind: "A", textAfter: null, canvasAfter: null, blocked: null });
+        expect(plan.documents[0]).toMatchObject({
+            path: "assets/logo.png",
+            kind: "A",
+            textAfter: null,
+            canvasAfter: null,
+            image: { mimeType: "image/png", data: pixel },
+            addedImages: [],
+            blocked: null,
+        });
 
         await commitDocuments(repo.client, repository, "main", plan.documents, new Set(), { headline: "Add logo", body: "" });
         expect(repo.commits[0].additions.map((file) => file.path)).toEqual(["assets/logo.png"]);

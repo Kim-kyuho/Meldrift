@@ -60,10 +60,10 @@ Open the **`...`** menu and choose **Connections** to work with Markdown files s
 | Connection | What you can do | How changes are saved |
 | --- | --- | --- |
 | **Google Drive** | Create, open, rename, and edit Markdown documents in your Drive, and move documents to Drive Trash | Choose **Save to Google Drive** in the **`...`** menu or press `Ctrl`/`⌘` + `S` |
-| **GitHub** | Browse repository files, open any `.md` file as a board, create, rename, or delete Markdown files, and switch or create branches | Review the diff and **Commit**. Until then, changes stay in this browser |
+| **GitHub** | Open Markdown as a board, create or upload Markdown and text files, preview or upload images, and switch or create branches | Review file changes and **Commit**. Until then, changes stay in this browser |
 
 - **Google Drive** asks only for the `drive.file` permission, so Meldrift can reach only the files it creates or that you open with it. Images are saved in a `screenshot` folder next to the document.
-- **GitHub** works on repositories where the Meldrift GitHub App is installed. Sections you did not edit keep their original text. Board layouts are committed to `meldrift/canvases/` and images to `screenshot/`. When you commit, images you removed from the board are listed for deletion from `screenshot/`.
+- **GitHub** works on repositories where the Meldrift GitHub App is installed. Sections you did not edit keep their original text. Board layouts are committed to `meldrift/canvases/` and new board images to `screenshot/`. Files added with **Upload files** go into the selected folder instead. When you commit, board images eligible for removal from `screenshot/` appear in the change list.
 
 ## Meldrift-code <span class="help-beta-label">beta</span>
 
