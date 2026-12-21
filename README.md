@@ -36,7 +36,9 @@ Ideas do not always begin in a clear order. Meldrift allows memos, images, table
 
 ## Optional Add-on (GitHub)
 
-- [New] **Meldrift-code (beta)**: An optional, experimental add-on available only inside the GitHub connection. Open a supported source file (TypeScript, JavaScript, Java, C#, or Python) from a connected repository to inspect its calls, references, and imports on a canvas alongside the code, and make edits and commits when needed. Local boards, Google Drive documents, and the core Markdown workflow are unaffected, and code canvas layouts stay in your browser rather than the repository.
+- \[New\] **Meldrift-code (beta)**: An optional, experimental add-on available only inside the GitHub connection. Open a supported source file (TypeScript, JavaScript, Java, C#, or Python) from a connected repository to inspect its calls, references, and imports on a canvas alongside the code, and make edits and commits when needed. Local boards, Google Drive documents, and the core Markdown workflow are unaffected, and code canvas layouts stay in your browser rather than the repository.
+
+![스크린샷 2026-12-20 23.37.05.png](screenshot/image-e7611ef0-7b63-4548-a6d4-fb9548f3ff17.jpg)
 
 ## Structure
 

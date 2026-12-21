@@ -1,0 +1,132 @@
+{
+  "format": "meldrift-canvas",
+  "version": 1,
+  "markdownSha": "501fb29e1e4afb2d35ad5e5d73b8cf9617c96ddc",
+  "imageLinks": {
+    "1d76c464-45df-4d71-bb45-9e7454de66c9": "screenshot/ReadMe.png",
+    "e7611ef0-7b63-4548-a6d4-fb9548f3ff17": "screenshot/image-e7611ef0-7b63-4548-a6d4-fb9548f3ff17.jpg"
+  },
+  "snapshot": {
+    "board": {
+      "boardId": 1,
+      "height": 8640,
+      "title": "README.md",
+      "width": 15360
+    },
+    "images": [
+      {
+        "assetId": "1d76c464-45df-4d71-bb45-9e7454de66c9",
+        "boardId": 1,
+        "data": null,
+        "height": 209,
+        "imageId": 1,
+        "label": "Meldrift screenshot1",
+        "mimeType": "image/png",
+        "syncId": "6429b315-45cb-40fe-a254-591f03bedc76",
+        "url": "",
+        "width": 400,
+        "x": 965,
+        "y": 951,
+        "z": 3
+      },
+      {
+        "assetId": "e7611ef0-7b63-4548-a6d4-fb9548f3ff17",
+        "boardId": 1,
+        "data": null,
+        "height": 508,
+        "imageId": 2,
+        "label": "스크린샷 2026-12-20 23.37.05.png",
+        "mimeType": "image/jpeg",
+        "syncId": "62584d5e-1c3e-4c81-9119-74e369bfe77f",
+        "url": "",
+        "width": 907,
+        "x": 1852,
+        "y": 2862,
+        "z": 8
+      }
+    ],
+    "memos": [
+      {
+        "boardId": 1,
+        "color": "#fffadc",
+        "content": "<h1 id=\"meldrift-beta-40\">Meldrift Beta 4.0</h1><p>Meldrift is a personal project for organizing ideas on a visual board and compiling them into Markdown documents.</p>",
+        "height": 204,
+        "id": 1,
+        "sortOrder": 1,
+        "syncId": "4f09c313-ee36-4de4-9b8f-8ee9fbaecc50",
+        "width": 400,
+        "x": 400,
+        "y": 400,
+        "z": 1
+      },
+      {
+        "boardId": 1,
+        "color": "#fffadc",
+        "content": "<h2 id=\"concept\">Concept</h2><p>Ideas do not always begin in a clear order. Meldrift allows memos, images, tables, diagrams, and drawings to be placed freely before their contents are organized into a Markdown document.</p>",
+        "height": 252,
+        "id": 2,
+        "sortOrder": 2,
+        "syncId": "6af41b23-b66c-40a9-8401-72b5540d4430",
+        "width": 400,
+        "x": 541,
+        "y": 951,
+        "z": 2
+      },
+      {
+        "boardId": 1,
+        "color": "#fffadc",
+        "content": "<h2 id=\"features\">Features</h2><ul><li><strong>Google Drive Integration</strong>: Open Markdown files from your own Google Drive as canvases and save them back, from the Free board menu or the Plus board list. Meldrift requests only the <code>drive.file</code> permission, keeps each document&#39;s images in an <code>image</code> folder beside it, saves only when you choose to, preserves unsaved changes as local drafts, detects changes made elsewhere in Drive, and can reconnect automatically.</li><li><strong>Live Collaboration Board</strong>: Collaborate in real time with live presence, cursors, card locks, and drag previews over peer-to-peer WebRTC — available in both Free (invite link, host approval, up to 8 participants) and Plus (shared collaborative boards with automatic host election).</li><li><strong>Markdown Import</strong>: Import <code>.md</code> / <code>.markdown</code> files directly from the unified Import menu, automatically splitting <code>#</code>–<code>######</code> headings into memo cards and extracting tables and Mermaid diagrams into corner-linked Table and Mermaid cards. Sections are placed freely, each one near the previous section, and Table cards are sized so every column and row is visible.</li><li>Create and manage multiple boards in Plus, or use a single local board in Free.</li><li>Write rich text memo cards.</li><li>Write memos with the Meldrift Markdown Engine, which replaces TipTap and turns Markdown syntax into formatting as you type.</li><li>Edit tables with the Meldrift Table Engine, which replaces TanStack Table.</li><li>Add image, Mermaid, and table cards.</li><li>Drag and drop images onto the board while preserving transparent backgrounds.</li><li>Choose Mermaid diagram types and edit them with contextual code completion, existing-node suggestions, and a hand-drawn rendering option.</li><li>Edit table cells, manage rows and columns, and resize cards while keeping each row&#39;s minimum height.</li><li>Move, resize, and change the layer order of cards.</li><li>Select multiple cards to move or delete them together.</li><li>Draw with a mouse, touch input, or Apple Pencil.</li><li>Search memos and navigate through them in order.</li><li>Reorder memos by dragging, which sets both the navigation sequence and the Markdown output order.</li><li>Zoom and pan across the board.</li><li>Pinch to zoom on touch devices and trackpads, and pan with a two-finger trackpad swipe or the mouse wheel.</li><li>Undo and redo card and drawing changes, including Import and Reset, from the bottom-center toolbar.</li><li>Use keyboard shortcuts to switch modes and create cards.</li><li>Compile board contents into Markdown and download the result.</li><li>Export SQLite save files containing the complete board and image data, and import either SQLite save files or Markdown documents from the unified Import menu.</li><li>Use an AI assistant to create, edit, delete, and arrange cards after reviewing its proposed changes.</li></ul>",
+        "height": 1200,
+        "id": 3,
+        "sortOrder": 3,
+        "syncId": "1cbcf12a-2421-491f-9c77-2cdadda991ca",
+        "width": 400,
+        "x": 602,
+        "y": 1535,
+        "z": 4
+      },
+      {
+        "boardId": 1,
+        "color": "#fffadc",
+        "content": "<h2 id=\"optional-add-on-github\">Optional Add-on (GitHub)</h2><ul><li>[New] <strong>Meldrift-code (beta)</strong>: An optional, experimental add-on available only inside the GitHub connection. Open a supported source file (TypeScript, JavaScript, Java, C#, or Python) from a connected repository to inspect its calls, references, and imports on a canvas alongside the code, and make edits and commits when needed. Local boards, Google Drive documents, and the core Markdown workflow are unaffected, and code canvas layouts stay in your browser rather than the repository.</li></ul>",
+        "height": 448,
+        "id": 4,
+        "sortOrder": 4,
+        "syncId": "d05633b7-8a46-4748-99a5-f8b6e6a20c88",
+        "width": 400,
+        "x": 1390,
+        "y": 2433,
+        "z": 5
+      },
+      {
+        "boardId": 1,
+        "color": "#fffadc",
+        "content": "<h2 id=\"structure\">Structure</h2><p>Meldrift is an npm workspace monorepo.</p><ul><li><code>apps/free</code>: browser-storage edition served from <code>/</code></li><li><code>apps/plus</code>: local-first edition with authentication and server synchronization, served from <code>/plus</code></li><li><code>packages/core</code>: framework-free rules and schemas shared by both editions</li><li><code>packages/ui</code>: React components and hooks shared by both editions</li><li><code>packages/board-data</code>: board data, browser SQLite and IndexedDB storage, image processing, change tracking, remote patching, and Markdown compilation &amp; import</li><li><code>packages/ai</code>: the assistant body shared by both editions</li><li><code>packages/drive-auth</code>: server-side Google Drive OAuth, token refresh, and encrypted session cookies shared by both editions</li></ul><p>Both editions use the same board editor and local storage flow. Free keeps its board in browser storage without requiring an account. Plus adds board management, role-based permissions, and Neon-based authentication, then synchronizes changed fields, board previews, and new image assets after local saves. Both editions also support peer-to-peer WebRTC live collaboration and can open and save Markdown documents in Google Drive.</p><p>Undo/Redo history is kept in memory for the latest 50 operations and resets when the page is reloaded. Plus file export requires login, while Import and Reset also require editing permission.</p><p>The <a href=\"docs/README.md\">design documents</a> describe the shared editor, storage, and edition-specific behavior.</p>",
+        "height": 1200,
+        "id": 5,
+        "sortOrder": 5,
+        "syncId": "1cd08ce1-96ca-432b-b007-0ef385e4323f",
+        "width": 400,
+        "x": 2115,
+        "y": 1253,
+        "z": 6
+      },
+      {
+        "boardId": 1,
+        "color": "#fffadc",
+        "content": "<h2 id=\"development\">Development</h2><p>Meldrift is currently under development.</p>",
+        "height": 200,
+        "id": 6,
+        "sortOrder": 6,
+        "syncId": "451700c6-2ab4-4699-8999-6347e410abf3",
+        "width": 400,
+        "x": 2919,
+        "y": 515,
+        "z": 7
+      }
+    ],
+    "mermaids": [],
+    "strokes": [],
+    "tables": []
+  }
+}
