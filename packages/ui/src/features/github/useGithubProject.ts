@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import type { BoardSnapshot } from "@meldrift/board-data/board-state";
-import { maxStoredImageBytes } from "@meldrift/board-data/image-file";
+import { maxStoredImageBytes, type SupportedImageMimeType } from "@meldrift/board-data/image-file";
 import { findFileLanguage, type FocusRequest } from "@meldrift/code-engine";
 import type { BoardWorkspaceState } from "../board/BoardWorkspace";
 import {
@@ -31,19 +31,24 @@ import {
     type CommitResult,
     type RemovedImage,
 } from "./github-commit";
-import { isCodePath } from "./github-paths";
+import { imageMimeTypeFor, isCodePath, isMarkdownPath } from "./github-paths";
 import {
-    createdChange,
+    createdCodeChange,
+    createdMarkdownChange,
     findTreeEntries,
     loadRepositoryTree,
     loadTreeDirectory,
-    newMarkdownPath,
+    newFilePath,
     openGithubDocument,
+    openGithubImage,
     readBlob,
     renamedCodePath,
     renamedMarkdownPath,
+    uploadedMarkdownChange,
+    uploadPath,
     type GithubRepositoryTree,
 } from "./github-project";
+import { prepareGithubUpload } from "./github-upload";
 import { disconnectGithubSession, resumeGithubClient, startGithubSession } from "./github-session";
 
 type Session = { user: GithubUser; client: GithubClient };
@@ -67,7 +72,13 @@ type CodeActive = {
     files: GithubCodeFiles;
     focus: FocusRequest | null;
 };
-type Active = MarkdownActive | CodeActive;
+type ImageActive = {
+    kind: "image";
+    path: string;
+    mimeType: SupportedImageMimeType;
+    data: Uint8Array;
+};
+type Active = MarkdownActive | CodeActive | ImageActive;
 type StoredLocation = { account: number; repository: number; branch: string };
 
 const locationStorageKey = "meldrift:github-location";
@@ -143,7 +154,7 @@ export function useGithubProject(sessionEndpoint?: string) {
     const activeText = active?.kind === "code" ? (codeText?.path === active.path ? codeText.text : active.initial) : undefined;
     const dirty = active?.kind === "code"
         ? activeText !== active.checkpoint
-        : Boolean(active && snapshot && (!active.checkpoint || !sameSnapshot(snapshot, active.checkpoint)));
+        : Boolean(active?.kind === "markdown" && snapshot && (!active.checkpoint || !sameSnapshot(snapshot, active.checkpoint)));
     const blocked = workspace?.blocked ?? false;
     const branchKey: GithubBranchKey | null = session && location
         ? { account: String(session.user.id), repository: String(location.repository.id), branch: location.branch }
@@ -155,7 +166,7 @@ export function useGithubProject(sessionEndpoint?: string) {
 
     function markdownChangeFor(path: string) {
         const change = changeFor(path);
-        return change?.kind === "code" ? undefined : change;
+        return change?.kind === "code" || change?.kind === "image" ? undefined : change;
     }
 
     function codeChangeFor(path: string) {
@@ -209,7 +220,7 @@ export function useGithubProject(sessionEndpoint?: string) {
             await preserveCode(branchKey, active);
             return;
         }
-        if (!snapshot || !dirty) {
+        if (active.kind === "image" || !snapshot || !dirty) {
             return;
         }
         const existing = markdownChangeFor(active.path);
@@ -219,6 +230,7 @@ export function useGithubProject(sessionEndpoint?: string) {
             deleted: false,
             snapshot,
             incompleteImport: existing?.incompleteImport ?? active.incompleteImport,
+            uploaded: existing?.uploaded,
             updatedAt: Date.now(),
         };
         await storeChange(branchKey, change);
@@ -607,7 +619,19 @@ export function useGithubProject(sessionEndpoint?: string) {
         indexCode(files, path, records);
     }
 
+    // 저장소의 이미지는 보기만 한다. 올린 이미지는 로컬 기록에서 연다.
+    async function openImagePath(context: BranchContext, path: string) {
+        const { client, repository, tree: current, changes: records } = context;
+        const local = records.find((change) => change.path === path);
+        const opened = local?.kind === "image" ? local : await openGithubImage(client, repository, current, path);
+        activate({ kind: "image", path, mimeType: opened.mimeType, data: opened.data });
+    }
+
     async function openPath(context: BranchContext, path: string, focus: FocusRequest | null = null) {
+        if (imageMimeTypeFor(path)) {
+            await openImagePath(context, path);
+            return;
+        }
         if (isCodePath(path)) {
             await openCodePath(context, path, focus);
             return;
@@ -615,7 +639,7 @@ export function useGithubProject(sessionEndpoint?: string) {
 
         const { client, repository, tree: current, changes: records } = context;
         const local = records.find((change) => change.path === path);
-        if (local && local.kind !== "code" && !local.deleted && local.snapshot) {
+        if (local && local.kind !== "code" && local.kind !== "image" && !local.deleted && local.snapshot) {
             activate({
                 kind: "markdown",
                 path,
@@ -659,15 +683,87 @@ export function useGithubProject(sessionEndpoint?: string) {
         });
     }
 
-    function createMarkdown(directory: string, name: string) {
+    // 방금 만든 기록을 연다. 원격과 견줄 것이 없으므로 기록 그대로 보여 준다.
+    function showCreated(context: BranchContext, change: GithubChange) {
+        if (change.kind === "image") {
+            activate({ kind: "image", path: change.path, mimeType: change.mimeType, data: change.data });
+            return;
+        }
+        if (change.kind === "code") {
+            const files = codeFilesFor(context);
+            const text = change.text ?? "";
+            files.write(change.path, text);
+            activate({ kind: "code", path: change.path, origin: change.origin, initial: text, checkpoint: text, files, focus: null });
+            indexCode(files, change.path, context.changes);
+            return;
+        }
+        activate({
+            kind: "markdown",
+            path: change.path,
+            origin: change.origin,
+            incompleteImport: change.incompleteImport,
+            initial: change.snapshot!,
+            checkpoint: change.snapshot,
+        });
+        if (change.incompleteImport) {
+            setNotice("Some Markdown could not be imported. This document cannot be committed.");
+        }
+    }
+
+    /** 이름이 .md면 md 문서를, 아니면 빈 코드 파일을 만든다. */
+    function createFile(directory: string, name: string) {
         return run(async () => {
             await keepDraft();
-            const { tree: current, key } = requireBranch();
-            const path = newMarkdownPath(directory, name, current.entries.keys(), changes);
+            const context = requireBranch();
+            const { tree: current, key } = context;
+            const path = newFilePath(directory, name, current.entries.keys(), changes);
             const deleted = changes.find((change) => change.deleted && change.path === path);
-            const change = createdChange(path, deleted);
+            const change = isMarkdownPath(path) ? createdMarkdownChange(path, deleted) : createdCodeChange(path, deleted);
             await storeChange(key, change);
-            activate({ kind: "markdown", path, origin: change.origin, incompleteImport: false, initial: change.snapshot!, checkpoint: change.snapshot });
+            showCreated({ ...context, changes: [...changes.filter((item) => item.path !== path), change] }, change);
+        });
+    }
+
+    async function uploadedChange(context: BranchContext, directory: string, file: File, records: GithubChange[]): Promise<GithubChange> {
+        const { client, repository, tree: current } = context;
+        // 줄이기 전에 이름과 자리를 확인한다. 줄이면서 확장자가 바뀌면 바뀐 이름으로 다시 확인한다.
+        uploadPath(directory, file.name, current.entries.keys(), records);
+        const prepared = await prepareGithubUpload(file);
+        const path = uploadPath(directory, prepared.name, current.entries.keys(), records);
+        if (prepared.kind === "markdown") {
+            return uploadedMarkdownChange(client, repository, current, path, prepared.text);
+        }
+        if (prepared.kind === "code") {
+            return { kind: "code", path, origin: null, deleted: false, text: prepared.text, updatedAt: Date.now() };
+        }
+        return { kind: "image", path, origin: null, deleted: false, data: prepared.data, mimeType: prepared.mimeType, updatedAt: Date.now() };
+    }
+
+    /** 고른 폴더에 파일을 올린다. 하나라도 올릴 수 없으면 아무것도 기록하지 않는다. */
+    function uploadFiles(directory: string, files: File[]) {
+        return run(async () => {
+            await keepDraft();
+            const context = requireBranch();
+            const uploaded: GithubChange[] = [];
+            for (const file of files) {
+                try {
+                    uploaded.push(await uploadedChange(context, directory, file, [...changes, ...uploaded]));
+                } catch (cause) {
+                    throw cause instanceof Error && !(cause instanceof GithubError) ? new Error(`${file.name}: ${cause.message}`) : cause;
+                }
+            }
+
+            for (const change of uploaded) {
+                await storeChange(context.key, change);
+                if (change.kind === "code" && change.text !== null) {
+                    codeFiles.current?.write(change.path, change.text);
+                }
+            }
+            if (uploaded.length === 1) {
+                showCreated({ ...context, changes: [...changes, ...uploaded] }, uploaded[0]);
+            } else if (uploaded.length > 1) {
+                setNotice(`Uploaded ${uploaded.length} files`);
+            }
         });
     }
 
@@ -688,6 +784,13 @@ export function useGithubProject(sessionEndpoint?: string) {
     // 삭제나 이름 바꾸기만 해도 diff와 이미지 삭제 후보를 계산하도록 원격 원문을 받아 기록을 만든다.
     // 열린 문서는 아직 상태에 반영되지 않았을 수 있는 최신 보드를 쓴다.
     async function recordFor(path: string): Promise<GithubChange> {
+        if (imageMimeTypeFor(path)) {
+            const local = changeFor(path);
+            if (local?.kind !== "image") {
+                throw new Error("Images on GitHub can only be viewed.");
+            }
+            return local;
+        }
         if (isCodePath(path)) {
             return codeRecordFor(path);
         }
@@ -738,6 +841,9 @@ export function useGithubProject(sessionEndpoint?: string) {
             await keepDraft();
             const { tree: current, key } = requireBranch();
             const change = await recordFor(path);
+            if (change.kind === "image") {
+                throw new Error("An uploaded image cannot be renamed. Delete it and upload it again.");
+            }
             const nextPath = change.kind === "code"
                 ? renamedCodePath(change, name, current.entries.keys(), changes)
                 : renamedMarkdownPath(change, name, current.entries.keys(), changes);
@@ -887,7 +993,8 @@ export function useGithubProject(sessionEndpoint?: string) {
         refresh,
         expandFolder,
         openDocument,
-        createMarkdown,
+        createFile,
+        uploadFiles,
         deleteFile,
         renameFile,
         discardChange,

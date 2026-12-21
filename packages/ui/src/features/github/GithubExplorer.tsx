@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useEffectEvent, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import {
-    ArrowLeft, CloudOff, FilePlus2, Folder, GitCommitHorizontal, PanelLeftClose, Pencil, RefreshCw, Trash2, Undo2,
+    ArrowLeft, CloudOff, FilePlus2, FileUp, Folder, GitCommitHorizontal, PanelLeftClose, Pencil, RefreshCw, Trash2, Undo2,
 } from "lucide-react";
 import ExplorerDialog from "../explorer/ExplorerDialog";
 import ExplorerTree, { type ExplorerTreeEntry } from "../explorer/ExplorerTree";
@@ -11,11 +11,12 @@ import { explorerActionTone as tone, explorerIconButton } from "../explorer/expl
 import type { GithubTreeEntry } from "./github-api";
 import { changeKind, type GithubChange } from "./github-changes";
 import type { CommitConflict, CommitPlan } from "./github-commit";
-import { baseName, directoryOf, isCodePath, isInternalPath, isMarkdownPath } from "./github-paths";
+import { baseName, directoryOf, imageMimeTypeFor, isCodePath, isInternalPath, isMarkdownPath } from "./github-paths";
 import type { GithubRepositoryTree } from "./github-project";
 import GithubBranchMenu from "./GithubBranchMenu";
 import GithubCodeWorkspace from "./GithubCodeWorkspace";
 import GithubCommitDialog, { type CommitSelection } from "./GithubCommitDialog";
+import GithubImageView from "./GithubImageView";
 import { useGithubProject } from "./useGithubProject";
 
 type GithubExplorerProps = {
@@ -29,7 +30,7 @@ type GithubExplorerProps = {
 type GithubTreeFile = { path: string; change: GithubChange | null };
 type TreeEntry = ExplorerTreeEntry<GithubTreeFile>;
 type PathAction = "rename" | "delete" | "discard";
-type Prompt = { action: "markdown" | "branch" } | { action: PathAction; path: string };
+type Prompt = { action: "file" | "branch" } | { action: PathAction; path: string };
 
 const button = "inline-flex min-h-8 items-center justify-center gap-1.5 rounded-md border border-neutral-300 bg-white px-2.5 text-sm font-medium hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-40";
 const connectButton = "inline-flex min-h-8 items-center justify-center gap-1.5 rounded-md border border-sky-200 bg-sky-50 px-2.5 text-sm font-semibold text-sky-800 hover:bg-sky-100 disabled:cursor-not-allowed disabled:opacity-40";
@@ -40,7 +41,7 @@ const fullSidebar = "flex h-full w-full shrink-0 flex-col border-r border-neutra
 const floatingMessageMs = 3500;
 const floatingMessage = "pointer-events-none absolute left-1/2 top-20 z-20 max-w-[calc(100%-2rem)] -translate-x-1/2 wrap-break-word rounded-md border border-neutral-200 bg-white px-3 py-2 text-sm shadow-sm";
 const prompts: Record<Prompt["action"], string> = {
-    markdown: "New Markdown",
+    file: "New file",
     branch: "New branch",
     rename: "Rename",
     delete: "Delete",
@@ -61,16 +62,27 @@ function compareEntries(entries: Map<string, TreeEntry>) {
     };
 }
 
+// 바이너리 가운데 열 수 있는 것은 이미지뿐이다(보기만).
+function documentKindOf(path: string) {
+    if (isMarkdownPath(path)) {
+        return "markdown";
+    }
+    if (imageMimeTypeFor(path)) {
+        return "image";
+    }
+    return isCodePath(path) ? "code" : null;
+}
+
 function fileEntry(path: string, remote: GithubTreeEntry | null, change: GithubChange | null): TreeEntry {
     const kind = change ? changeKind(change) : undefined;
     const title = kind === "R" && change?.origin ? `${path} (renamed from ${change.origin.path})` : kind ? `${path} (${statusTitles[kind]})` : path;
     const status = { badge: kind, deleted: kind === "D", muted: isInternalPath(path), title };
     const regularFile = !remote || (remote.type === "blob" && remote.mode !== "120000");
-    const code = isCodePath(path);
-    if (!(isMarkdownPath(path) || code) || isInternalPath(path) || !regularFile) {
+    const documentKind = documentKindOf(path);
+    if (!documentKind || isInternalPath(path) || !regularFile) {
         return { name: baseName(path), path, kind: "file", status };
     }
-    return { name: baseName(path), path, kind: code ? "code" : "markdown", file: { path, change }, status };
+    return { name: baseName(path), path, kind: documentKind, file: { path, change }, status };
 }
 
 /** 원격 트리에 로컬 변경 기록을 겹친다. 이름을 바꾼 파일은 원래 자리에서 빼고, 삭제한 파일은 취소선으로 남긴다. */
@@ -146,6 +158,7 @@ export default function GithubExplorer({ homeHref, sessionEndpoint, appSlug, cod
     const [moveChanges, setMoveChanges] = useState(true);
     const [plan, setPlan] = useState<CommitPlan | null>(null);
     const [conflicts, setConflicts] = useState<CommitConflict[] | null>(null);
+    const uploadInput = useRef<HTMLInputElement>(null);
     const project = useGithubProject(sessionEndpoint);
     const active = project.active;
     const repository = project.location?.repository ?? null;
@@ -161,10 +174,16 @@ export default function GithubExplorer({ homeHref, sessionEndpoint, appSlug, cod
     }
 
     const selectedEntry = tree.entries.get(selectedPath);
-    const selectedFile = selectedEntry?.kind === "markdown" || selectedEntry?.kind === "code" ? selectedEntry : undefined;
+    const selectedFile = selectedEntry?.kind === "markdown" || selectedEntry?.kind === "code" || selectedEntry?.kind === "image"
+        ? selectedEntry
+        : undefined;
     const selectedChange = selectedFile?.file.change ?? null;
     const selectedKind = selectedChange ? changeKind(selectedChange) : null;
+    // 저장소의 이미지는 보기만 하고, 올린 이미지는 지우기만 한다.
+    const selectedImage = selectedFile?.kind === "image";
+    const fileActions = Boolean(selectedFile) && (!selectedImage || Boolean(selectedChange));
     const folder = selectedEntry?.kind === "directory" ? selectedPath : directoryOf(selectedPath);
+    const targetFolder = isInternalPath(folder) ? "" : folder;
     const connected = Boolean(project.session) && !project.expired;
     const locked = project.busy || Boolean(prompt) || Boolean(plan);
     const actionsBlocked = locked || project.blocked || project.expired;
@@ -194,7 +213,7 @@ export default function GithubExplorer({ homeHref, sessionEndpoint, appSlug, cod
         setSelectedPath(path);
     }
 
-    function selectFile(entry: Extract<TreeEntry, { kind: "markdown" | "code" }>) {
+    function selectFile(entry: Extract<TreeEntry, { kind: "markdown" | "code" | "image" }>) {
         setSelectedPath(entry.path);
         if (!entry.status?.deleted) {
             void project.openDocument(entry.path);
@@ -208,8 +227,8 @@ export default function GithubExplorer({ homeHref, sessionEndpoint, appSlug, cod
         }
 
         let done: boolean;
-        if (action === "markdown") {
-            done = await project.createMarkdown(isInternalPath(folder) ? "" : folder, name);
+        if (action === "file") {
+            done = await project.createFile(targetFolder, name);
         } else if (action === "branch") {
             done = await project.createBranch(name, moveChanges);
         } else if (action === "rename") {
@@ -222,6 +241,15 @@ export default function GithubExplorer({ homeHref, sessionEndpoint, appSlug, cod
         if (done) {
             setPrompt(null);
         }
+    }
+
+    async function handleUpload(event: ChangeEvent<HTMLInputElement>) {
+        const files = Array.from(event.target.files ?? []);
+        event.target.value = "";
+        if (!files.length || actionsBlocked) {
+            return;
+        }
+        await project.uploadFiles(targetFolder, files);
     }
 
     async function openCommit() {
@@ -258,7 +286,7 @@ export default function GithubExplorer({ homeHref, sessionEndpoint, appSlug, cod
         }
     }
 
-    const namePrompt = action === "markdown" || action === "branch" || action === "rename";
+    const namePrompt = action === "file" || action === "branch" || action === "rename";
     const connectLabel = project.expired ? "Reconnect GitHub" : "Connect GitHub";
     const changeCount = project.changes.length;
     const codeIndex = project.codeIndex;
@@ -268,7 +296,8 @@ export default function GithubExplorer({ homeHref, sessionEndpoint, appSlug, cod
             || (codeIndex ? `Reading code files for imports ${codeIndex.loaded}/${codeIndex.total}` : "")
             || (changeCount ? `${changeCount} uncommitted change${changeCount === 1 ? "" : "s"}` : "");
     const folderActions = [
-        ["New Markdown", FilePlus2, () => show({ action: "markdown" }), tone.emerald],
+        ["New file", FilePlus2, () => show({ action: "file" }), tone.emerald],
+        ["Upload files", FileUp, () => uploadInput.current?.click(), tone.sky],
         ["Refresh files", RefreshCw, project.refresh, tone.sky],
         ["Disconnect GitHub", CloudOff, project.disconnect, tone.rose],
     ] as const;
@@ -347,6 +376,16 @@ export default function GithubExplorer({ homeHref, sessionEndpoint, appSlug, cod
                                 onOpen={selectFile}
                                 renderToolbar={() => (
                                     <div className="flex items-center gap-0.5 border-b border-neutral-200 p-2">
+                                        <input
+                                            ref={uploadInput}
+                                            type="file"
+                                            multiple
+                                            aria-label="Files to upload"
+                                            className="hidden"
+                                            onChange={(event) => {
+                                                void handleUpload(event);
+                                            }}
+                                        />
                                         <button
                                             type="button"
                                             className={`${smallIconButton} ${tone.sky}`}
@@ -388,20 +427,22 @@ export default function GithubExplorer({ homeHref, sessionEndpoint, appSlug, cod
                         )}
                     </>
                 )}
-                {connected && selectedFile && (
+                {connected && selectedFile && fileActions && (
                     <div className="flex flex-wrap items-center gap-1 border-t border-neutral-200 p-3">
                         {selectedKind !== "D" && (
                             <>
-                                <button
-                                    type="button"
-                                    className={`${explorerIconButton} ${tone.indigo}`}
-                                    aria-label={prompts.rename}
-                                    title={`Rename ${selectedFile.name}`}
-                                    disabled={actionsBlocked}
-                                    onClick={() => show({ action: "rename", path: selectedFile.path }, selectedFile.name)}
-                                >
-                                    <Pencil className="size-4" aria-hidden="true" />
-                                </button>
+                                {!selectedImage && (
+                                    <button
+                                        type="button"
+                                        className={`${explorerIconButton} ${tone.indigo}`}
+                                        aria-label={prompts.rename}
+                                        title={`Rename ${selectedFile.name}`}
+                                        disabled={actionsBlocked}
+                                        onClick={() => show({ action: "rename", path: selectedFile.path }, selectedFile.name)}
+                                    >
+                                        <Pencil className="size-4" aria-hidden="true" />
+                                    </button>
+                                )}
                                 <button
                                     type="button"
                                     className={`${explorerIconButton} ${tone.rose}`}
@@ -472,6 +513,16 @@ export default function GithubExplorer({ homeHref, sessionEndpoint, appSlug, cod
                         void project.openDocument(path, focus);
                     }}
                     onMessage={project.showNotice}
+                />
+            ) : active?.kind === "image" ? (
+                <GithubImageView
+                    key={active.path}
+                    path={active.path}
+                    mimeType={active.mimeType}
+                    data={active.data}
+                    locked={locked}
+                    sidebarHidden={hideSidebar}
+                    onShowSidebar={() => setSidebarOpen(true)}
                 />
             ) : (
                 <ExplorerWorkspace
@@ -550,7 +601,7 @@ export default function GithubExplorer({ homeHref, sessionEndpoint, appSlug, cod
                                 className={`${button} ${action === "delete" || action === "discard" ? tone.rose : tone.sky}`}
                                 disabled={project.busy || (namePrompt && !name.trim())}
                             >
-                                {action === "markdown" || action === "branch" ? "Create" : prompts[action]}
+                                {action === "file" || action === "branch" ? "Create" : prompts[action]}
                             </button>
                         </div>
                     </form>

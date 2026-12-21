@@ -10,7 +10,13 @@ import {
     type GithubRepository,
 } from "./github-api";
 import {
-    changeKind, readCachedBlob, type GithubChange, type GithubChangeKind, type GithubCodeChange, type GithubMarkdownChange,
+    changeKind,
+    readCachedBlob,
+    type GithubChange,
+    type GithubChangeKind,
+    type GithubCodeChange,
+    type GithubImageChange,
+    type GithubMarkdownChange,
 } from "./github-changes";
 import { decodeMarkdown, maxCanvasFileBytes, readBlob, readTreeEntries, type GithubRepositoryTree } from "./github-project";
 import {
@@ -24,7 +30,7 @@ export type CommitImage = { path: string; mimeType: string; data: Uint8Array };
 
 export type RemovedImage = { path: string; sha: string; mimeType: string; checked: boolean };
 
-/** 커밋할 문서. md는 원문과 배치 파일을, 코드 파일은 원문만 바꾼다(canvas 항목은 null). */
+/** 커밋할 문서. md는 원문과 배치 파일을, 코드 파일은 원문만 바꾼다(canvas 항목은 null). 올린 이미지는 addedImages에 그 이미지만 둔다. */
 export type CommitDocument = {
     path: string;
     kind: GithubChangeKind;
@@ -65,8 +71,12 @@ type RenderedDocument = {
 const encoder = new TextEncoder();
 const lfsImagePattern = /\.(png|jpe?g|webp)\b|\*\s/i;
 
-/** 현재 보드로 md와 배치 파일을 만든다. 저장소에서 온 이미지는 원래 링크를 쓰고, 새 이미지는 screenshot/에 올린다. */
+/**
+ * 현재 보드로 md와 배치 파일을 만든다. 저장소에서 온 이미지는 원래 링크를 쓰고, 새 이미지는 screenshot/에 올린다.
+ * 원격 원문이 없는 올린 md는 올린 원문을 기준으로 삼는다.
+ */
 async function renderDocument(change: GithubMarkdownChange, snapshot: BoardSnapshot): Promise<RenderedDocument> {
+    const base = change.origin ?? change.uploaded;
     const imageLinks: Record<string, string> = {};
     const imagePaths = new Map<string, string>();
     const addedImages = new Map<string, CommitImage>();
@@ -77,7 +87,7 @@ async function renderDocument(change: GithubMarkdownChange, snapshot: BoardSnaps
             continue;
         }
 
-        let target = change.origin?.imageLinks[image.assetId];
+        let target = base?.imageLinks[image.assetId];
         if (!target) {
             const path = screenshotPathFor(image.assetId, image.mimeType);
             target = relativeLink(change.path, path);
@@ -92,7 +102,7 @@ async function renderDocument(change: GithubMarkdownChange, snapshot: BoardSnaps
     }
 
     const { sections } = buildBoardDocumentSections(snapshot);
-    const markdown = renderBoardMarkdownWithSource(sections, change.origin?.source ?? readMarkdownSource(""), imagePaths);
+    const markdown = renderBoardMarkdownWithSource(sections, base?.source ?? readMarkdownSource(""), imagePaths);
     const markdownBytes = encoder.encode(markdown);
     if (markdownBytes.byteLength > maxMarkdownImportBytes) {
         throw new Error(`${change.path} is larger than 2 MiB.`);
@@ -165,6 +175,24 @@ function planCodeDocument(change: GithubCodeChange): CommitDocument | null {
     };
 }
 
+// 올린 이미지는 문서 없이 이미지 파일 하나만 더한다.
+function planImageDocument(change: GithubImageChange, lfsImages: boolean): CommitDocument {
+    return {
+        path: change.path,
+        kind: "A",
+        origin: null,
+        textBefore: "",
+        textAfter: null,
+        textChanged: false,
+        canvasBefore: null,
+        canvasAfter: null,
+        canvasChanged: false,
+        addedImages: [{ path: change.path, mimeType: change.mimeType, data: change.data }],
+        removedImages: [],
+        blocked: lfsImages ? "This repository stores images with Git LFS. Images cannot be uploaded." : null,
+    };
+}
+
 async function planDocument(
     client: GithubClient,
     repository: GithubRepository,
@@ -174,6 +202,9 @@ async function planDocument(
 ): Promise<CommitDocument | null> {
     if (change.kind === "code") {
         return planCodeDocument(change);
+    }
+    if (change.kind === "image") {
+        return planImageDocument(change, lfsImages);
     }
 
     const kind = changeKind(change);

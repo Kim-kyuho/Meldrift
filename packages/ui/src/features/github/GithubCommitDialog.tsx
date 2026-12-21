@@ -39,7 +39,15 @@ function formatBytes(bytes: number) {
     return bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
 
+// 올린 이미지 문서는 자기 경로의 이미지 하나만 더한다.
+function uploadedImageOf(document: CommitDocument) {
+    return document.addedImages.find((image) => image.path === document.path);
+}
+
 function documentSummary(document: CommitDocument) {
+    if (uploadedImageOf(document)) {
+        return "Image";
+    }
     if (document.kind === "D") {
         return `−${diffSummary(document.textBefore, "").removed}`;
     }
@@ -61,12 +69,13 @@ function downloadDocument(document: CommitDocument) {
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-function ImagePreview({ label, mimeType, data, image, readImage }: {
+function ImagePreview({ label, mimeType, data, image, readImage, className = "size-10 object-cover" }: {
     label: string;
     mimeType: string;
     data?: Uint8Array;
     image?: RemovedImage;
     readImage: (image: RemovedImage) => Promise<Uint8Array>;
+    className?: string;
 }) {
     const [url, setUrl] = useState<string | null>(null);
     const read = useEffectEvent((removed: RemovedImage) => readImage(removed));
@@ -99,7 +108,7 @@ function ImagePreview({ label, mimeType, data, image, readImage }: {
         );
     }
     // eslint-disable-next-line @next/next/no-img-element
-    return <img src={url} alt={label} className="size-10 shrink-0 rounded border border-neutral-200 object-cover" />;
+    return <img src={url} alt={label} className={`shrink-0 rounded border border-neutral-200 ${className}`} />;
 }
 
 function ConflictList({ conflicts, plan, busy, onDiscard, onClose }: {
@@ -161,6 +170,7 @@ export default function GithubCommitDialog({
     const [toNewBranch, setToNewBranch] = useState(false);
     const [newBranch, setNewBranch] = useState("");
     const focused = useMemo(() => plan.documents.find((document) => document.path === focusedPath), [plan, focusedPath]);
+    const focusedImage = focused && uploadedImageOf(focused);
     const canCommit = !busy && selected.size > 0 && headline.trim().length > 0 && (!toNewBranch || newBranch.trim().length > 0);
 
     function toggle<T>(set: Set<T>, value: T, on: boolean) {
@@ -271,7 +281,18 @@ export default function GithubCommitDialog({
                                 ))}
                             </div>
                         </div>
-                        {focused && (
+                        {focusedImage && (
+                            <div className="flex max-h-[50dvh] justify-center overflow-auto rounded-md border border-neutral-200 p-3">
+                                <ImagePreview
+                                    label={focusedImage.path}
+                                    mimeType={focusedImage.mimeType}
+                                    data={focusedImage.data}
+                                    readImage={readImage}
+                                    className="max-h-[45dvh] max-w-full object-contain"
+                                />
+                            </div>
+                        )}
+                        {focused && !focusedImage && (
                             <div className="max-h-[50dvh] space-y-2 overflow-auto rounded-md border border-neutral-200">
                                 <GithubDiffView
                                     label={isMarkdownPath(focused.path) ? "Markdown diff" : "Code diff"}

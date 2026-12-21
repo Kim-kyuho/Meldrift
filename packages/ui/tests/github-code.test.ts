@@ -86,16 +86,22 @@ describe("GitHub 코드 파일 색인", () => {
 });
 
 describe("GitHub 코드 파일 경로와 배치", () => {
-    it("지원하는 확장자만 코드 파일로 보고, 이름을 바꿀 때도 코드 확장자를 지킨다", () => {
+    it("md와 바이너리가 아닌 파일은 코드 파일로 열고, 이름을 바꿀 때도 md나 바이너리로 바꾸지 않는다", () => {
         expect(isCodePath("src/App.tsx")).toBe(true);
         expect(isCodePath("src/Main.java")).toBe(true);
+        expect(isCodePath("package.json")).toBe(true);
+        expect(isCodePath("Dockerfile")).toBe(true);
+        expect(isCodePath(".github/workflows/ci.yml")).toBe(true);
         expect(isCodePath("docs/guide.md")).toBe(false);
-        expect(isCodePath("package.json")).toBe(false);
+        expect(isCodePath("assets/Logo.PNG")).toBe(false);
+        expect(isCodePath("fonts/inter.woff2")).toBe(false);
 
         const change = { path: "src/a.ts", origin: { path: "src/a.ts", commitSha: "c", sha: "s", text: "" } };
         const remote = ["src/a.ts", "src/b.ts"];
         expect(renamedCodePath(change, "c.tsx", remote, [])).toBe("src/c.tsx");
-        expect(() => renamedCodePath(change, "c.txt", remote, [])).toThrow("code file extension");
+        expect(renamedCodePath(change, "c.txt", remote, [])).toBe("src/c.txt");
+        expect(() => renamedCodePath(change, "c.md", remote, [])).toThrow("Markdown or binary");
+        expect(() => renamedCodePath(change, "c.png", remote, [])).toThrow("Markdown or binary");
         expect(() => renamedCodePath(change, "b.ts", remote, [])).toThrow("already exists");
     });
 

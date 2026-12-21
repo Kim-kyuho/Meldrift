@@ -1,5 +1,6 @@
 import type { MarkdownSource } from "@meldrift/board-data/board-markdown";
 import type { BoardSnapshot } from "@meldrift/board-data/board-state";
+import type { SupportedImageMimeType } from "@meldrift/board-data/image-file";
 
 /** 기록을 처음 만들 때의 원격 문서. diff 기준, 충돌 확인, 원문 보존, 이미지 삭제 후보 계산에 쓴다. */
 export type GithubOrigin = {
@@ -20,6 +21,9 @@ export type GithubCodeOrigin = {
     text: string;
 };
 
+/** 올린 md의 원문. 원격 원문이 없는 새 파일도 고치지 않은 섹션과 저장소 이미지 링크를 그대로 쓴다. */
+export type GithubUploadedMarkdown = Pick<GithubOrigin, "source" | "imageLinks">;
+
 /**
  * 커밋 전의 로컬 변경 기록. origin이 null이면 새 파일이고, 삭제면 path는 원래 경로다.
  * md 기록은 코드 파일을 다루기 전에 저장한 것도 있어 kind가 없을 수 있다.
@@ -31,6 +35,7 @@ export type GithubMarkdownChange = {
     deleted: boolean;
     snapshot: BoardSnapshot | null;
     incompleteImport: boolean;
+    uploaded?: GithubUploadedMarkdown;
     updatedAt: number;
 };
 
@@ -43,7 +48,18 @@ export type GithubCodeChange = {
     updatedAt: number;
 };
 
-export type GithubChange = GithubMarkdownChange | GithubCodeChange;
+/** 올린 이미지. 저장소의 이미지는 보기만 하므로 새 파일 기록만 있다. */
+export type GithubImageChange = {
+    kind: "image";
+    path: string;
+    origin: null;
+    deleted: false;
+    data: Uint8Array;
+    mimeType: SupportedImageMimeType;
+    updatedAt: number;
+};
+
+export type GithubChange = GithubMarkdownChange | GithubCodeChange | GithubImageChange;
 
 export type GithubChangeKind = "A" | "M" | "R" | "D";
 

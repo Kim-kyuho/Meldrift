@@ -3,10 +3,10 @@ import { parseCanvasFile } from "@meldrift/board-data/board-canvas-json";
 import {
     gitBlobSha, GithubCommitError, type GithubClient, type GithubCommitInput, type GithubRepository, type GithubTreeEntry,
 } from "../src/features/github/github-api";
-import type { GithubCodeChange, GithubMarkdownChange } from "../src/features/github/github-changes";
+import type { GithubCodeChange, GithubImageChange, GithubMarkdownChange } from "../src/features/github/github-changes";
 import { openGithubCode } from "../src/features/github/github-code";
 import { commitDocuments, prepareCommit } from "../src/features/github/github-commit";
-import { loadRepositoryTree, openGithubDocument } from "../src/features/github/github-project";
+import { loadRepositoryTree, openGithubDocument, uploadedMarkdownChange } from "../src/features/github/github-project";
 
 const repository: GithubRepository = { id: 1, owner: "octo", name: "notes", fullName: "octo/notes", defaultBranch: "main" };
 const pixel = new Uint8Array([137, 80, 78, 71, 1, 2, 3]);
@@ -270,5 +270,51 @@ describe("GitHub 코드 파일 커밋", () => {
         const result = await commitDocuments(repo.client, repository, "main", plan.documents, new Set(), { headline: "Move", body: "" });
         expect(result.conflicts).toEqual([{ path: "src/edit.py", reason: "The file changed on GitHub." }]);
         expect([...repo.files.keys()].sort()).toEqual(["src/edit.py", "src/new.py"]);
+    });
+});
+
+describe("GitHub에 올린 파일 커밋", () => {
+    it("올린 md는 고치지 않으면 원문 그대로 커밋하고, 저장소 이미지는 다시 올리지 않는다", async () => {
+        const repo = fakeRepository({ "screenshot/image-old.png": pixel });
+        const tree = await loadRepositoryTree(repo.client, repository, "main");
+        const markdown = "# Plan\n\n* first\n* second\n\n![old shot](../screenshot/image-old.png)\n";
+        const change = await uploadedMarkdownChange(repo.client, repository, tree, "docs/plan.md", markdown);
+        expect(change.snapshot!.images).toHaveLength(1);
+
+        const plan = await prepareCommit(repo.client, repository, tree, [change]);
+        expect(plan.documents[0]).toMatchObject({ path: "docs/plan.md", kind: "A", textAfter: markdown, addedImages: [], blocked: null });
+
+        await commitDocuments(repo.client, repository, "main", plan.documents, new Set(), { headline: "Add plan", body: "" });
+        expect([...repo.files.keys()].sort()).toEqual([
+            "docs/plan.md", "meldrift/canvases/docs/plan.md.json", "screenshot/image-old.png",
+        ]);
+        expect(new TextDecoder().decode(repo.files.get("docs/plan.md"))).toBe(markdown);
+        expect(parseCanvasFile(new TextDecoder().decode(repo.files.get("meldrift/canvases/docs/plan.md.json"))).imageLinks)
+            .toEqual(Object.fromEntries([[change.snapshot!.images[0].assetId, "../screenshot/image-old.png"]]));
+    });
+
+    it("올린 이미지는 원본 바이트를 그대로 더하고, 같은 이름이 생겼거나 LFS 저장소면 커밋하지 않는다", async () => {
+        const image: GithubImageChange = {
+            kind: "image", path: "assets/logo.png", origin: null, deleted: false, data: pixel, mimeType: "image/png", updatedAt: 0,
+        };
+        const repo = fakeRepository({ "README.md": encode("# Readme\n") });
+        const tree = await loadRepositoryTree(repo.client, repository, "main");
+        const plan = await prepareCommit(repo.client, repository, tree, [image]);
+        expect(plan.documents[0]).toMatchObject({ path: "assets/logo.png", kind: "A", textAfter: null, canvasAfter: null, blocked: null });
+
+        await commitDocuments(repo.client, repository, "main", plan.documents, new Set(), { headline: "Add logo", body: "" });
+        expect(repo.commits[0].additions.map((file) => file.path)).toEqual(["assets/logo.png"]);
+        expect(repo.commits[0].deletions).toEqual([]);
+        expect(repo.files.get("assets/logo.png")).toEqual(pixel);
+
+        const taken = fakeRepository({});
+        const takenPlan = await prepareCommit(taken.client, repository, await loadRepositoryTree(taken.client, repository, "main"), [image]);
+        taken.push("assets/logo.png", "other");
+        const result = await commitDocuments(taken.client, repository, "main", takenPlan.documents, new Set(), { headline: "Add", body: "" });
+        expect(result.conflicts).toEqual([{ path: "assets/logo.png", reason: "A file with this name was added on GitHub." }]);
+
+        const lfs = fakeRepository({ ".gitattributes": encode("*.png filter=lfs diff=lfs merge=lfs -text\n") });
+        const lfsPlan = await prepareCommit(lfs.client, repository, await loadRepositoryTree(lfs.client, repository, "main"), [image]);
+        expect(lfsPlan.documents[0].blocked).toContain("Git LFS");
     });
 });

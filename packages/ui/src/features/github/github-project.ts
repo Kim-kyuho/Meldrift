@@ -10,7 +10,9 @@ import { createEmptyBoardSnapshot, parseBoardSnapshot, type BoardSnapshot } from
 import { imageBytesToBlob, maxStoredImageBytes } from "@meldrift/board-data/image-file";
 import { normalizeExplorerName } from "../explorer/explorer-name";
 import type { GithubClient, GithubHead, GithubRepository, GithubTreeEntry } from "./github-api";
-import { readCachedBlob, writeCachedBlob, type GithubChange, type GithubMarkdownChange, type GithubOrigin } from "./github-changes";
+import {
+    readCachedBlob, writeCachedBlob, type GithubChange, type GithubCodeChange, type GithubMarkdownChange, type GithubOrigin,
+} from "./github-changes";
 import {
     baseName, canvasPathFor, directoryOf, imageMimeTypeFor, isCodePath, isInternalPath, isMarkdownPath, joinPath, resolveLink,
 } from "./github-paths";
@@ -271,15 +273,42 @@ export async function openGithubDocument(
         }
     }
 
+    const imported = await importGithubMarkdown(client, repository, tree, path, markdown);
+    return {
+        snapshot: imported.snapshot,
+        origin: originFor(imported.imageLinks, imported.targets),
+        incompleteImport: imported.incompleteImport,
+        canvasReplaced: Boolean(canvasEntry),
+    };
+}
+
+/** 저장소의 이미지를 보기 위해 받는다. 보드에 넣는 이미지와 같은 크기까지만 받는다. */
+export async function openGithubImage(
+    client: GithubClient,
+    repository: GithubRepository,
+    tree: GithubRepositoryTree,
+    path: string,
+) {
+    const entry = (await findTreeEntries(client, repository, tree, [path])).get(path);
+    const mimeType = imageMimeTypeFor(path);
+    if (entry?.type !== "blob" || entry.mode === "120000" || !mimeType || isInternalPath(path)) {
+        throw new Error("This image is no longer available.");
+    }
+    return { mimeType, data: await readBlob(client, repository, entry, maxStoredImageBytes) };
+}
+
+/** md를 새 보드로 가져온다. 이미지는 path 위치에서 본 상대 링크로 저장소에서 찾는다. */
+async function importGithubMarkdown(
+    client: GithubClient,
+    repository: GithubRepository,
+    tree: GithubRepositoryTree,
+    path: string,
+    markdown: string,
+) {
     const empty = createEmptyBoardSnapshot();
     const board = { ...empty.board, title: baseName(path) };
     if (!markdown.trim()) {
-        return {
-            snapshot: { ...empty, board },
-            origin: originFor({}, new Set()),
-            incompleteImport: false,
-            canvasReplaced: Boolean(canvasEntry),
-        };
+        return { snapshot: { ...empty, board }, imageLinks: {}, targets: new Set<string>(), incompleteImport: false };
     }
 
     const targets = [...new Set(findMarkdownImageLinks(markdown).map((link) => link.target))];
@@ -287,14 +316,37 @@ export async function openGithubDocument(
     const imported = importMarkdownToBoard(markdown, board, images);
     return {
         snapshot: imported.snapshot,
-        origin: originFor(imported.imageLinks, new Set(images.keys())),
+        imageLinks: imported.imageLinks,
+        targets: new Set(images.keys()),
         incompleteImport: imported.droppedSections > 0,
-        canvasReplaced: Boolean(canvasEntry),
     };
 }
 
-function markdownPath(directory: string, name: string) {
-    const path = joinPath(directory, normalizeExplorerName(name, true));
+/** 올린 md를 path에 둘 새 기록으로 만든다. 원격 md를 열 때와 같이 가져오고, 커밋할 때 원문을 지키도록 섹션 원문을 남긴다. */
+export async function uploadedMarkdownChange(
+    client: GithubClient,
+    repository: GithubRepository,
+    tree: GithubRepositoryTree,
+    path: string,
+    markdown: string,
+): Promise<GithubMarkdownChange> {
+    const imported = await importGithubMarkdown(client, repository, tree, path, markdown);
+    return {
+        path,
+        origin: null,
+        deleted: false,
+        snapshot: imported.snapshot,
+        incompleteImport: imported.incompleteImport,
+        uploaded: {
+            source: readMarkdownSource(markdown, (link) => imported.targets.has(link.target)),
+            imageLinks: imported.imageLinks,
+        },
+        updatedAt: Date.now(),
+    };
+}
+
+function filePath(directory: string, name: string, markdown: boolean) {
+    const path = joinPath(directory, normalizeExplorerName(name, markdown));
     if (isInternalPath(path)) {
         throw new Error("Files cannot be created in the meldrift folder.");
     }
@@ -313,11 +365,26 @@ function occupiedPaths(remotePaths: Iterable<string>, changes: GithubChange[]) {
     return occupied;
 }
 
-/** 새 md 경로. 삭제 표시한 경로는 다시 만들 수 있고, 그러면 원격 파일을 새 내용으로 덮는 수정이 된다. */
-export function newMarkdownPath(directory: string, name: string, remotePaths: Iterable<string>, changes: GithubChange[]) {
-    const path = markdownPath(directory, name);
+/**
+ * 새 파일 경로. 이름 그대로 쓰므로 .md는 md 문서가 되고, 나머지는 코드 파일이 된다.
+ * 삭제 표시한 경로는 다시 만들 수 있고, 그러면 원격 파일을 새 내용으로 덮는 수정이 된다.
+ */
+export function newFilePath(directory: string, name: string, remotePaths: Iterable<string>, changes: GithubChange[]) {
+    const path = filePath(directory, name, false);
+    if (!isMarkdownPath(path) && !isCodePath(path)) {
+        throw new Error("A binary file cannot be created. Upload it instead.");
+    }
     const deleted = changes.some((change) => change.deleted && change.path === path);
     if (!deleted && occupiedPaths(remotePaths, changes).has(path)) {
+        throw new Error("A file with this name already exists.");
+    }
+    return path;
+}
+
+/** 올릴 파일 경로. 이미 있는 파일은 삭제 표시를 했더라도 덮지 않는다. */
+export function uploadPath(directory: string, name: string, remotePaths: Iterable<string>, changes: GithubChange[]) {
+    const path = filePath(directory, name, false);
+    if (occupiedPaths(remotePaths, changes).has(path)) {
         throw new Error("A file with this name already exists.");
     }
     return path;
@@ -340,10 +407,10 @@ export function renamedMarkdownPath(
     remotePaths: Iterable<string>,
     changes: GithubChange[],
 ) {
-    return renamedPath(change, markdownPath(directoryOf(change.path), name), remotePaths, changes);
+    return renamedPath(change, filePath(directoryOf(change.path), name, true), remotePaths, changes);
 }
 
-/** 코드 파일도 같은 폴더 안에서만 바꾼다. 확장자가 코드 파일이어야 캔버스로 다시 열 수 있다. */
+/** 코드 파일도 같은 폴더 안에서만 바꾼다. md나 바이너리 확장자로 바꾸면 코드 화면으로 다시 열 수 없다. */
 export function renamedCodePath(
     change: Pick<GithubChange, "path" | "origin">,
     name: string,
@@ -352,12 +419,12 @@ export function renamedCodePath(
 ) {
     const path = joinPath(directoryOf(change.path), normalizeExplorerName(name, false));
     if (!isCodePath(path)) {
-        throw new Error("Keep a supported code file extension.");
+        throw new Error("A code file cannot be renamed to a Markdown or binary file.");
     }
     return renamedPath(change, path, remotePaths, changes);
 }
 
-export function createdChange(path: string, deleted: GithubChange | undefined): GithubMarkdownChange {
+export function createdMarkdownChange(path: string, deleted: GithubChange | undefined): GithubMarkdownChange {
     const empty = createEmptyBoardSnapshot();
     return {
         path,
@@ -365,6 +432,17 @@ export function createdChange(path: string, deleted: GithubChange | undefined): 
         deleted: false,
         snapshot: { ...empty, board: { ...empty.board, title: baseName(path) } },
         incompleteImport: false,
+        updatedAt: Date.now(),
+    };
+}
+
+export function createdCodeChange(path: string, deleted: GithubChange | undefined): GithubCodeChange {
+    return {
+        kind: "code",
+        path,
+        origin: deleted?.kind === "code" ? deleted.origin : null,
+        deleted: false,
+        text: "",
         updatedAt: Date.now(),
     };
 }

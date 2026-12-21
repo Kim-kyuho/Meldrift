@@ -1,7 +1,7 @@
 import { CodeProject, type CanvasLayout, type CardPosition, type CodeLanguage } from "@meldrift/code-engine";
 import { GithubError, type GithubClient, type GithubRepository, type GithubTreeEntry } from "./github-api";
 import type { GithubChange, GithubCodeOrigin } from "./github-changes";
-import { baseName, isCodePath, isInternalPath } from "./github-paths";
+import { baseName, extensionOf, isCodePath, isInternalPath } from "./github-paths";
 import { findTreeEntries, readBlob, type GithubRepositoryTree } from "./github-project";
 
 export const maxCodeFileBytes = 1024 * 1024;
@@ -23,18 +23,12 @@ export type CodeIndexResult = "indexed" | "incomplete-tree" | "too-many-files" |
 export const projectPathOf = (path: string) => `/${path}`;
 export const repositoryPathOf = (projectPath: string) => projectPath.replace(/^\/+/, "");
 
-function decodeCode(bytes: Uint8Array) {
+export function decodeCode(bytes: Uint8Array) {
     try {
         return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
     } catch {
-        throw new Error("The code file must be valid UTF-8 text.");
+        throw new Error("The file must be valid UTF-8 text.");
     }
-}
-
-function extensionOf(path: string) {
-    const name = baseName(path);
-    const dot = name.lastIndexOf(".");
-    return dot < 0 ? "" : name.slice(dot).toLowerCase();
 }
 
 function isIndexedEntry(entry: GithubTreeEntry, language: CodeLanguage) {
