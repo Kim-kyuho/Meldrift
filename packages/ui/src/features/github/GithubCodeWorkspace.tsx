@@ -1,11 +1,10 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
-import { Code, LayoutDashboard, PanelLeft } from "lucide-react";
+import { Code, LayoutDashboard } from "lucide-react";
 import {
     configureTreeSitter, createCodeWorkspace, type CodeWorkspace, type CodeWorkspacePane, type FocusRequest,
 } from "@meldrift/code-engine";
-import { explorerActionTone } from "../explorer/explorer-action-style";
 import { projectPathOf, readCodeLayout, repositoryPathOf, writeCodeLayout, type GithubCodeFiles } from "./github-code";
-import { baseName } from "./github-paths";
+import GithubFileHeader from "./GithubFileHeader";
 import type { GithubCodeEditor } from "./useGithubProject";
 
 const narrowScreen = "(max-width: 767px)";
@@ -145,23 +144,7 @@ export default function GithubCodeWorkspace({
 
     return (
         <div className="flex min-w-0 flex-1 flex-col bg-white contain-[layout]" inert={locked}>
-            <div className="flex min-h-11 min-w-0 items-center gap-2 border-b border-neutral-200 px-3">
-                {sidebarHidden ? (
-                    <button
-                        type="button"
-                        aria-label="Show Explorer"
-                        title="Show Explorer"
-                        aria-expanded={false}
-                        aria-controls="meldrift-explorer"
-                        onClick={onShowSidebar}
-                        className={`flex min-h-8 max-w-[min(15rem,56vw)] items-center gap-2 rounded-md px-1.5 text-sm font-semibold ${explorerActionTone.sky}`}
-                    >
-                        <PanelLeft aria-hidden="true" className="size-4 shrink-0" />
-                        <span className="truncate text-black" title={path}>{baseName(path)}</span>
-                    </button>
-                ) : (
-                    <h2 className="min-w-0 truncate px-1.5 text-sm font-semibold text-black" title={path}>{baseName(path)}</h2>
-                )}
+            <GithubFileHeader path={path} sidebarHidden={sidebarHidden} onShowSidebar={onShowSidebar}>
                 <div role="group" aria-label="Panels" className="ml-auto flex shrink-0 items-center gap-1">
                     {panes.map(([pane, label, Icon]) => {
                         const visible = hiddenPane !== pane;
@@ -182,7 +165,7 @@ export default function GithubCodeWorkspace({
                         );
                     })}
                 </div>
-            </div>
+            </GithubFileHeader>
             <div ref={container} className="min-h-0 flex-1" />
         </div>
     );

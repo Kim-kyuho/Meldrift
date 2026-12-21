@@ -40,6 +40,9 @@ function formatBytes(bytes: number) {
 }
 
 function documentSummary(document: CommitDocument) {
+    if (document.image) {
+        return `Image ${formatBytes(document.image.data.byteLength)}`;
+    }
     if (document.kind === "D") {
         return `−${diffSummary(document.textBefore, "").removed}`;
     }
@@ -61,12 +64,13 @@ function downloadDocument(document: CommitDocument) {
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-function ImagePreview({ label, mimeType, data, image, readImage }: {
+function ImagePreview({ label, mimeType, data, image, readImage, className = "size-10 object-cover" }: {
     label: string;
     mimeType: string;
     data?: Uint8Array;
     image?: RemovedImage;
     readImage: (image: RemovedImage) => Promise<Uint8Array>;
+    className?: string;
 }) {
     const [url, setUrl] = useState<string | null>(null);
     const read = useEffectEvent((removed: RemovedImage) => readImage(removed));
@@ -99,7 +103,7 @@ function ImagePreview({ label, mimeType, data, image, readImage }: {
         );
     }
     // eslint-disable-next-line @next/next/no-img-element
-    return <img src={url} alt={label} className="size-10 shrink-0 rounded border border-neutral-200 object-cover" />;
+    return <img src={url} alt={label} className={`shrink-0 rounded border border-neutral-200 ${className}`} />;
 }
 
 function ConflictList({ conflicts, plan, busy, onDiscard, onClose }: {
@@ -271,7 +275,18 @@ export default function GithubCommitDialog({
                                 ))}
                             </div>
                         </div>
-                        {focused && (
+                        {focused?.image && (
+                            <div className="flex max-h-[50dvh] justify-center overflow-auto rounded-md border border-neutral-200 p-3">
+                                <ImagePreview
+                                    label={focused.path}
+                                    mimeType={focused.image.mimeType}
+                                    data={focused.image.data}
+                                    readImage={readImage}
+                                    className="max-h-[45dvh] max-w-full object-contain"
+                                />
+                            </div>
+                        )}
+                        {focused && !focused.image && (
                             <div className="max-h-[50dvh] space-y-2 overflow-auto rounded-md border border-neutral-200">
                                 <GithubDiffView
                                     label={isMarkdownPath(focused.path) ? "Markdown diff" : "Code diff"}

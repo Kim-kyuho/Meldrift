@@ -1,6 +1,5 @@
 import { screenshotFolder } from "@meldrift/board-data/board-markdown";
 import { isSupportedImageMimeType, type SupportedImageMimeType } from "@meldrift/board-data/image-file";
-import { findFileLanguage } from "@meldrift/code-engine";
 import { isMarkdownName } from "../explorer/explorer-name";
 
 export const internalFolder = "meldrift";
@@ -17,15 +16,33 @@ const imageMimeTypes: Record<string, SupportedImageMimeType> = {
     png: "image/png",
     webp: "image/webp",
 };
+// 받기 전에는 바이너리인지 알 수 없으므로 확장자로 알 수 있는 것만 뺀다. 나머지는 열 때 UTF-8로 읽히지 않으면 알린다.
+const binaryExtensions = new Set([
+    ".png", ".jpg", ".jpeg", ".gif", ".webp", ".avif", ".bmp", ".ico", ".icns", ".tif", ".tiff", ".heic", ".psd",
+    ".mp3", ".wav", ".ogg", ".flac", ".m4a", ".mp4", ".mov", ".webm", ".avi", ".mkv",
+    ".woff", ".woff2", ".ttf", ".otf", ".eot",
+    ".zip", ".gz", ".tgz", ".bz2", ".xz", ".7z", ".rar", ".tar", ".jar", ".war",
+    ".pdf", ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx",
+    ".exe", ".dll", ".so", ".dylib", ".bin", ".class", ".o", ".a", ".wasm", ".pyc", ".node",
+    ".sqlite", ".db", ".dmg", ".iso",
+]);
 
 export const isMarkdownPath = (path: string) => isMarkdownName(baseName(path));
-export const isCodePath = (path: string) => findFileLanguage(baseName(path)) !== null;
+/** 코드 화면에서 여는 파일. 코드 엔진이 분석하지 못하는 언어는 캔버스 없이 편집기로만 고친다. */
+export const isCodePath = (path: string) => !isMarkdownPath(path) && !binaryExtensions.has(extensionOf(path));
 export const isInternalPath = (path: string) => path === internalFolder || path.startsWith(`${internalFolder}/`);
 export const isScreenshotPath = (path: string) => path.startsWith(`${screenshotFolder}/`);
 export const canvasPathFor = (path: string) => `${canvasFolder}/${path}.json`;
 
 export function baseName(path: string) {
     return path.slice(path.lastIndexOf("/") + 1);
+}
+
+/** 소문자 확장자. 예: src/App.TSX → .tsx, Dockerfile → "" */
+export function extensionOf(path: string) {
+    const name = baseName(path);
+    const dot = name.lastIndexOf(".");
+    return dot < 0 ? "" : name.slice(dot).toLowerCase();
 }
 
 export function directoryOf(path: string) {
@@ -45,8 +62,16 @@ export function screenshotPathFor(assetId: string, mimeType: string) {
 }
 
 export function imageMimeTypeFor(path: string) {
-    const extension = baseName(path).split(".").pop()?.toLowerCase() ?? "";
-    return imageMimeTypes[extension] ?? null;
+    return imageMimeTypes[extensionOf(path).slice(1)] ?? null;
+}
+
+/** 압축으로 형식이 바뀐 이미지의 확장자를 내용에 맞춘다. 예: photo.png를 WebP로 줄이면 photo.webp */
+export function withImageExtension(path: string, mimeType: SupportedImageMimeType) {
+    if (imageMimeTypeFor(path) === mimeType) {
+        return path;
+    }
+    const extension = extensionOf(path);
+    return `${path.slice(0, path.length - extension.length)}.${imageExtensions[mimeType]}`;
 }
 
 /** md 파일 위치에서 본 저장소 경로의 상대 링크. 예: docs/a.md에서 screenshot/x.png → ../screenshot/x.png */

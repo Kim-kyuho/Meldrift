@@ -1,4 +1,5 @@
-import { createHash } from "node:crypto";
+import { createHash, randomFillSync } from "node:crypto";
+import { crc32, deflateSync } from "node:zlib";
 import { expect, test, type Page } from "@playwright/test";
 import { getBoardMenuButton, gotoHydratedPage } from "./helpers";
 
@@ -16,6 +17,34 @@ type CommitInput = {
     message: { headline: string; body?: string };
     fileChanges: { additions: FileChange[]; deletions: FileChange[] };
 };
+
+// 압축되지 않는 잡음 PNG. 크기가 보드 이미지 상한을 넘게 만든다.
+function noisePng(width: number, height: number) {
+    const rowBytes = width * 3 + 1;
+    const raw = randomFillSync(Buffer.alloc(rowBytes * height));
+    for (let row = 0; row < height; row += 1) {
+        raw[row * rowBytes] = 0;
+    }
+    const chunk = (type: string, data: Buffer) => {
+        const body = Buffer.concat([Buffer.from(type, "ascii"), data]);
+        const length = Buffer.alloc(4);
+        length.writeUInt32BE(data.byteLength);
+        const checksum = Buffer.alloc(4);
+        checksum.writeUInt32BE(crc32(body));
+        return Buffer.concat([length, body, checksum]);
+    };
+    const header = Buffer.alloc(13);
+    header.writeUInt32BE(width, 0);
+    header.writeUInt32BE(height, 4);
+    header[8] = 8;
+    header[9] = 2;
+    return Buffer.concat([
+        Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+        chunk("IHDR", header),
+        chunk("IDAT", deflateSync(raw)),
+        chunk("IEND", Buffer.alloc(0)),
+    ]);
+}
 
 function blobSha(bytes: Buffer) {
     return createHash("sha1").update(`blob ${bytes.byteLength}\0`).update(bytes).digest("hex");
@@ -146,7 +175,6 @@ test("GitHub 문서의 이름 바꾸기·생성·삭제를 새로고침 후에�
     await expect(explorer.getByText("@octocat")).toBeVisible();
     await expect(page.getByRole("combobox", { name: "Repository" })).toHaveValue("1");
     await expect(page.getByRole("combobox", { name: "Branch" })).toHaveValue("main");
-    await expect(page.getByRole("treeitem", { name: "package.json" })).toHaveAttribute("aria-disabled", "true");
 
     await page.getByRole("treeitem", { name: "README.md" }).click();
     await expect(page.getByRole("treeitem", { name: "README.md" })).toHaveAttribute("aria-current", "page");
@@ -161,8 +189,8 @@ test("GitHub 문서의 이름 바꾸기·생성·삭제를 새로고침 후에�
     await expect(page.getByRole("treeitem", { name: "README.md" })).toHaveCount(0);
     await expect(page.getByRole("treeitem", { name: "intro.md" }).getByText("R", { exact: true })).toBeVisible();
 
-    await explorer.getByRole("button", { name: "New Markdown" }).click();
-    await page.getByRole("textbox", { name: "Name" }).fill("todo");
+    await explorer.getByRole("button", { name: "New file" }).click();
+    await page.getByRole("textbox", { name: "Name" }).fill("todo.md");
     await page.getByRole("button", { name: "Create", exact: true }).click();
     await expect(page.getByRole("treeitem", { name: "todo.md" })).toHaveAttribute("aria-current", "page");
 
@@ -226,9 +254,14 @@ test("GitHub 문서의 이름 바꾸기·생성·삭제를 새로고침 후에�
     expect(github.files.has("screenshot/image-readme.png")).toBe(true);
 });
 
-test("GitHub 코드 파일을 캔버스로 열고 import를 따라가며, 고친 내용을 diff 확인 뒤 커밋한다", async ({ page }, testInfo) => {
+test("GitHub 코드 파일을 캔버스로 열고 import를 따라가며, 분석하지 못하는 파일도 편집기로 고쳐 diff 확인 뒤 커밋한다", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "desktop-chromium", "코드 캔버스의 GitHub 연동은 데스크톱에서 검증한다");
-    const github = await mockGithub(page, { "src/app.ts": appSource, "src/store.ts": storeSource, "scripts/tool.py": toolSource });
+    const github = await mockGithub(page, {
+        "src/app.ts": appSource,
+        "src/store.ts": storeSource,
+        "scripts/tool.py": toolSource,
+        "fonts/inter.woff2": "wOF2",
+    });
     await page.goto("/github");
     test.skip(await page.getByText("GitHub is not configured.").isVisible(), "외부 서버에 GitHub App이 설정되지 않았다");
     await page.getByRole("button", { name: "Connect GitHub", exact: true }).click();
@@ -267,18 +300,110 @@ test("GitHub 코드 파일을 캔버스로 열고 import를 따라가며, 고친
     await page.getByRole("treeitem", { name: "tool.py" }).click();
     await expect(canvas.locator("[data-card-key='greet']")).toBeVisible({ timeout: 20_000 });
 
-    await explorer.getByRole("button", { name: "Commit (1)" }).click();
+    await page.getByRole("treeitem", { name: "fonts" }).click();
+    await expect(page.getByRole("treeitem", { name: "inter.woff2" })).toHaveAttribute("aria-disabled", "true");
+    await page.getByRole("treeitem", { name: "package.json" }).click();
+    await expect(page.getByRole("treeitem", { name: "package.json" })).toHaveAttribute("aria-current", "page");
+    await expect(page.locator(".meldrift-code-notice")).toHaveText("This language is not supported yet. Edit it in the source editor.");
+    await expect(source.locator(".cm-content")).toHaveText("{}");
+    await source.locator(".cm-content").click();
+    await page.keyboard.press("ControlOrMeta+A");
+    await page.keyboard.type("{ \"private\": true }\n");
+    await expect(page.getByRole("treeitem", { name: "package.json" }).getByText("M", { exact: true })).toBeVisible();
+
+    await explorer.getByRole("button", { name: "Commit (2)" }).click();
     const commitDialog = page.getByRole("dialog", { name: "Commit to main" });
+    const documents = commitDialog.getByRole("list", { name: "Changed documents" });
+    await documents.getByRole("button", { name: "src/store.ts", exact: true }).click();
     await expect(commitDialog.getByRole("table", { name: "Code diff" })).toContainText("+ export const limit = 10;");
+    await documents.getByRole("button", { name: "package.json", exact: true }).click();
+    await expect(commitDialog.getByRole("table", { name: "Code diff" })).toContainText("+ { \"private\": true }");
     await commitDialog.getByRole("textbox", { name: "Message" }).fill("Add limit");
-    await commitDialog.getByRole("button", { name: "Commit 1 file" }).click();
+    await commitDialog.getByRole("button", { name: "Commit 2 files" }).click();
     await expect(commitDialog).toHaveCount(0);
 
     expect(github.commits).toHaveLength(1);
     const [commit] = github.commits;
-    expect(commit.fileChanges.additions.map((file) => file.path)).toEqual(["src/store.ts"]);
+    expect(commit.fileChanges.additions.map((file) => file.path).sort()).toEqual(["package.json", "src/store.ts"]);
     expect(commit.fileChanges.deletions).toEqual([]);
-    expect(Buffer.from(commit.fileChanges.additions[0].contents ?? "", "base64").toString("utf8")).toBe(`${storeSource}export const limit = 10;\n`);
+    const added = new Map(commit.fileChanges.additions.map((file) => [file.path, Buffer.from(file.contents ?? "", "base64").toString("utf8")]));
+    expect(added.get("src/store.ts")).toBe(`${storeSource}export const limit = 10;\n`);
+    expect(added.get("package.json")).toBe("{ \"private\": true }\n");
+});
+
+test("GitHub 이미지를 보고, 텍스트·md·이미지 파일을 올려 원본 그대로 커밋한다", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name === "mobile-safari", "GitHub 파일 전환과 커밋은 데스크톱 및 iPad에서 검증한다");
+    const github = await mockGithub(page);
+    await page.goto("/github");
+    test.skip(await page.getByText("GitHub is not configured.").isVisible(), "외부 서버에 GitHub App이 설정되지 않았다");
+    await page.getByRole("button", { name: "Connect GitHub", exact: true }).click();
+    const explorer = page.getByRole("complementary", { name: "GitHub Explorer" });
+    await expect(explorer.getByText("@octocat")).toBeVisible();
+
+    await page.getByRole("treeitem", { name: "screenshot" }).click();
+    await page.getByRole("treeitem", { name: "image-readme.png" }).click();
+    const viewer = page.getByRole("img", { name: "image-readme.png" });
+    await expect(viewer).toBeVisible();
+    await expect.poll(() => viewer.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(1);
+    await expect(explorer.getByRole("button", { name: "Rename", exact: true })).toHaveCount(0);
+    await expect(explorer.getByRole("button", { name: "Delete", exact: true })).toHaveCount(0);
+
+    await explorer.getByRole("button", { name: "Select notes folder" }).click();
+    const upload = page.getByLabel("Files to upload");
+    await upload.setInputFiles([{ name: "report.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.7") }]);
+    await expect(explorer.getByRole("alert")).toHaveText("report.pdf: Only text files and JPEG, PNG, or WebP images can be uploaded.");
+
+    const notes = "line one\r\nline two\r\n";
+    const plan = "# Plan\n\n* first\n* second\n\n![shot](screenshot/image-readme.png)\n";
+    await upload.setInputFiles([
+        { name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from(notes) },
+        { name: "plan.md", mimeType: "text/markdown", buffer: Buffer.from(plan) },
+        { name: "logo.png", mimeType: "image/png", buffer: pixel },
+    ]);
+    await expect(explorer.getByRole("status")).toHaveText("Uploaded 3 files");
+    for (const name of ["notes.txt", "plan.md", "logo.png"]) {
+        await expect(page.getByRole("treeitem", { name }).getByText("A", { exact: true })).toBeVisible();
+    }
+    await upload.setInputFiles([{ name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("again") }]);
+    await expect(explorer.getByRole("alert")).toHaveText("notes.txt: A file with this name already exists.");
+
+    // 보드 이미지 상한을 넘는 이미지는 줄여서 올리고, 형식이 바뀌면 확장자도 바꾼다.
+    const photo = noisePng(1400, 1400);
+    expect(photo.byteLength).toBeGreaterThan(5 * 1024 * 1024);
+    await upload.setInputFiles([{ name: "photo.png", mimeType: "image/png", buffer: photo }]);
+    const photoItem = page.getByRole("treeitem", { name: /^photo\.(webp|jpg)/ });
+    await expect(photoItem).toHaveAttribute("aria-current", "page", { timeout: 20_000 });
+    const photoName = (await photoItem.getAttribute("title"))!.replace(" (Added)", "");
+    await expect(page.getByRole("img", { name: photoName })).toBeVisible();
+
+    await page.getByRole("treeitem", { name: "plan.md" }).click();
+    await expect(page.locator(".meldrift-board")).toContainText("second");
+    await expect(page.locator(".meldrift-board img").first()).toBeVisible();
+
+    await explorer.getByRole("button", { name: "Commit (4)" }).click();
+    const commitDialog = page.getByRole("dialog", { name: "Commit to main" });
+    const documents = commitDialog.getByRole("list", { name: "Changed documents" });
+    await documents.getByRole("button", { name: "logo.png", exact: true }).click();
+    await expect(commitDialog.getByRole("region", { name: "Changes" }).getByRole("img", { name: "logo.png" })).toBeVisible();
+    await commitDialog.getByRole("textbox", { name: "Message" }).fill("Upload files");
+    await commitDialog.getByRole("button", { name: "Commit 4 files" }).click();
+    await expect(commitDialog).toHaveCount(0);
+
+    expect(github.commits).toHaveLength(1);
+    const [commit] = github.commits;
+    expect(commit.fileChanges.additions.map((file) => file.path).sort()).toEqual([
+        "logo.png", "meldrift/canvases/plan.md.json", "notes.txt", photoName, "plan.md",
+    ].sort());
+    expect(commit.fileChanges.deletions).toEqual([]);
+    const added = new Map(commit.fileChanges.additions.map((file) => [file.path, Buffer.from(file.contents ?? "", "base64")]));
+    expect(added.get("notes.txt")!.toString("utf8")).toBe(notes);
+    expect(added.get("plan.md")!.toString("utf8")).toBe(plan);
+    expect(added.get("logo.png")!.equals(pixel)).toBe(true);
+    const compressed = added.get(photoName)!;
+    expect(compressed.byteLength).toBeLessThanOrEqual(5 * 1024 * 1024);
+    expect(photoName.endsWith(".webp")
+        ? compressed.subarray(8, 12).toString("ascii") === "WEBP"
+        : compressed[0] === 0xff && compressed[1] === 0xd8).toBe(true);
 });
 
 test("보드 메뉴에서 GitHub 탐색기로 이동한다", async ({ page }) => {
