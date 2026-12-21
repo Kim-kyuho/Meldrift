@@ -230,6 +230,10 @@ describe("Meldrift Interactive Tutorial", () => {
     });
 
     it("walks through Steps 1 to 6 in the tutorial sandbox, including showcase generation, 75px zone overlay, and Markdown compile modal", async () => {
+        // Stub the browser API this flow does not test (Vitest issue #12288).
+        const createObjectURL = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:tutorial-mascot");
+        vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => undefined);
+
         hoisted.setLoadedSnapshot(createEmptyBoardSnapshot());
         window.history.replaceState(null, "", "/?start=tutorial");
 
@@ -256,6 +260,7 @@ describe("Meldrift Interactive Tutorial", () => {
         await waitFor(() => {
             expect(screen.getByText(/Welcome to Meldrift/)).toBeInTheDocument();
             expect(screen.getByText("Structured grid data")).toBeInTheDocument();
+            expect(createObjectURL).toHaveBeenCalledWith(expect.objectContaining({ type: "image/png" }));
         });
 
         // Step 4: 75px corner linking explanation + SVG 75px rings
