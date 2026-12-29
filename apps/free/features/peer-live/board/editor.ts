@@ -39,6 +39,7 @@ export class PeerEditor {
     private pendingSaves = 0;
     private pendingAcquires = 0;
     private saves = Promise.resolve();
+    private revisionWaits = Promise.resolve();
     private localFrame: PresenceFrame = { sequence: 0, cursor: null, transients: [] };
     private presenceTimer: ReturnType<typeof setTimeout> | undefined;
     private releaseTimer: ReturnType<typeof setInterval> | undefined;
@@ -175,9 +176,14 @@ export class PeerEditor {
                 return { keys, email: null, displayName: this.peers.find(({ id }) => id === outcome.owner)?.name, offline: outcome.owner === null };
             }
             const expiresAt = Date.now() + 5_000;
-            while (this.replica.revision < outcome.revision && Date.now() < expiresAt && generation === this.generation) {
-                await new Promise<void>((resolve) => setTimeout(resolve, 30));
-            }
+            // Granted locks finish in the order they were granted, so the last request is applied last.
+            const caughtUp = this.revisionWaits.then(async () => {
+                while (this.replica.revision < outcome.revision && Date.now() < expiresAt && generation === this.generation) {
+                    await new Promise<void>((resolve) => setTimeout(resolve, 30));
+                }
+            });
+            this.revisionWaits = caughtUp;
+            await caughtUp;
             if (generation !== this.generation || this.replica.revision < outcome.revision) {
                 return { keys, email: null, offline: true };
             }
